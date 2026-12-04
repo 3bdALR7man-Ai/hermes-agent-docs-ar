@@ -1,3 +1,50 @@
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="preview-page-scripts">سكربتات صفحة المعاينة — <code>ctx.preview</code></h3>
+<p>تشغّل <code>ctx.preview.executeJavaScript(code)</code> الشيفرة <code>code</code> في تبويب Browser المعاينة
+للجلسة المركّز عليها (نفس مشغّل الضيف الذي تستخدمه <code>drive_preview</code> وجولة المعاينة)
+وتُرجع قيمة اكتمال السكربت. وقد تكون تلك الصفحة صفحة سجّل المستخدم الدخول إليها،
+لذا يستطيع السكربت هناك قراءة جلسته. الباب مغلق
+افتراضيًا و<strong>التطبيق</strong> هو من يحكّم كل استدعاء:</p>
+<ol>
+<li>
+<p><strong>أعلِن عنها.</strong> يسرد التصدير الافتراضي للإضافة القدرة:</p>
+<div class="language-js codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="44"></x-keep></div></div>
+<p>الإضافة التي لم تعلن عنها تُرفَض في كل استدعاء؛ لا يُسأل المستخدم عن شيء
+ولا يُشغَّل شيء.</p>
+</li>
+<li>
+<p><strong>يسمح بها المستخدم لكل أصل (origin).</strong> أول استدعاء على أصل صفحة يُظهر
+مربع حوار يملكه التطبيق يسمّي الإضافة والأصل (<code>https://mail.example.com</code>).
+يحفظ الخيار <em>Allow on this site</em> منحًا لتلك الإضافة والأصل؛ ويرفض <em>Don&#x27;t
+allow</em> (أو Esc) طوال تشغيل التطبيق الحالي، ثم يسأل مجددًا عند
+التشغيل التالي. تُدرَج المنوح في صف الإضافة ضمن <strong>Capabilities → Plugins</strong>،
+ولكل منها إلغاؤه الخاص؛ والأصل الملغى يُسأل عنه من جديد.</p>
+</li>
+<li>
+<p><strong>أصول الويب فقط.</strong> <code>http(s)://host[:port]</code>؛ وتُرفَض صفحات <code>about:blank</code> و<code>data:</code> و
+<code>file:</code> لأنه لا يمكن حصر المنح في موقع واحد.</p>
+</li>
+<li>
+<p><strong>يُعاد فحص الأصل داخل الصفحة.</strong> يعمل السكربت خلف حارس
+<code>window.location.origin</code> داخل الصفحة، فإذا حدث تنقل بين فحص
+الموافقة والتشغيل فإنه يُرفَض بدلًا من أن ينفَّذ على موقع آخر.</p>
+</li>
+</ol>
+<div class="language-js codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="45"></x-keep></div></div>
+<p>لا تصل إلى الصفحة إلا عبر هذا الباب. فاستعلام <code>&lt;webview&gt;</code> أو إنشاؤه
+(<code>document.querySelector(&#x27;webview&#x27;)</code>) يتجاوز الإعلان والموافقة، ويُفشل
+فحص lint الخاص بالكتالوج لـ <code>desktop surface</code> (<code>preview guest reach</code>). ولا تُربط نافذة Browser المنفصلة (popped-out) بالجسر.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="desktop-appearance-settings--hostsettings">إعدادات مظهر Desktop — <code>host.settings</code></h3>
+<p><code>host.settings</code> هو المدخل المدعوم للمجموعة الصغيرة من تفضيلات المظهر المحلية لـ Desktop التي يمكن للإضافات مشاركتها مع صفحة Settings الأصلية. يرتبط كل مفتاح بذرّة المخزن ودالة ضبطها اللتين تستخدمهما صفحة Settings نفسها، فتكون كتابة الإضافة كنقرة المستخدم على ذلك العنصر تمامًا: تسري فورًا، وتُحفظ عبر مخطط تخزين التفضيل الحالي، وتكون الغلبة لآخر كتابة (لا &quot;تملك&quot; إضافة القيمة بعد ذلك، ولا شيء لتفكيكه من أجل <code>set</code>).</p>
+<div class="language-ts codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="46"></x-keep></div></div>
+<div class="language-ts codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="47"></x-keep></div></div>
+<p><code>chatTextScale</code> هو حجم نص المحادثة لدى المستخدم (الافتراضي <code>110</code>). يغيّر حجم نص المحادثة ومربع الكتابة (وارتفاع أسطره) عبر متغير CSS الخاص بالمضيف <code>--chat-text-scale</code>، فتضبط الإضافة أو السمة التي تريد نص قراءة أكبر/أصغر الإعداد المسبق نفسه الذي يختاره المستخدم؛ وتبقى هندسة الأجزاء ومسافات الصفوف وإطار الواجهة ملكًا للنواة. لا تُقبل إلا الإعدادات الستة المسبقة: يطلق رقم خارجها (<code>112</code> أو <code>&#x27;125&#x27;</code>) استثناءً بدلًا من تقريبه، فلا يستطيع خطأ كتابي إعادة ضبط حجم المستخدم بصمت. وككل مفتاح هنا، فهو تفضيل للمستخدم لا تجاوز لإضافة: اكتبه من إجراء مستخدم صريح في واجهتك (لا عند <code>register</code> مطلقًا)، واقرأه/اشترك فيه لتكييف عرضك الخاص.</p>
+<div class="language-ts codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="48"></x-keep></div></div>
+<p>الفصل: قائمة السماح أعلاه مغلقة. يطلق مفتاح غير معروف أو قيمة خارج نوع المفتاح استثناءً <strong>بصورة متزامنة</strong> (<code>Unsupported desktop setting: …</code> / <code>Invalid value for desktop setting: …</code>) ولا يُكتب شيء — لا يلمس <code>host.settings</code> أبدًا <code>localStorage</code> مباشرةً، فلا يستطيع تجاوز مخطط مخزن أو انتقاله. تحقّق من توفر <code>host.settings</code> عند دعم بُنى Desktop أقدم.</p>
+<p>هذه <strong>ليست</strong> مفاتيح عمدًا، والأسباب:</p>
+<table><thead><tr><th>المطلوب</th><th>ما تستخدمه بدلًا منه</th><th>لماذا لا يُستخدم مفتاح خام</th></tr></thead><tbody><tr><td>خريطة اختصارات (<code>hermes.desktop.keybinds</code>)</td><td><code>KEYBINDS_AREA</code>: مساهمة</td><td>تعيد كتابة خريطة خام تعيين اختصارات كل الإضافات الأخرى؛ تدمج المنطقة لكل إضافة وتُفكّك معها</td></tr><tr><td>سجل السمة / الوضع النشط</td><td><code>THEMES_AREA</code> (سجّل سمة؛ يختارها المستخدم)</td><td>اختيار السمة خاص بكل نافذة/profile ويتولى التطبيق الفصل فيه، وليس تفضيلًا مسطّحًا</td></tr><tr><td><code>pluginDecisions</code> (تفعيل/تعطيل إضافة Desktop)</td><td>تبويب Plugins في التطبيق (العرض للقراءة فقط hook منفصل في SDK)</td><td>تغيير إضافة لحالة تفعيل أخرى هو تداخل الإضافات في عمل بعضها</td></tr><tr><td>عرض المحادثة / مربع الكتابة، والمسافة بين الأدوار، وهندسة صف الجلسة</td><td>لا شيء بعد — لا تصبح مفاتيح إلا عندما توجد كتفضيلات Appearance أساسية (عرض المحادثة: #55287)</td><td>التخطيط ملك للمضيف؛ وعقد هندسة تملكه إضافة سيجعل كل سمة عقد تخطيط</td></tr><tr><td><code>toolView.technical</code>، <code>embed-mode</code>، <code>titlebarAppActions</code>، <code>translucency.v2</code>، <code>user-bubble-transparency.v1</code>، <code>hermesDesktop.zoom.*</code></td><td>مفاتيح لاحقة بعد تدقيق كل مخزن</td><td>يقود بعضها العملية الرئيسية أو إطار النافذة؛ يحتاج كلٌّ منها حارسه ومراجعة ملكيته قبل أن تصبح الكتابة إليه متاحة للإضافات</td></tr></tbody></table>
+<p>الانتقال — <code>hermes-appearance-hub</code>، الذي ينفّذ اليوم <code>localStorage.setItem(&#x27;hermes.desktop.sessionListDensity&#x27;, id)</code> ثم <code>window.dispatchEvent(new StorageEvent(&#x27;storage&#x27;, …))</code> لتنبيه مخزن التطبيق (<code>readSimpleKey</code>/<code>writeSimpleKey</code> و <code>readBoolKey</code>/<code>writeBoolKey</code>):</p>
+<div class="language-ts codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="49"></x-keep></div></div>
+<p>تصبح القراءات <code>host.settings.get(key)</code>؛ ويصبح <code>MutationObserver</code> الخاص به على مفتاح intro-splash في صفحة Settings <code>host.settings.subscribe(&#x27;intro-splash.v1&#x27;, fn)</code> (disposer → <code>ctx.onDispose</code>). يقرأ <code>prompt-snippets</code> القيمة <code>localStorage.getItem(&#x27;hermes.desktop.keybinds&#x27;)</code> لنسخ اختصاره احتياطيًا — وهذا هو صف خريطة الاختصارات أعلاه: أضف القيمة الافتراضية عبر <code>KEYBINDS_AREA</code> واحتفظ بتجاوز المستخدم في <code>ctx.storage</code>، لا في خريطة التطبيق.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="typed-capabilities-bridge--hostskills-hosttoolsets-hostprofiles-hostplugindecisions">جسر القدرات محدد الأنواع — <code>host.skills</code>، <code>host.toolsets</code>، <code>host.profiles</code>، <code>host.pluginDecisions</code></h3>
 <div class="language-ts codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="50"></x-keep></div></div>
 <p>تغلّف هذه <strong>دوال وحدات <code>api/*</code> نفسها التي تستدعيها صفحة Capabilities</strong> (<code>GET /api/skills</code> و <code>PUT /api/skills/toggle</code> و <code>GET /api/tools/toolsets</code> و <code>PUT /api/tools/toolsets/&lt;name&gt;</code> و <code>GET /api/profiles</code>) مع تقييد profile الخاص بالصفحة. احذف <code>profile</code> للعمل على الـ profile النشط على مستوى التطبيق؛ مرّر اسمًا أو مسار <code>{ connectionId, profile }</code> لإعداد profile آخر دون تبديل الموجود في الواجهة الأمامية. لا يُفصل في شيء جديد: يمكن الوصول لكل استدعاء بالفعل عبر <code>host.request</code> — والقيمة هنا هي تحديد الأنواع مع نطاق profile، فتوقف عن استدعاء <code>window.hermesDesktop.api</code> خامًا.</p>
@@ -5,21 +52,40 @@
 <p>التفكيك: الأفعال إجراءات مستخدم منفصلة تكتب حالة backend نفسها التي تكتبها الصفحة، فلا يبقى شيء مملوك ولا شيء لتفكيكه. يُرجع <code>subscribe()</code> على <code>host.pluginDecisions</code> disposer الخاص به — سجّله باستخدام <code>ctx.onDispose</code> كي تتوقف الإضافة المعطّلة أو المعاد تحميلها عن الاستماع.</p>
 <p>الانتقال (better-capabilities):</p>
 <div class="language-ts codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="51"></x-keep></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="plugin-strings">سلاسل إضافتك النصية — <code>ctx.i18n.register</code></h3>
+<p>تشحن الإضافة حزم اللغات (locale bundles) الخاصة بها وتقرؤها بـ <code>usePluginI18n(id)</code> في
+React أو بـ <code>ctx.i18n.t</code> في غيرها؛ والحلّ يتم بالترتيب: اللغة النشطة، ثم حزمة <code>en</code>
+لديك، ثم المفتاح نفسه. وتصيغ القشرتان بعض الأشياء بكلمات مختلفة (تقول الكلاسيكية
+Bots وProfiles وGateways وCron jobs وSessions؛ وتقول المعاد تصميمها Agents
+وMachines وRoutines وChats — راجع جدول المصطلحات في <code>DESIGN.md</code> الخاص بسطح المكتب). فإذا
+كان نصك يستخدم هذه الأسماء، فسجّل طبقة <code>redesign</code> تحوي فقط السلاسل
+التي تختلف كلماتها؛ فتدمجها القشرة المعاد تصميمها فوق حزمك لكل لغة،
+وتقرأ الكلاسيكية حزمك حرفيًا، وتعود اللغة التي ينقصها مفتاح إلى
+الإنجليزية بصياغة القشرة نفسها. وبدون طبقة، تُقرأ الإضافة بالصورة نفسها في
+القشرتين.</p>
+<div class="language-ts codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="52"></x-keep></div></div>
+<p>يعيد <code>usePluginI18n</code> الرسم عند تبديل القشرة كما يفعل عند تبديل اللغة؛
+أما <code>ctx.i18n.t</code> فيقرأ القشرة وقت الاستدعاء. ويُعدّ Bot Mode (<code>src/plugins/hermes-bots</code>،
+<code>redesign-wording.ts</code>) المستهلك المرجعي.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="language-packs--hosti18nregisterapplocale--ctxi18nregisterapplocale">حزم اللغات — <code>host.i18n.registerAppLocale</code> / <code>ctx.i18n.registerAppLocale</code></h3>
 <p><code>ctx.i18n.register</code> يوطّن نصوص إضافتك أنت. تفعل <strong>حزمة اللغة</strong> العكس: تضيف لغة (أو توسعها) للتطبيق بأكمله — كل تسمية وحوار ونصيحة أساسية — ليرى المستخدم البولندي Desktop بالبولندية. التسجيل كتالوج جزئي يُدمج فوق الكتالوج المضمّن لذلك المعرّف (أو الإنجليزية للغة جديدة)؛ يرجع كل ما تحذفه الحزمة إلى بديل لكل مفتاح، لا إلى مفتاح خام مطلقًا. يسرد المبدّل اللغة باسمها الذاتي فورًا (دون أعلام — اللغات ليست دولًا)، وتتبع <code>&lt;html dir&gt;</code> القيمة <code>rtl</code>، وتظل <code>display.language</code> كما اختارها المستخدم: التسجيل ليس اختيارًا.</p>
-<div class="language-ts codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="52"></x-keep></div></div>
 <div class="language-ts codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="53"></x-keep></div></div>
-<p>عندما تتضمن الإنجليزية مدخل <strong>دالة</strong> (<code>results: n =&gt; `${n} results` </code>)، تقدّم الحزمة سلسلة عادية بعناصر نائبة موضعية — <code>{0}</code> و <code>{1}</code> بترتيب الوسائط — ويغلّفها الدمج بصيغة الاستدعاء نفسها. تُنشر مجموعة المفاتيح الكاملة في <code>locales/_keys.desktop.json</code> (أعد توليدها باستخدام <code>npm run i18n:keys</code> في <code>apps/desktop</code> واحفظها في commit؛ تثبّت CI الملف على <code>en.ts</code>)، وهي ما تفحص <code>hermes plugins validate</code> ملف <code>&lt;lang&gt;.desktop.yaml</code> في الحزمة مقابله.</p>
+<div class="language-ts codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="54"></x-keep></div></div>
+<p>حيث تحتوي الإنجليزية على مدخل <strong>دالة</strong> (<code>results: n =&gt; `${n} results` </code>)، تقدّم الحزمة
+سلسلة نصية عادية بعناصر نائبة موضعية (POSITIONAL) — <code>{0}</code> و<code>{1}</code> بترتيب
+الوسائط — ويغلّفها الدمج بصيغة الاستدعاء نفسها. وتُنشر مجموعة المفاتيح الكاملة
+في <code>locales/_keys.desktop.json</code> (أعد توليدها بـ <code>pnpm run i18n:keys</code>
+في <code>apps/desktop</code> واحفظها في commit؛ إذ تثبّت CI الملف على <code>en.ts</code>)، وهي ما يفحص <code>hermes plugins validate</code> ملفَّ <code>&lt;lang&gt;.desktop.yaml</code> الخاص بالحزمة مقابله.</p>
 <p><code>host.i18n.registerAppLocale</code> هو الاستدعاء نفسه لكود لا تتوفر له <code>ctx</code>؛ ويُرجع disposer — مرّره إلى <code>ctx.onDispose</code>. فضّل صيغة <code>ctx</code>.</p>
 <p>لا تحتاج حزمة تتضمن أيضًا نصوص النواة (Python) و TUI إلى <strong>أي كود Desktop</strong> على الإطلاق: صرّح عن <code>provides_locales: [pl]</code> في <code>plugin.yaml</code> مع <code>locales/pl.yaml</code> و <code>pl.tui.yaml</code> و <code>pl.desktop.yaml</code>، ويقدّم الـ gateway ملف Desktop عبر <code>i18n.catalog {lang, surface: &#x27;desktop&#x27;}</code>؛ يجلبه التطبيق إلى السجل نفسه (المصدر <code>backend</code>) عندما تذكره <code>display.language</code>، ويعيد جلبه عند تبديل profile.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="data-layer--react-query--nanostores">طبقة البيانات — React Query + nanostores</h2>
 <p>تشارك الإضافات <code>QueryClient</code> الوحيد الخاص بالتطبيق، لذا تخزَّن استعلامات الإضافة مؤقتًا وتُنقّى من التكرار وتُستطلع وتُبطَل تمامًا مثل الشاشات الأساسية — لا تبنِ أبدًا حلقة جلب (fetch) يدوية.</p>
-<div class="language-javascript codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="54"></x-keep></div></div>
+<div class="language-javascript codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="55"></x-keep></div></div>
 <p>بالنسبة للحالة المشتركة بين مُشغِّل (trigger) ولوحته (panel) — أو حلقة استطلاع — استخدم <code>atom</code> /
 <code>computed</code> — نفس البدائية (primitive) التي يستخدمها <code>host.state</code>. اشترك في الورقة (leaf) التي
 تعرض القيمة باستخدام <code>useValue</code>. لإبطال استعلام من <strong>خارج</strong> React
 (مثلًا وصول إطار عبر <code>ctx.socket</code>)، استورد <code>queryClient</code> المشترك:</p>
-<div class="language-javascript codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="55"></x-keep></div></div>
+<div class="language-javascript codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="56"></x-keep></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-ui-kit-and-theming">طقم واجهة المستخدم (UI Kit) والسمات (Theming)</h2>
 <p>استورد مكوّنات التطبيق الحقيقية مباشرة حتى تكون واجهتك أصيلة (native) افتراضيًا:</p>
 <blockquote>
@@ -43,149 +109,3 @@
 بالنسبة للرسم على canvas، حلّها مرة واحدة باستخدام
 <code>getComputedStyle(canvas).getPropertyValue(&#x27;--ui-accent&#x27;)</code>. هذا ما يجعل
 الإضافة تُعيد تلوين نفسها تلقائيًا مع كل سمة.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-backend-for-your-plugin">backend لإضافتك</h2>
-<p>إذا احتاجت إضافتك عملًا من جهة الخادم، اشحن ملف Python <code>plugin_api.py</code> واستدعِه
-عبر <code>ctx.rest</code> / <code>ctx.socket</code> — نطاق مقيّد بإضافتك <strong>بحكم البناء</strong>.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="one-package-both-sdks">حزمة واحدة، وSDK لكلا الجانبين</h3>
-<p>الميزة التي تحتاج إلى واجهة desktop <strong>و</strong> كود من جهة الوكيل (إضافة Python ومسارات backend الخاصة بها ومهارات) لا تحتاج إلى توزيعهما كتثبيتين يعتمد أحدهما على الآخر. ضع <code>desktop/plugin.js</code> داخل حزمة الوكيل. عندما تحطّ الحزمة في أي
-جذر <code>plugins/</code> محلي (المنزل الافتراضي أو profile)، تنسخ عملية Electron الرئيسية
-هذا النصف إلى <code>$HERMES_HOME/desktop-plugins/&lt;id&gt;/</code> بجانب علامة
-<code>.hermes-package.json</code>، ويحمّله عارض الواجهة (renderer) عبر خط أنابيب مطابق تمامًا
-لباب القرص المستقل (hot reload متضمَّن):</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="56"></x-keep></div></div>
-<p>نصف <code>desktop/plugin.js</code> إضافة قرص عادية — العقد نفسه، والاستيرادات نفسها،
-و<code>ctx.rest(&#x27;/…&#x27;)</code> نفسه الذي يصل إلى <code>plugin_api.py</code> الموجود بجانبه.
-ويعمل أيضًا ملف <code>plugin.js</code> في جذر الحزمة، كما في التثبيت
-المستقل: إذ يتقدم <code>plugin.js</code> الجذري على <code>desktop/plugin.js</code>، ويُنسخ مجلد
-الحزمة كاملًا بوصفه نصف desktop (من دون <code>.git</code> و
-<code>__pycache__</code>). يجب ألا يحتوي على روابط رمزية (symlinks) وأن يبقى أقل من 64 MB، وإلا
-فلن يُنسخ شيء.
-تثبيت الميزة أو مشاركتها أو إزالتها يتم عبر مجلد واحد: تُحدَّث نسخة جذر التطبيق
-عندما يتغير <code>plugin.js</code> المصدر (<code>hermes plugins update</code>، أو
-<strong>Rescan</strong>) وتُزال عندما يختفي مجلد الحزمة. وهذه النسخة هي ما
-يجعل نصف desktop <strong>على مستوى التطبيق</strong>: فهو موجود مرة واحدة، مهما بلغ عدد
-الـ profiles التي تحمل الحزمة، ولا يظهر ولا يختفي أبدًا عندما يبدّل المستخدم
-محدد profile في Capabilities. ولا يفحص الـ renderer المجلد <code>plugins/</code> بنفسه أبدًا.
-تسجّل العلامة (marker) اسم الحزمة ومصدرها (ملف الكتالوج الجانبي أو remote
-git)، وهو ما يستخدمه زر <strong>Install here</strong> في صفحة Plugins
-لتثبيت نصف الوكيل في profile آخر. تُجهَّز النسخة بجوار
-الهدف ثم تُنقل إلى مكانها بإعادة التسمية، فلا تترك النسخة المقاطَعة (قفل ملف عابر أو
-تعطّل أثناء النسخ) مجلدًا نصف مكتوب؛ ويُعامَل المجلد المتبقي
-<code>desktop-plugins/&lt;id&gt;/</code> الذي لا يحمل علامة ولا <code>plugin.js</code> على أنه
-تلف من هذا النوع ويُستبدل عند <strong>Rescan</strong> التالي، أما المجلد الخالي من العلامة الذي
-<em>يحتوي فعلًا</em> على <code>plugin.js</code> فهو إضافة مستقلة ثبّتتها يدويًا
-ولا يُكتب فوقها أبدًا.</p>
-<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="developing-a-unified-package">تطوير حزمة موحّدة</h4>
-<p>يحمّل التطبيق <strong>النسخة</strong> في <code>desktop-plugins/&lt;id&gt;/</code>، لا حزمتك. لا تُحدَّث الحزمة المثبّتة (الكتالوج أو Git URL أو مسار <code>file://</code>) إلا عندما يكون <code>plugin.js</code> المصدري أحدث من النسخة ويطلب شيء التحديث — <strong>Rescan</strong> في <strong>Capabilities → Plugins</strong> أو تثبيت/تحديث عبر التطبيق أو إعادة تشغيل — لذلك لا يؤدي تحرير <code>~/.hermes/plugins/&lt;id&gt;/desktop/plugin.js</code> في موضعه إلى شيء على الشاشة حتى ذلك الحين. طوّر بدلًا من ذلك من نسخة مسحوبة مرتبطة بـ <code>plugins/</code>:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="57"></x-keep></div></div>
-<p>تُوسم نسخة الحزمة المرتبطة بـ <code>&quot;linked&quot;: true</code>. يراقب التطبيق <code>desktop/plugin.js</code> في النسخة المسحوبة؛ يعيد كل حفظ مزامنة النسخة (بحسب المحتوى، لا mtime، لذا يُحتسب <code>git stash pop</code>) ويعيد تحميل الإضافة فوريًا. تحتفظ تثبيتات الكتالوج و Git بقاعدة mtime.</p>
-<p><code>hermes plugins doctor &lt;path-or-id&gt;</code> يحذّر عندما تختلف النسخة عن مصدرك ويذكر النسخة التي عثر عليها:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="58"></x-keep></div></div>
-<p>ما زال هناك مفتاحا تفعيل ينطبقان، بشكل مقصود، وكلاهما افتراضيًا <strong>معطَّل</strong>: نصف
-desktop يُشحَن كخيار اختياري (opt-in) — يُدرَج ضمن الجرد في <strong>Capabilities → Plugins</strong> لكنه يبقى
-معطَّلًا حتى يبدّله المستخدم — مطابقًا لتقييد <code>plugins.enabled</code> الخاص
-بنصف Python في <code>config.yaml</code> (الحد الأمني أدناه). وضع
-حزمة في <code>~/.hermes/plugins</code> خامل على كل الأسطح حتى يقول المستخدم
-غير ذلك. يتدهور نصف desktop بأمان عندما يكون نصف الـ backend
-معطَّلًا — يعيد <code>ctx.rest</code> أخطاء، لا انهيارات.</p>
-<div class="theme-admonition theme-admonition-note admonition_xJq3 alert alert--secondary"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="68"></x-keep></span>ملاحظة</div><div class="admonitionContent_BuS1"><p>النسخة محلية للجهاز الذي يعمل عليه تطبيق desktop. مقابل
-backend بعيد، لا يمكن الوصول إلى <code>~/.hermes/plugins</code> الخاص بالجهاز البعيد كنظام ملفات —
-فقط الحزم المثبَّتة محليًا تسهم بنصف desktop بهذه الطريقة. بالنسبة
-لـ backend بعيد، يستنسخ حوار التثبيت نصف desktop بشكل منفصل إلى
-<code>desktop-plugins/</code>، كما في مستودع خاص بـ Desktop وحده. تعرض الحزمة التي ثُبّت نصف وكيلها على المضيف البعيد دون ذلك الاستنساخ نصف Desktop بوصفه <strong>unavailable (remote backend)</strong> في صفحة Plugins — لا كنسخة معلّقة — ويوجّه التلميح إلى <strong>Install from Git</strong> مع تحديد هدف Desktop.</p></div></div>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="install-link">التوزيع برابط تثبيت</h3>
-<p>اشحن مستودع إضافتك (نصف الوكيل، أو نصف desktop، أو كليهما) واربطه باستخدام
-مخطط <code>hermes://</code> — رابط بسيط على موقعك أو في README:</p>
-<div class="language-html codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="59"></x-keep></div></div>
-<p>يحصل المستخدم على حوار تأكيد (معرّف المستودع، روابط المصدر، فحص لما
-يشحنه المستودع) ويختار المكوّنات قبل تثبيت أي شيء — الروابط العميقة
-لا تُثبّت تلقائيًا أبدًا. <code>force=1</code> يستبدل تثبيتًا موجودًا؛ نُسخ التطوير تستخدم
-<code>hermes-dev://</code>. مرجع الروابط الكامل:
-<a href="/docs/user-guide/features/plugins#one-click-install-links-desktop">روابط التثبيت بنقرة واحدة</a>.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-python-side">جانب Python</h3>
-<p>تعيد إضافات desktop استخدام نقطة تركيب backend الخاصة بإضافة لوحة التحكم. ضع الـ backend في مجلد فرعي
-<code>dashboard/</code> ضمن إضافة Hermes عادية وأعلن عنه في
-<code>manifest.json</code>:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="60"></x-keep></div></div>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="61"></x-keep></div></div>
-<p>تُركَّب المسارات تحت <code>/api/plugins/&lt;id&gt;/</code> (<code>GET /api/plugins/&lt;id&gt;/board</code>، …).
-يعمل كود الـ backend داخل عملية gateway، بحيث يمكنه الاستيراد مباشرة من
-قاعدة كود hermes-agent (<code>hermes_state</code>، و<code>hermes_cli.config</code>، …). راجع
-<a href="/docs/user-guide/features/extending-the-dashboard#backend-api-routes">توسيع لوحة التحكم → مسارات API للـ backend</a>
-للمرجع الكامل للـ backend — نقطة التركيب متطابقة.</p>
-<div class="theme-admonition theme-admonition-caution admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="69"></x-keep></span>backend الخاص بـ Python مقيّد بشكل منفصل</div><div class="admonitionContent_BuS1"><p>تفعيل إضافة في لوحة <strong>Capabilities → Plugins</strong> الخاصة بـ desktop اختيار
-من جانب عارض الواجهة (renderer)؛ وهو <strong>لا</strong> يستورد Python. يُستورد <code>plugin_api.py</code>
-الخاص بإضافة المستخدم فقط عندما تكون الإضافة في قائمة السماح <code>plugins.enabled</code> ضمن
-<code>config.yaml</code> (وليست في <code>plugins.disabled</code>). إضافات المشروع (<code>./.hermes/</code>)
-لا تستورد Python تلقائيًا أبدًا. هذا حد أمني، لا إغفال
-(GHSA-mcfc-hp25-cjv7).</p></div></div>
-<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="pushing-events-to-your-desktop-half">دفع الأحداث إلى نصف Desktop</h4>
-<p>يعمل backend الخاص بك داخل عملية الـ gateway، لذا يستطيع دفع تحديث إلى نصف Desktop الخاص بك عبر تدفق الأحداث العام للتطبيق — التدفق نفسه الذي يشترك فيه <code>host.onEvent</code>:</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="62"></x-keep></div></div>
-<div class="language-javascript codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="63"></x-keep></div></div>
-<p><code>broadcast_plugin_event(plugin_id, event, payload=None)</code>: اسم النقل دائمًا <code>plugin.&lt;plugin_id&gt;.&lt;event&gt;</code>. <code>plugin_id</code> هو اسمك في الكتالوج (<code>[a-z0-9_-]{1,64}</code>، دون نقاط — فهو مساحة الأسماء ولا يمكنه كتابة اسم إضافة أخرى)؛ و <code>event</code> الاسم المنقّط المجرّد (<code>&quot;feed.updated&quot;</code>، لا <code>&quot;plugin.rss-reader.feed.updated&quot;</code>)، بمقاطع من <code>[A-Za-z0-9_-]</code>، لذا تُطلق <code>&quot;&quot;</code> أو <code>&quot;../x&quot;</code> أو <code>&quot;a..b&quot;</code> الاستثناء <code>ValueError</code> بدلًا من ترك نصف Desktop يستمع إلى اسم لا يصدره أحد. <code>payload</code> قاموس JSON (أو يُحذف → <code>{}</code>) يُسلّم بوصفه <code>payload</code> للحدث؛ ويحمل الإطار <code>session_id: &quot;&quot;</code> ككل حدث عام. التسليم إرسال دون انتظار (يُتخطّى العميل العالق، ولا يعطّل معالجك مطلقًا). تعتمد وجهته على العملية التي ينفَّذ فيها الاستدعاء:</p>
-<table><thead><tr><th>عملية المستدعي</th><th>الوجهة</th></tr></thead><tbody><tr><td>العملية التي يتصل بها Desktop — أي gateway المضيف الذي يرتبط به Desktop المحلي، أو <code>hermes serve</code> بعيد: موجّهات <code>plugin_api.py</code> و slash commands الإضافات والأدوات و hooks في دور الوكيل</td><td>كل نافذة Desktop متصلة بتلك العملية</td></tr><tr><td>العملية الفرعية لمضيف الحوسبة <code>dashboard.turn_isolation</code> (أدوات/hooks دور معزول)</td><td>يُرحَّل عبر أنبوب المضيف (host pipe) إلى العملية الأصل، ثم إلى كل نافذة متصلة</td></tr><tr><td>TUI عبر stdio (<code>hermes</code> في طرفية)</td><td>عميل تلك الطرفية</td></tr><tr><td><code>hermes chat</code> أو cron أو <code>hermes plugins validate</code> أو gateway بلا نافذة Desktop متصلة</td><td>لا أحد — لا يوجد عميل Desktop متصل بتلك العملية؛ الاستدعاء عملية بلا أثر يُسجَّل ذلك عنها</td></tr></tbody></table>
-<p>استخدم هذا بدلًا من استيراد الآليات الداخلية لـ <code>tui_gateway.server</code>؛ وبالنسبة إلى أُطر مقيّدة بالإضافة ذات حمولة مخصّصة لكل اتصال، يظل <code>ctx.socket(&#x27;/events&#x27;)</code> المدخل الأغنى.</p>
-<p>الانتقال (rss-reader): أزل قائمة انتظار <code>~/.hermes/rss-reader/commands.jsonl</code> و <code>GET /commands</code> واستطلاع <code>ctx.rest(&#x27;/commands&#x27;)</code> كل 3 s — يستدعي جانب Python <code>broadcast_plugin_event(&#x27;rss-reader&#x27;, &#x27;feed.updated&#x27;, payload)</code> حيث كان يُدرج في القائمة، ويستبدل جانب Desktop المؤقت بـ <code>host.onEvent(&#x27;plugin.rss-reader.feed.updated&#x27;, fn)</code> داخل <code>register(ctx)</code>.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="calling-it-from-the-plugin">استدعاؤه من الإضافة</h3>
-<div class="language-javascript codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="64"></x-keep></div></div>
-<p><code>ctx.rest</code> يراعي profile ويرفض اجتياز المسارات (<code>..</code>) بحيث لا يمكنك أبدًا
-التوجّه إلى واجهة API خاصة بإضافة أخرى أو مسار أساسي عبره. <code>PluginRestOptions</code> هو
-<code>{ method?, body?, upload?: { filename, contentType?, bytes }, timeoutMs? }</code>.</p>
-<p><code>ctx.socket</code> يعيد الاتصال تلقائيًا بتراجع تدريجي (backoff) حتى يُستبعَد. <strong>ينحل إلى عملية تجاهل (no-op)
-على remotes بـ OAuth</strong> (تذاكر WS أحادية الاستخدام مُدارة من النواة) — عامِله كمُسرِّع
-فوق الاستطلاع (polling)، لا كبديل عنه. يحتاج كل مستهلك إلى بديل استطلاع
-على أي حال، لأن أي مقبس (socket) قد ينقطع.</p>
-<p>تعتمد طريقة المصادقة على الـ backend: يحصل الخادم البعيد بوضع token على بيانات اعتماد
-<code>?token=</code> نفسها في الاستعلام التي تستخدمها sockets التطبيق نفسه؛ أما <strong>gateway المحلي</strong> (بلا
-token ثابت) فيصادق بالمنحة الأصلية (native grant) التي تحملها استدعاءات <code>ctx.rest</code> الخاصة بك.
-تُصدرها العملية الرئيسية في Desktop للـ profile النشط وتُلحقها كترويسة
-بذلك الاتصال وحده، فلا تظهر أبدًا في URL يراه كودك. والمنحة
-مرتبطة بمساحة أسماء إضافتك وبذلك الـ profile؛ ويرفض gateway
-الترقية (upgrade) إذا كانت الإضافة معطّلة لذلك الـ profile (ولا ينطبق إعداد الـ profile الذي أُطلق به التطبيق). أما إضافة profile ثانوي تعمل في مضيف الإضافات الخاص بها فتتلقى
-HTTP 501 بدلًا من ذلك، لأن المضيف لا يدعم websockets بعد.</p>
-<p>عندما يستسلم الـ socket (فيصبح الاستطلاع الاحتياطي لديك هو المصدر الوحيد):</p>
-<ul>
-<li><strong>يواصل إعادة المحاولة</strong>، مع تراجع عشوائي (jittered backoff) بحد أقصى 30 s، ما دام Desktop لا يستطيع
-حلّ اتصال gateway أو إصدار المنحة بعد، أو ما دامت محاولات الاتصال تفشل في الفتح.
-لا يستطيع العميل التمييز بين ترقية مرفوضة وgateway يُعاد تشغيله
-أو يُصرَّف (draining) أو يُعاد التأكد منه (re-ensure)، لذا يواصل الـ socket المحاولة خلال إعادة تشغيل
-مهما طالت، ويعيد الاتصال حالما يرد gateway من جديد.</li>
-<li><strong>يتوقف بعد 5 محاولات متتالية</strong> من الرفض لا تزول من تلقاء نفسها: أن يرفض Desktop
-إصدار المنحة لسبب يتعلق بالصلاحيات (مسار تحكم في gateway أو مجلد home للـ profile غير آمن)، أو أن يقبل الـ backend لديك الـ socket ثم يغلقه
-فورًا. ويعيد الـ socket الذي يبقى مفتوحًا العدّ إلى الصفر.</li>
-<li><strong>يبدأ من جديد</strong> عندما يتغير الاتصال النشط أو الـ profile، بعدّ جديد،
-أو عندما يُعاد تركيب (remount) العرض. كما أن تبديل الـ profile ينقل socket حيًّا:
-إذ يغلق Desktop الـ socket المرتبط بالـ profile القديم، ويُسقط منحة لا تزال قيد
-الإصدار له، ويتصل بالـ profile الجديد.</li>
-</ul>
-<p>بالنسبة لبيانات على نطاق gateway بأكمله (وليست في نطاقك الخاص)، استخدم <code>host.request</code> (JSON-RPC) و
-<code>host.onEvent</code> (تدفق أحداث gateway) بدلًا من ذلك.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="settings-enable-state-and-storage">الإعدادات، وحالة التفعيل، والتخزين</h2>
-<p>كل إضافة — سواء مفعَّلة أم لا — تُدرَج ضمن الجرد في <strong>Capabilities → Plugins</strong>، حيث يفعّلها المستخدم أو يعطّلها فورًا (دون إعادة تشغيل التطبيق)، أو يعرض مجلدها، أو يعيد الفحص. تندرج تفضيلات الإضافة نفسها في <strong>Settings → Plugins</strong> (<a href="#plugin-settings-pages">صفحات إعدادات الإضافات</a>). يُتذكر اختيار المستخدم:</p>
-<ul>
-<li>لا اختيار بعد → قيمة <code>defaultEnabled</code> الخاصة بالإضافة نفسها (الافتراضي <code>true</code>). اضبط
-<code>defaultEnabled: false</code> لشحن إضافة اختيارية تبقى معطَّلة حتى
-يشغّلها المستخدم.</li>
-<li>اختيار صريح → يُحفظ ويُراعى عبر إعادة التشغيل. تبقى الإضافة المعطّلة معطّلة — لا تقاوم ذلك؛ فقد عطّلك المستخدم.</li>
-</ul>
-<p>احفظ حالتك الخاصة باستخدام <code>ctx.storage</code>، بنطاق مُميّز باسم إضافتك
-(<code>hermes.plugin.&lt;id&gt;.*</code>) بحيث لا تستطيع الإضافات قراءة أو إتلاف بيانات بعضها البعض:</p>
-<div class="language-javascript codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="65"></x-keep></div></div>
-<p>للملفات (vault أو مجلد ملاحظات أو عمليات تصدير) استخدم <a href="#plugin-files"><code>ctx.files</code></a>:
-مجلد بياناتك الخاص بالإضافة إضافةً إلى المجلدات التي يمنحك إياها المستخدم.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="bundled-plugins">الإضافات المضمّنة (Bundled)</h2>
-<p>يمكن لإضافة أن تُشحَن ضمن الشجرة عند <code>apps/desktop/src/plugins/&lt;id&gt;/plugin.tsx</code> (تصدير
-افتراضي <code>HermesPlugin</code>). تُكتشَف بواسطة <code>discoverBundledPlugins()</code> عند الإقلاع —
-بلا استيراد، بلا تعديل سجل — وتشارك نفس عقد الجرد + التفعيل/التعطيل الحي
-كإضافة قرص. الفرقان الاثنان:</p>
-<ol>
-<li>تمر عبر بناء Vite الخاص بالتطبيق، لذا يمكنك كتابة <strong>JSX حقيقي</strong> واستيراد
-الـ SDK عبر اسمه المستعار <code>@hermes/plugin-sdk</code>.</li>
-<li>لا تزال مقيَّدة بأدوات lint إلى <code>@hermes/plugin-sdk</code> + <code>react</code> فقط — بلا داخليات <code>@/…</code>
-خاصة بالتطبيق.</li>
-</ol>
-<p>لا تُشحَن إضافات desktop في الشجرة الأساسية اليوم؛ يبقى التطبيق المُشحَن غير مزدحم
-والعروض التوضيحية موجودة في مستودع
-<a href="https://github.com/NousResearch/hermes-example-plugins" data-ext><code>hermes-example-plugins</code></a>
-المصاحب.</p>

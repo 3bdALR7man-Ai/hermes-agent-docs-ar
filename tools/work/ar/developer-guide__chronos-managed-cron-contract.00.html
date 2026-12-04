@@ -50,10 +50,28 @@
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="inbound-post-apicronfire--nas--agent--agent-side-already-implemented">الوارد <code>POST /api/cron/fire</code> (NAS → الوكيل) — جانب الوكيل، منفَّذ بالفعل</h2>
 <p>هذا هو endpoint الوكيل الذي يستدعيه NAS في الخطوة 3 من Endpoint 3. وتوجد مرحلتان في عمليات النشر المستضافة:</p>
 <ol>
-<li><strong>تطبيق لوحة التحكم</strong> (<code>hermes_cli/web_server.py</code>) — واجهة HTTP العامة الوحيدة للوكيل (يعرض proxy الخاص بـ Fly منفذًا واحدًا بالضبط، هو منفذ لوحة التحكم). وهو ضمن <code>PUBLIC_API_PATHS</code> كي تسمح بوابة cookie الخاصة بلوحة التحكم بمرور callback الحامل لـ bearer-JWT إلى أداة التحقق. وتتحقق لوحة التحكم من JWT وتحدّد profile المهمة، ثم <strong>تمرّر</strong> الإطلاق إلى المرحلة 2 على loopback مع الاحتفاظ بـ NAS bearer — ولا تنفّذ المهمة بنفسها.</li>
-<li><strong>Gateway <code>APIServerAdapter</code></strong> (<code>gateway/platforms/api_server.py</code> ، مرتبط بـ loopback، والمنفذ الافتراضي 8642) — يعيد التحقق من JWT (دفاع متعدد الطبقات) وينفّذ المهمة باستخدام <strong>مهايئات المنصات الحية</strong> في gateway، وهو ما يجعل التسليم يعمل للمنصات المنطقية التي تتصدرها وساطة وغرف E2EE (ولا يستطيع مسار الإرسال المستقل خدمة أي منهما). وعمليات نشر API-server ذات الاستضافة الذاتية التي تعرض api_server مباشرةً تصل إلى المرحلة 2 دون المرحلة 1.</li>
+<li><strong>تطبيق لوحة التحكم (Dashboard app)</strong> (<code>hermes_cli/web_server.py</code>) — واجهة HTTP العامة الوحيدة للوكيل
+(يكشف proxy الخاص بـ Fly منفذًا واحدًا بالضبط هو منفذ لوحة التحكم). وهو
+مدرج في <code>PUBLIC_API_PATHS</code> كي تسمح بوابة cookie الخاصة بلوحة التحكم بمرور استدعاء
+bearer-JWT (callback) إلى أداة التحقق. تتحقق لوحة التحكم من JWT وتحدّد
+profile المهمة، ثم <strong>تسلّم</strong> الإطلاق إلى المرحلة 2 (hop 2) مع الاحتفاظ بـ NAS bearer
+— ولا تنفّذ المهمة بنفسها.</li>
+<li><strong>أمر <code>cron-fire</code> في control socket الخاص بالـ gateway</strong> (<code>gateway/cron_fire.py</code>) — وهو
+control socket محلي خاص بالمالك فقط (owner-only) في الـ gateway، ويربطه كل gateway قيد التشغيل،
+فلا تعتمد هذه المرحلة على قناة API server (فقد تكون معطّلة
+أو بلا مفتاح). يعيد مزوّد cron النشط التحقق من JWT
+(<code>CronScheduler.verify_fire</code>، دفاع متعدد الطبقات) وتعمل المهمة باستخدام
+<strong>مهايئات المنصات الحية (live platform adapters)</strong> في الـ gateway، وهو ما يجعل التسليم يعمل
+للمنصات المنطقية التي تتصدرها وساطة relay ولغرف E2EE (فمسار الإرسال المستقل لا يستطيع
+خدمة أيٍّ منهما). أما عمليات نشر API-server المستضافة ذاتيًا التي توجّه الـ callback إلى
+api_server مباشرةً فتصل بدلًا من ذلك إلى المسار <code>POST /api/cron/fire</code> فيه
+(<code>gateway/platforms/api_server.py</code>)، وبقواعد القبول نفسها.</li>
 </ol>
-<p>تعذّر الوصول إلى gateway من المرحلة 1 (ما زال الإقلاع بعد التقليص إلى الصفر جاريًا، أو نافذة إعادة تشغيل، أو api_server معطّل) → تعيد لوحة التحكم <strong>503</strong> ويعيد NAS المحاولة (غير 2xx = قابل لإعادة المحاولة، أدناه)؛ وتزيل عملية CAS في المخزن الإطلاق المزدوج المحتمل. ولا يوجد عمدًا تنفيذ احتياطي داخل لوحة التحكم. وأداة التحقق هي <code>plugins/cron/chronos/verify.py</code>.</p>
+<p>تعذّر الوصول إلى الـ gateway من المرحلة 1 (ما زال الإيقاظ من حالة scale-to-zero قيد الإقلاع، أو نافذة إعادة التشغيل،
+أو أن الـ gateway متوقف) → تعيد لوحة التحكم الرمز <strong>503</strong> ويعيد NAS المحاولة
+(أي رمز غير 2xx = قابل لإعادة المحاولة، انظر أدناه)؛ وتزيل عملية CAS في المخزن الإطلاق المزدوج الذي قد يحدث لاحقًا.
+ولا يوجد عمدًا تنفيذ احتياطي (fallback) داخل لوحة التحكم. وأداة التحقق هي
+<code>plugins/cron_providers/chronos/verify.py</code>.</p>
 <ul>
 <li><strong>المصادقة:</strong> <code>Authorization: Bearer &lt;NAS-minted JWT&gt;</code>. يتحقق الوكيل من:<ul>
 <li>التوقيع بالاعتماد على NAS JWKS (<code>cron.chronos.nas_jwks_url</code>)،</li>
@@ -63,7 +81,8 @@
 <li><code>purpose == &quot;cron_fire&quot;</code> — يُرفض JWT عام للوكيل (بلا purpose أو بـ purpose آخر) كي لا يمكن إعادة استخدامه ضد هذا الـ endpoint.</li>
 </ul>
 </li>
-<li><strong>الجسم:</strong> <code>{&quot;job_id&quot;: &quot;ab12cd34&quot;, &quot;fire_at&quot;: &quot;...&quot;}</code> (لا يُستخدم إلا <code>job_id</code>).</li>
+<li><strong>الجسم (Body):</strong> <code>{&quot;job_id&quot;: &quot;ab12cd34&quot;, &quot;fire_at&quot;: &quot;...&quot;}</code>. يحدّد <code>fire_at</code>
+الفترة الزمنية (slot) التي جُهّز لها الإطلاق؛ وتمرّره لوحة التحكم إلى الـ gateway.</li>
 <li><strong>السلوك:</strong>
 <ul>
 <li>token غير صالح/مفقود/مزوّر/منتهي الصلاحية/ذو aud غير صحيح/ذو purpose غير صحيح → <strong>401</strong>، دون تنفيذ.</li>
@@ -72,7 +91,15 @@
 <li>صالح → <strong>202 <code>{&quot;status&quot;: &quot;accepted&quot;, &quot;job_id&quot;: &quot;...&quot;}</code></strong> فورًا، وتعمل المهمة في الخلفية. ويعني 202 قبل التشغيل أن دورًا طويلًا للوكيل لا يتجاوز أبدًا مهلة HTTP الخاصة بالوسيط.</li>
 </ul>
 </li>
-<li><strong>مرة واحدة على الأكثر:</strong> يحجز الوكيل المهمة بمقارنة وضبط على مستوى المخزن (<code>claim_job_for_fire</code>) قبل التشغيل. وإعادة محاولة الوسيط/المجدول التي تصل أثناء الإطلاق الأول (أو بعد اكتماله) تفقد المطالبة ولا تشغّله مرتين.</li>
+<li><strong>مرة واحدة على الأكثر (At-most-once):</strong> يحجز الوكيل المهمة بعملية compare-and-set على مستوى المخزن
+(<code>claim_job_for_fire</code>) قبل تشغيلها. وإعادة المحاولة من relay/المجدول التي تصل
+أثناء جريان الإطلاق الأول (أو بعد اكتماله) تخسر الحجز
+ولا تشغّل المهمة مرتين: فبعد الاكتمال يزول الحجز، لذا فإن
+<code>fire_at</code> الخاص بإعادة المحاولة هو ما يحدّد هويتها. أما الفترة (slot) التي ما زال تشغيلها جاريًا أو
+اكتمل فتردّ بـ <strong>200 <code>{&quot;status&quot;: &quot;duplicate&quot;}</code></strong>. ويشمل ذلك التسليم (hand-off)
+الذي انتهت مهلته في لوحة التحكم (503) بينما كان الـ gateway ما زال ينتظر
+سجلًّا (ledger) مشغولًا ثم نفّذ الإطلاق في النهاية. أما الإطلاق الذي يخلو من <code>fire_at</code> فيبقى
+على فحص الحجز وحده.</li>
 </ul>
 <hr>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="at-most-once--re-arm-semantics">مرة واحدة على الأكثر &amp; دلالات إعادة التجهيز</h2>
@@ -93,6 +120,15 @@
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="config-agent-side">الإعدادات (جانب الوكيل)</h2>
 <p>كلها غير سرية (<code>cron.chronos.*</code> في <code>config.yaml</code>)؛ ولا يحتفظ الوكيل ببيانات اعتماد للمجدول. ويضبطها NAS للوكلاء المستضافين عند التجهيز:</p>
 <table><thead><tr><th>المفتاح</th><th>المعنى</th></tr></thead><tbody><tr><td><code>cron.provider</code></td><td><code>&quot;chronos&quot;</code> للتفعيل (فارغ = المؤقّت المدمج)</td></tr><tr><td><code>cron.chronos.portal_url</code></td><td>عنوان URL الأساسي لـ NAS (وكذلك قيمة <code>iss</code> المتوقعة لـ JWT)</td></tr><tr><td><code>cron.chronos.callback_url</code></td><td>عنوان URL الأساسي العام الخاص بالوكيل لإطلاقات NAS→الوكيل</td></tr><tr><td><code>cron.chronos.expected_audience</code></td><td>قيمة <code>aud</code> لـ JWT الخاص بهذا الوكيل (<code>agent:{instance_id}</code>)</td></tr><tr><td><code>cron.chronos.nas_jwks_url</code></td><td>NAS JWKS للتحقق من fire JWT</td></tr></tbody></table>
+<p>يكتب NAS هذه المفاتيح في <strong>جذر</strong> Hermes home، أي في ملف <code>config.yaml</code> الخاص به، فقط
+(<code>HERMES_HOME=/opt/data</code> على الوكلاء المستضافين) ويتحقق منها هناك. فهي تصف
+الجهاز لا الـ profile، ولذلك يقرأ كلٌّ من التجهيز (arming) ومدقّقَي الإطلاق جميع مفاتيح
+<code>cron.chronos.*</code> من الإعدادات الجذرية لكل profile، سواء عملَ الطلب
+ضمن نطاق <code>/p/&lt;profile&gt;/</code> متعدد الإرسال (multiplexed) أم شُغّلت العملية على أنها
+profile (<code>plugins/cron_providers/chronos/settings.py</code>). أما النسخة الخاصة بأي profile مسمّى،
+التي أُخذت عند استنساخه أو استيراده (ربما من وكيل آخر، أو
+قبل نقل المضيف)، فتُتجاهل. ويظل <code>cron.provider</code> يُقرأ من
+الـ profile النشط.</p>
 <p>إذا كانت قيمة <code>callback_url</code> / <code>portal_url</code> فارغة أو لم يكن لدى الوكيل تسجيل دخول إلى Nous، فإن <code>is_available()</code> تعيد False ويعود المحلِّل إلى المؤقّت المدمج داخل العملية — فلا يفقد cron آلية إطلاقه أبدًا.</p>
 <p><strong>رفض الهوية وقت التشغيل (<code>403 invalid_client</code>).</strong> <code>is_available()</code> تعتمد على الإعدادات فقط، لذا لا تستطيع معرفة ما إذا كان token Nous المخزَّن هو الهوية التي يربطها NAS بنسخة مجهَّزة (المرحلة 1 أعلاه). وعندما يجيب <code>provision</code> بالرمز 403 <code>invalid_client</code> — يكون token في <code>auth.json</code> تسجيل دخول مستخدم عاديًا عبر <code>hermes-cli</code> بدلًا من <code>hermes-cli-vps</code> الخاص بجلسة التهيئة الأولية أو عميل <code>agent:*</code> — يكون الرفض حتميًا طوال عمر تلك البيانات: سيفشل كل تجهيز وإعادة تجهيز و <code>list</code> بالطريقة نفسها، وتجعل إعادة تسجيل الدخول عبر <code>hermes auth</code> ذلك دائمًا (إذ <em>تستبدل</em> جلسة التهيئة الأولية؛ ولا يستطيع إعادة إصدارها إلا NAS). ولذا يسجّل المزوّد تحذيرًا واحدًا يسمّي ذلك العلاج، ويتوقف عن استدعاء NAS، ويبدأ المؤقّت المدمج لبقية عمر العملية كي تظل المهام تُطلَق في موعدها بدلًا من الاكتفاء بفحص الإطلاقات الفائتة المتأخرة (<code>cron.misfire_grace_minutes</code>). ولا تتراجع الخدمة بسبب الأخطاء العابرة (5xx أو النقل)؛ بل تعيد المواءمة التالية محاولتها.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="escape-hatch-not-default">مسار بديل (غير افتراضي)</h2>

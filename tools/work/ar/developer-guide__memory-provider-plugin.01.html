@@ -1,3 +1,55 @@
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="config-schema">مخطط الإعدادات (Config Schema)</h2>
+<p><code>get_config_schema()</code> قائمة من واصفات الحقول (field descriptors) المستخدَمة في <code>hermes memory setup</code>:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="6"></x-keep></div></div>
+<p>الحقول ذات <code>secret: True</code> و<code>env_var</code> تذهب إلى <code>.env</code>. الحقول غير السرية تُمرَّر إلى <code>save_config()</code>.</p>
+<div class="theme-admonition theme-admonition-tip admonition_xJq3 alert alert--success"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="19"></x-keep></span>مخطط مبسّط مقابل مخطط كامل</div><div class="admonitionContent_BuS1"><p>يُطرَح كل حقل في <code>get_config_schema()</code> أثناء <code>hermes memory setup</code>. المزوّدون ذوو الخيارات الكثيرة ينبغي أن يبقوا المخطط مبسّطًا — لا تُدرِج سوى الحقول التي <strong>يجب</strong> على المستخدم ضبطها (مفتاح API، بيانات الاعتماد المطلوبة). وثّق الإعدادات الاختيارية في مرجع ملف إعدادات (مثل <code>$HERMES_HOME/myprovider.json</code>) بدل مطالبة المستخدم بها كلها أثناء الإعداد. يُبقي ذلك معالج الإعداد سريعًا مع دعم الإعدادات المتقدمة. راجع <a href="https://github.com/supermemoryai/hermes-supermemory" data-ext>مزوّد Supermemory</a> (مدخل في كتالوج الإضافات) كمثال — لا يطلب إلا مفتاح API؛ وتوجد كل الخيارات الأخرى في <code>supermemory.json</code>.</p></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="provider-owned-storage">التخزين المملوك للمزوّد</h3>
+<p>يستورد <code>config_schema.py</code> أنواعه (<code>ProviderConfigSchema</code> و<code>ProviderField</code> وثوابت <code>KIND_*</code> و
+<code>STORAGE_*</code>) من <code>plugins.memory.config_schema</code>، وهي الوحدة الوحيدة من Hermes التي يجوز له استيرادها.
+وقيمته الافتراضية <code>storage=STORAGE_FLAT_JSON</code>: تقرأ النواة وتكتب
+<code>$HERMES_HOME/&lt;name&gt;/config.json</code> من أجل اللوحة. أما المزوّد الذي لإعداداته تخطيط خاص (عدة profiles في ملف واحد، ورموز OAuth بجوار الإعدادات) فيُصرّح
+بـ <code>storage=STORAGE_PROVIDER</code> وينفّذ دالتين؛ ولا تفتح النواة الملف أبدًا:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="7"></x-keep></div></div>
+<p>التصريح بـ <code>storage=STORAGE_PROVIDER</code> دون <code>write_config_fields</code> يجعل الحفظ يُرجع 501؛ والمزوّد الذي يفشل تحميله يُرجع 503؛ وقيمة <code>storage</code> غير المعروفة لا تعرض لوحة وترفض عمليات الحفظ.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="save-config">حفظ الإعدادات</h2>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="8"></x-keep></div></div>
+<p>بالنسبة للمزوّدين المعتمدين فقط على متغيرات البيئة، اترك القيمة الافتراضية دون تنفيذ.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="plugin-entry-point">نقطة دخول الإضافة</h2>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="9"></x-keep></div></div>
+<p>يمكن للمزوّد أيضًا عرض مهارات للقراءة فقط من نفس الاستدعاء. تكون المهارات
+مُقيَّدة باسم نقطة الدخول ولا تُحمَّل إلا عندما يكون مزوّد الذاكرة
+هذا نشطًا:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="10"></x-keep></div></div>
+<p>مع تفعيل نقطة الدخول <code>my-provider</code>، تصبح المهارة متاحة باسم
+<code>my-provider:maintenance</code> عبر <code>skill_view()</code>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="pluginyaml">plugin.yaml</h2>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="11"></x-keep></div></div>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="threading-contract">عقد الـ Threading</h2>
+<p><strong><code>sync_turn()</code> غير حاجبة (non-blocking).</strong> إذا كان backend لديك يستغرق وقتًا (استدعاءات API أو معالجة LLM)، نفّذ العمل في daemon thread — تُطلق باستخدام <code>agent.memory_provider.spawn_context_thread</code> لا <code>threading.Thread</code> مباشرةً. يوجد عزل الـ profile (<code>HERMES_HOME</code> النشط ونطاق الأسرار لكل دور) في <code>contextvars</code>، وتبدأ thread العادية بسياق فارغ: ضمن profiles المجمّعة ستكتب بصمت في مخزن الـ profile <em>الافتراضي</em>، وتفشل <code>get_secret()</code> فيه مع الرفض الآمن.</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="12"></x-keep></div></div>
+<p>ينطبق ذلك على threads الجلب المسبق والكتابة أيضًا. تُقرأ ملفات JSON الصغيرة الملحقة بالإعدادات (<code>$HERMES_HOME/&lt;provider&gt;.json</code>) باستخدام <code>utils.read_json_or_empty</code> وتُكتَب باستخدام <code>utils.atomic_json_write</code>؛ ويمر كل ما هو ضمن <code>config.yaml</code> عبر <code>hermes_cli.config.save_config(..., merge_existing=True)</code>.</p>
+<p><code>messages</code> هو سياق محادثة اختياري بأسلوب OpenAI كما كان عند اكتمال
+الدور. عند وجوده، يتضمن رسائل المستخدم/المساعد، واستدعاءات أدوات المساعد،
+ورسائل نتائج الأدوات. المزوّدون الذين لا يحتاجون سياق الدور الخام يمكنهم حذف
+معامل <code>messages</code>؛ وسيستمر Hermes باستدعائهم بالتوقيع القديم.</p>
+<p>على مزوّدي السحابة توثيق أي أجزاء من <code>messages</code> تُرسَل خارج الجهاز.
+قد تحتوي استدعاءات الأدوات ونتائجها على مسارات ملفات، أو مخرجات أوامر، أو بيانات
+مساحة عمل أخرى.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="profile-isolation">عزل Profile</h2>
+<p>كل مسارات التخزين <strong>يجب</strong> أن تستخدم معامل <code>hermes_home</code> من <code>initialize()</code>، لا المسار الثابت <code>~/.hermes</code> مُثبَّتًا بشكل ثابت:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="13"></x-keep></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="multiplexed-gateways">Gateways متعددة الإرسال (Multiplexed)</h3>
+<p>يمكن لعملية gateway واحدة أن تخدم عدة profiles في وقت واحد، وتعمل أدوارها بالتزامن على threads مختلفة. يحصل كل وكيل على <code>MemoryManager</code> خاص به ونسخة provider خاصة به، تُهيَّأ لـ profile واحد. يجب على الـ provider الخاص بك:</p>
+<ul>
+<li><strong>أعِد نسخة جديدة عند كل تحميل.</strong> ينبغي لـ <code>register(ctx)</code> أن تنشئ الـ provider (<code>ctx.register_memory_provider(MyProvider())</code>)، لا أن تعيد singleton على مستوى الوحدة. يرفض المدير تهيئة نسخة سبق أن ربطها مدير حي (live manager) لـ profile آخر، على أي مضيف يخدم عدة profiles، سواء كانت متعددة الإرسال (multiplexed) أم لا، ويسجّل <code>memory_provider_instance_shared</code>.</li>
+<li><strong>أن يربط من داخل <code>initialize()</code>.</strong> اشتقّ كل مخزن ومسار وعميل وbank وtenant من الوسيط <code>hermes_home</code> (ومن الأسرار المقروءة عبر <code>get_secret()</code> أثناء <code>initialize</code>)، واحتفظ بهذا الربط على <code>self</code>.</li>
+<li><strong>ألا يُبقي أي شيء خاص بـ profile على مستوى الوحدة أو الصنف.</strong> لا «مخزن حالي» عام، ولا إعادة ربط لربط مشترك عند كل استدعاء. تتداخل استدعاءات profile‏ين، لذا فإن إعادة الربط عند كل استدعاء تسبب سباقًا (race).</li>
+</ul>
+<p>يفرض المدير النصف الآخر. فهو يشغّل استدعاءات الأدوات وكل lifecycle hook (<code>prefetch</code> و <code>queue_prefetch</code> و <code>sync_turn</code> و <code>on_memory_write</code> و <code>on_session_end</code> و …) فقط من الـ profile الذي هُيّئت له النسخة. وعلى gateway متعدد الإرسال يُرفض المستدعي الذي لا يحدد أي profile، ويُسجَّل الرفض باسم <code>memory_caller_profile_unresolved</code> في ملف <code>errors.log</code> الخاص بالـ profile (<code>hermes logs errors</code>) وفي <code>gateway.log</code>. تعمل hooks الخلفية ضمن <code>HERMES_HOME</code> الخاص بالـ profile المالك. كما يستقبل <code>handle_tool_call(..., **kwargs)</code> القيم <code>hermes_home</code> و <code>agent_identity</code> و <code>caller_gsk</code>. وهي تسمّي الـ profile الذي ترتبط به نسختك بالفعل، فيمكنك التحقق منها (assert)، لكن لا تعِد الربط انطلاقًا منها.</p>
+<p>لا يستطيع Hermes التحقق من الأجزاء الداخلية للـ provider. فالـ provider الذي يحتفظ بربط على مستوى العملية كلها سيخلط ذاكرات الـ profiles حتى مع وجود هذه الفحوصات.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="testing">الاختبار</h2>
+<p>راجع <code>tests/agent/test_memory_provider.py</code> واختبارات الذاكرة المجاورة (<code>tests/agent/test_memory_session_switch.py</code>، و<code>tests/agent/test_memory_user_id.py</code>، و<code>tests/agent/test_memory_provider_init.py</code>) لأنماط شاملة من طرف إلى طرف.</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="14"></x-keep></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="adding-cli-commands">إضافة أوامر CLI</h2>
 <p>يمكن لإضافات مزوّد الذاكرة تسجيل شجرة أوامر CLI فرعية خاصة بها (مثل <code>hermes my-provider status</code>، و<code>hermes my-provider config</code>). يستخدم هذا نظام اكتشاف قائمًا على الاصطلاح (convention-based) — بلا تغييرات على الملفات الأساسية.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-it-works">كيف يعمل</h3>
@@ -9,11 +61,11 @@
 </ol>
 <p><strong>التقييد حسب المزوّد النشط:</strong> تظهر أوامر CLI الخاصة بك فقط عندما يكون مزوّدك هو <code>memory.provider</code> النشط في الإعدادات. إذا لم يُعِد المستخدم ضبط مزوّدك، لن تظهر أوامرك في <code>hermes --help</code>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="example">مثال</h3>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="14"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="15"></x-keep></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="reference-implementation">التنفيذ المرجعي</h3>
 <p>راجع <a href="https://github.com/plastic-labs/honcho/blob/main/hermes-plugin-honcho/cli.py" data-ext><code>cli.py</code></a> لمثال كامل بـ 13 أمرًا فرعيًا، وإدارة عبر عدة profiles (<code>--target-profile</code>)، وقراءة/كتابة الإعدادات.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="directory-structure-with-cli">هيكل الدليل مع CLI</h3>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="15"></x-keep></div></div>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="16"></x-keep></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="single-provider-rule">قاعدة المزوّد الواحد</h2>
 <p>يمكن أن يكون <strong>مزوّد ذاكرة خارجي واحد فقط</strong> نشطًا في وقت واحد. إذا حاول مستخدم تسجيل مزوّد ثانٍ، يرفضه MemoryManager بتحذير. هذا يمنع تضخّم مخطط الأدوات وتعارض الـ backends.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="hermes_home-survival-contract-what-wrappers-can-rely-on"><code>HERMES_HOME</code> عقد البقاء (ما يمكن للأغلفة الاعتماد عليه)</h2>

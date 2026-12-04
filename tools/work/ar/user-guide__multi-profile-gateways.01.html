@@ -66,17 +66,74 @@ profile على الجهاز.</p>
 <p>لا ينطبقان على الـ profile نفسه في الوقت نفسه مطلقًا، ولا يستلزم أحدهما الآخر:</p>
 <table><thead><tr><th>Profile</th><th>يخدمه المضيف</th><th><code>-p X gateway stop</code></th><th><code>-p X gateway start</code></th></tr></thead><tbody><tr><td>مخدوم (الحالة الافتراضية)</td><td>نعم</td><td>يوقفه (علامة + <code>unserve-profile</code>)</td><td>مخدوم بالفعل</td></tr><tr><td>متوقف (<code>gateway.parked</code> موجودة)</td><td>لا، حتى يُزال إيقافه</td><td>متوقف بالفعل</td><td>يزيل الإيقاف (إزالة العلامة + <code>serve-profile</code>)</td></tr><tr><td>منفرد (<code>gateway.standalone: true</code>)</td><td>مطلقًا</td><td>يوقف <strong>عملية gateway</strong> الخاصة به؛ ولا يكتب علامة</td><td>يبدأ gateway الخاص به</td></tr></tbody></table>
 <p><code>gateway.standalone</code> يأخذ الأولوية: لا يكتب المضيف <code>gateway.parked</code> لـ profile منفرد مطلقًا ولا يخدمه، سواء كان متوقفًا أم لا، لذا يظل <code>stop</code> و <code>start</code> في ذلك الـ profile بمعناها لكل عملية. والإيقاف هو الطريقة الأصلية في تعدد الإرسال لإخراج profile واحد من الخدمة — وهو ما يغلق فجوة &quot;per-profile stop/restart&quot; التي بقيت <a href="#temporary-gatewaystandalone-true">طبقة التوافق المؤقتة</a> مفتوحَين لها.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="profiles-a-plugin-runs-elsewhere">Profiles تشغّلها إضافة في مكان آخر</h3>
+<p>الإضافة التي تشغّل الـ backend الكامل لـ profile في مكان آخر غير هذا المضيف (مثلًا
+داخل sandbox) تعلّم الـ profile بالملف
+<code>&lt;hermes root&gt;/profiles_run_elsewhere/&lt;profile&gt;.json</code>، ويحوي
+<code>{&quot;plugin&quot;: &quot;&lt;plugin name&gt;&quot;, &quot;since&quot;: &quot;&lt;ISO 8601 time&gt;&quot;}</code>. وما دام هذا الملف
+موجودًا، فلا شيء على المضيف يشغّل الـ profile، سواء كانت الإضافة
+تعمل أم لا:</p>
+<ul>
+<li>لا يخدمه الـ gateway على المضيف (المنصات، وcron، ومراقبات Kanban،
+ومسارات <code>/p/&lt;profile&gt;/</code>)، ويتخطاه مؤقّت cron في Desktop؛</li>
+<li>لا يُبنى له أي وكيل، والوكيل الذي بُني قبل وسم الـ profile لا ينفّذ
+أي دور آخر، ولا يشغّل أي مؤقّت cron على المضيف (مؤقّت الـ gateway، أو مؤقّت
+Desktop، أو الاحتياطي المدمج لدى مزوّد cron) مهامّه؛</li>
+<li>تنتهي الأوامر <code>hermes -p &lt;profile&gt; chat</code> و <code>acp</code> و <code>cron run</code> و <code>cron tick</code> و <code>serve</code> و
+<code>dashboard</code> برسالة تسمّي الإضافة؛</li>
+<li>ينتهي <code>hermes -p &lt;profile&gt; gateway run</code> بالرمز 78، ويرفضه
+<code>hermes gateway ensure</code> (<code>profile_runs_elsewhere</code>)؛</li>
+<li>وتردّ لوحة التحكم بالرمز <code>409</code> على طلبات cron والجلسات والملفات وWebapp الخاصة به،
+ويُبقي مُوزِّع Kanban البطاقات المسندة إليه في الحالة <code>ready</code>
+(<code>skipped_nonspawnable</code>).</li>
+</ul>
+<p>يمكن وسم الـ profile الافتراضي أيضًا. ويعمل الـ gateway على المضيف بوصفه
+الـ profile الافتراضي، لذا يرفض البدء حينئذٍ؛ أوقفه قبل وسم <code>default</code>. ويُسقط
+الـ gateway العامل على المضيف أي profile مسمّى جرى وسمه حديثًا عند إعادة الفحص التالية
+(بعد 30 ثانية). أما الـ gateway أو الـ backend الخاص بـ <code>hermes serve</code> / <code>hermes dashboard</code> الذي
+بدأ بوصفه الـ profile الموسوم نفسه فلا يوقفه الوسم: فهو لا ينفّذ
+أي دور آخر ولا أي مهمة cron لذلك الـ profile، لكنه يبقى قائمًا إلى أن
+يُوقَف، لذا أوقفه قبل الوسم. والوسم الذي يتعذّر قراءته يُحتسب أيضًا؛
+ويكون اسم الإضافة وحده عندئذٍ مجهولًا.</p>
+<p>ما دام الـ profile موسومًا، لا تحمّل عمليات المضيف أي ملف env ولا أي مصدر أسرار
+من مجلده الرئيسي عند بدئها: فالأمر <code>hermes -p &lt;profile&gt; …</code>، وعملية المضيف
+الخاصة بالإضافة التي بدأت تحت ذلك المجلد، لا تقرآن أي <code>.env</code> أو <code>.op.env</code> هناك
+ولا تحلّان أيًّا من مصادر <code>secrets:</code> فيه، وكذلك الـ gateway أو لوحة التحكم على المضيف اللذان
+يخدمان الـ profile لا يحلّان أيًّا منها. وتوفّر الإضافة الواسمة
+ما تحتاجه عملية المضيف الخاصة بها. والأمر الذي يبحث عن قيمة واحدة لاحقًا
+لا يحصل على شيء من ذلك <code>.env</code> أيضًا، لذا يعرض <code>hermes -p &lt;profile&gt; status</code> و <code>hermes -p &lt;profile&gt; config</code> مفاتيح الـ profile على أنها غير مضبوطة، مع سطر واحد يبيّن السبب؛
+أما المفتاح المحفوظ عبر عملية المضيف الخاصة بالإضافة فيُكتب في الملف كالمعتاد.
+ولا تشغّل أوامر المضيف كذلك أي شيء تسمّيه ملفات الـ profile نفسها: فالأمر <code>hermes -p &lt;profile&gt; hooks test</code> لا ينفّذ أي shell hook، والأمر <code>hermes -p &lt;profile&gt; mcp test</code>
+(أو <code>mcp add</code>) يرفض التنفيذ قبل أن يشغّل خادم MCP أو يستدعيه.</p>
+<p>يوجد الوسم تحت جذر Hermes، وليس داخل المجلد الرئيسي لأي profile، حتى
+لا يستطيع backend الخاص بالـ profile حذفه. وتضبطه شيفرة الإضافة على جانب المضيف وتقرؤه
+وتمسحه بثلاث دوال من
+<a href="/docs/developer-guide/plugins/public-api">واجهة API العامة للإضافات</a>:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="4"></x-keep></div></div>
+<p>تُطلق <code>mark_profile_run_elsewhere</code> و <code>clear_profile_run_elsewhere</code> الخطأ
+<code>ValueError</code> إذا كان الوسم مملوكًا لإضافة أخرى. وعلى الكاتبين الآخرين كتابة الملف
+باسم يبدأ بـ <code>.</code> في ذلك المجلد ثم إعادة تسميته فوق
+<code>&lt;profile&gt;.json</code>. وحده غياب المجلد يعني أنه لا شيء موسوم: وإذا وُجد
+شيء آخر في مكانه، أو تعذّرت قراءته، فلن يشغّل المضيف أي profile
+إلى أن يُصلَح ذلك. والاستثناء الوحيد هو عملية مُنع عنها الوصول إلى المجلد.
+فالإضافة تُبعد المجلد عن الـ backend الذي تشغّله، لذا لا تطبّق تلك العملية
+أيًّا من حالات الرفض هذه، ويواصل ذلك الـ backend تشغيل
+الـ profile الخاص به. ولإعادة تشغيل الـ profile على هذا المضيف،
+عطّل الخيار في الإضافة. وإذا لم تعد الإضافة مثبّتة أو لم تعد
+تُحمَّل، فإن رسالة الرفض تسمّي ملف الوسم: وحذف ذلك الملف يتيح لـ Hermes تشغيل
+الـ profile على هذا المضيف من جديد. ولا تحذفه ما دامت الإضافة ما زالت تشغّل
+الـ profile.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="no-new-per-profile-gateways">لا gateways جديدة لكل profile</h3>
 <p>افتراضيًا يخدم gateway مضيف واحد كل profile، ولا يحصل profile مُسمّى على gateway خاص به. ودون خيار الانسحاب أدناه، يرفض
 <code>hermes -p coder gateway install</code> (أو <code>start</code>, <code>run</code>، وخطوة الخدمة في <code>hermes -p coder setup</code>) برمز خروج 78 سواء كان gateway المضيف يعمل حاليًا أم لا:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="4"></x-keep></div></div>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="5"></x-keep></div></div>
 <p>حين يكون gateway المضيف يعمل بالفعل ويخدم الـ profile، يقرأ السطر الأول <code>The host gateway already serves profile &#x27;coder&#x27;.</code> مع PID المالك ومجموعة profiles المخدومة، وتكون الإحالة <code>hermes -p default gateway restart</code>. ويعيد زر <strong>Start</strong> في لوحة التحكم لـ profile مُسمّى الرفض نفسه.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="temporary-gatewaystandalone-true">مؤقت: <code>gateway.standalone: true</code></h3>
-<div class="theme-admonition theme-admonition-warning admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="31"></x-keep></span>توافق مؤقت مع الإصدارات السابقة، لا بنية نحتفظ بها</div><div class="admonitionContent_BuS1"><p>الاتجاه هو تعدد الإرسال وحده: gateway واحد لكل مضيف يخدم كل profile. وصل التحول قبل سد كل الفجوات — والفجوات المفتوحة هي جسر WhatsApp والوسيط في profiles الثانوية وتحديد نطاق لوحة التحكم؛ أما الإيقاف/البدء/إعادة التشغيل لكل profile فقد حُلّت بـ
+<div class="theme-admonition theme-admonition-warning admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="32"></x-keep></span>توافق مؤقت مع الإصدارات السابقة، لا بنية نحتفظ بها</div><div class="admonitionContent_BuS1"><p>الاتجاه هو تعدد الإرسال وحده: gateway واحد لكل مضيف يخدم كل profile. وصل التحول قبل سد كل الفجوات — والفجوات المفتوحة هي جسر WhatsApp والوسيط في profiles الثانوية وتحديد نطاق لوحة التحكم؛ أما الإيقاف/البدء/إعادة التشغيل لكل profile فقد حُلّت بـ
 <a href="#stopping-one-profile-without-stopping-the-host">الإيقاف</a> — وفقدت المجموعات التي اعتمدت على gateways لكل profile هذه الـ gateways بين ليلة وضحاها.
 <code>gateway.standalone: true</code> موجود كي تستمر تلك المجموعات في العمل <strong>أثناء إصلاح تلك الفجوات</strong>. وسيُزال بعد إصلاحها، مع إشعار مسبق في ملاحظات الإصدار؛ وتذكر ذلك كل واجهة تطبعه. لا تبنِ إعدادات جديدة عليه: إذا بدأت من جديد، فشغّل مضيف تعدد الإرسال. وإذا منعتك فجوة اليوم، فاضبط المفتاح وأنشئ issue للفجوة أو صوّت لها كي نستطيع إزالة طبقة التوافق أسرع.</p></div></div>
 <p>اضبط <code>gateway.standalone: true</code> في إعدادات الـ profile نفسه <code>config.yaml</code>:</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="5"></x-keep></div></div>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="6"></x-keep></div></div>
 <p>حينئذ لا يخدم gateway المضيف الـ profile، ويسجّل سجل الإقلاع <code>profile &#x27;coder&#x27; is standalone (gateway.standalone: true); not served by this gateway</code>. <code>hermes -p coder gateway install|start|run</code> يعمل دون
 <code>--force</code>. وإذا ظل المضيف الجاري يدرج الـ profile ضمن مجموعته المخدومة، يرفض الأمر حتى يعيد المسح: انتظر المسح التالي (30 ثانية على الأكثر في التشغيل العادي)، أو أرسل أمر التحكم <code>rescan-profiles</code> إلى gateway المضيف. ولا تلزم إعادة تشغيل المضيف.</p>
 <p>يجعل حذف المفتاح الـ profile مؤهلًا للمضيف مجددًا. وما دام gateway الـ profile نفسه حيًا، يتجاوز المضيف إضافته ويسجّل ضرورة إيقافه أولًا. أوقف ذلك الـ gateway؛ فيتبنّى المضيف الـ profile عند المسح التالي.</p>
@@ -104,41 +161,3 @@ coder, research&quot;</em> (القائمة هي <code>served_profiles</code>لل
 <p>مضيف تعدد الإرسال هو عملية الوارد الوحيدة؛ وسيؤدي gateway لـ profile ثانٍ إلى ربط منصات ذلك الـ profile مرتين. وينسحب profile يريد عمدًا عملية منفصلة باستخدام <code>gateway.standalone: true</code> (راجع
 <a href="#no-new-per-profile-gateways">لا gateways جديدة لكل profile</a>)؛ ومرّر <code>--force</code>
 (يقبله <code>run</code>, <code>start</code>, <code>install</code> و <code>restart</code>) فقط حين يمنع حد الدمج. ولذلك <strong>لا</strong> يُستخدم سكربت تغليف دورة الحياة عبر profiles الوارد سابقًا في الصفحة في وضع تعدد الإرسال — أدر المضيف أو profiles المُسمّاة فيه مباشرةً.</p>
-<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="2-http-inbound-platforms-are-reached-via-a-pprofile-url-prefix">2. تُوصل المنصات ذات HTTP الوارد عبر بادئة URL <code>/p/&lt;profile&gt;/</code> </h4>
-<p>تصل حركة HTTP الواردة لـ profile ثانوي على مستمع الـ profile الافتراضي
-<strong>الوحيد</strong> ضمن بادئة profile، <strong>لا</strong> على منفذ ثانٍ:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="6"></x-keep></div></div>
-<p>يعيد profile مجهول أو غير مضبوط في البادئة <code>404</code>. والمستمع المشترك هو منفذ <code>api_server</code> للـ profile الافتراضي (أو منفذ <code>webhook</code> حين لا يُفعَّل خادم API)؛ ويخدم ثلاثة أنواع من المسارات ذات بادئة profile:</p>
-<ul>
-<li><strong><code>api_server</code> و <code>webhook</code> تُعكَسان</strong>، ولا تُكرَّران مطلقًا. <code>/p/coder/v1/...</code>
-و <code>/p/coder/webhooks/&lt;route&gt;</code> يجيب عنهما محوّل الـ profile الافتراضي نفسه ضمن نطاق coder. لذا يجب على الـ profile الثانوي <strong>ألا</strong> يفعّل
-<code>api_server</code> أو <code>webhook</code> بنفسه (ترفض لوحة التحكم بـ <code>409</code>؛ وتوفّر قيمة
-<code>API_SERVER_KEY</code> أو <code>WEBHOOK_ENABLED</code> في <code>.env</code> للثانوي بيانات الاعتماد دون بدء مستمع).</li>
-<li><strong>تعمل كل منصة واردة بمنفذ أخرى بوضع المستمع المشترك.</strong> يحصل profile ثانوي يضبط Twilio SMS أو LINE أو Teams أو BlueBubbles أو Microsoft Graph أو WhatsApp Cloud أو WeCom callback أو وضع Feishu webhook على نسخة محوّل <strong>خاصة به</strong>
-تُنشأ دون منفذ؛ ويمرّر المستمع الافتراضي
-<code>/p/&lt;profile&gt;/&lt;the adapter&#x27;s usual path&gt;</code> إليها. راجع
-<a href="#inbound-port-platforms-under-the-multiplexer">المنصات ذات المنافذ الواردة تحت مضيف تعدد الإرسال</a>.</li>
-<li><strong>يعمل WhatsApp (الجسر) لكل profile مقترن.</strong> اقرن كل profile ثانوي باستخدام
-<code>hermes -p work whatsapp</code>. ويستخدم كل profile جلسته ومنفذ الجسر الخاص به؛ ويُتجاوز profile غير مقترن بعلامة <code>whatsapp_unpaired</code> وحل للاقتران. راجع <a href="/docs/user-guide/messaging/whatsapp#multiple-profiles">إعداد WhatsApp متعدد profiles</a>.</li>
-<li><strong>يبقى Relay مدخلًا مشتركًا يملكه الـ profile الافتراضي.</strong> فعّل Relay واضبطه في الـ profile الافتراضي، ثم وجّه الوارد إلى profiles عبر
-<code>profile_routes</code>. ويُبلَّغ عن إعداد Relay في ثانوي وحده بوصفه غير مخدوم. ويشغّل profile انسحب باستخدام <code>gateway.standalone: true</code> وسيطه الخاص في gateway الخاص به، كما يفعل أي gateway منفرد.</li>
-</ul>
-<p>تتبع المصادقة الـ profile المُسمّى في URL. وتستمر endpoints دون بادئة في استخدام بيانات اعتماد المستمع الافتراضي الحالية.</p>
-<ul>
-<li><code>/p/coder/...</code> يجب أن تستخدم طلبات خادم API على <code>API_SERVER_KEY</code> من
-<code>~/.hermes/profiles/coder/.env</code>؛ ويُرفض مفتاح المستمع الافتراضي. وتحت مضيف تعدد الإرسال لا يصادق ذلك المفتاح إلا البادئة — ولا يفعّل مستمع <code>api_server</code> ثانيًا في الـ profile الثانوي، لذا لا تحتاج إلى تثبيت <code>platforms.api_server.enabled: false</code> في <code>config.yaml</code>.</li>
-<li>يجب أن يصرّح مسار webhook الذي يستهدف <code>coder</code> بـ <code>profile: coder</code> إلى جانب <code>secret</code> الحالي الخاص بالمسار في
-<code>config.yaml</code>للـ profile الافتراضي. ولا يُقبل ذلك السر حينئذ إلا عند
-<code>/p/coder/webhooks/&lt;route&gt;</code> ويُرفض على كل بادئة profile أخرى.</li>
-<li>تبقى مسارات webhook دون <code>profile</code> مسارات للـ profile الافتراضي ولا يمكن الوصول إليها عبر بادئة profile مُسمّى. وترتبط الاشتراكات الديناميكية بالطريقة نفسها: يكتب <code>hermes webhook subscribe &lt;name&gt; --route-profile coder</code>
-<code>profile: coder</code> في <code>webhook_subscriptions.json</code> للـ gateway الافتراضي ويطبع URL <code>/p/coder/webhooks/&lt;name&gt;</code> (ويعرض<code>hermes webhook ls</code> الارتباط). استخدم <code>--route-profile</code>، لا الخيار العام <code>-p coder</code>: <code>-p</code> الذي سيكتب الاشتراك في ملف اشتراكات coder نفسه، وهو ملف لا يقرؤه محوّل webhook للـ gateway الافتراضي مطلقًا.</li>
-<li>يتبع التسليم الارتباط نفسه. ويخرج رد مسار <code>profile: coder</code> (أو رسالة
-<code>deliver_only</code> ) عبر محوّل <strong>coder</strong> لمنصة
-<code>deliver</code> ، ويرجع إلى القناة الرئيسية لـ <strong>coder</strong> عندما تكون
-<code>deliver_extra.chat_id</code> غير مضبوطة، ويشغّل تسليم <code>github_comment</code> الأمر <code>gh</code>
-باستخدام <code>GH_TOKEN</code> / <code>GITHUB_TOKEN</code> من <code>profiles/coder/.env</code>. وإذا لم يملك coder محوّلًا لتلك المنصة، يفشل التسليم (502) بدل النشر كبوت profile آخر؛ وكذلك لا يستعير المسار الافتراضي أبدًا منصة مفعّلة في profile ثانوي وحده.</li>
-<li><code>/p/coder/api/platforms/&lt;platform&gt;/events</code> يتحقق محوّل coder من callbacks هذه ويوزّعها؛ وحين لا يملك coder محوّلًا، يكون callback خطأ 503.</li>
-</ul>
-<p>ترفض طلبات API المُسمّاة بأمان عندما لا يملك الـ profile الهدف
-<code>API_SERVER_KEY</code>. وتبقى أخطاء إعدادات الأمان قاتلة: مثلًا، تظل منصة ذات سياسة خاصة
-<code>open</code> دون <code>GATEWAY_ALLOW_ALL_USERS</code> أو خيار سماح للجميع خاص بالمنصة توقف بدء الـ gateway بدل إسقاط الـ profile غير الآمن بصمت.</p>

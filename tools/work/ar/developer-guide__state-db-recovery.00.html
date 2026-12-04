@@ -7,16 +7,16 @@
 </ul>
 <p>يمكن فصل الفهارس المشتقة مؤقتًا. ويجب ألا تحوّل كتابة رسالة حية أو البحث فيها إلى إعادة بناء غير محدودة لسجل المحادثة كاملًا.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="live-behavior-when-fts-is-corrupt">السلوك الحي عند تلف FTS</h2>
-<p>إذا أبلغت كتابة أو عملية بحث في FTS عن فئة خطأ التلف، فإن <code>SessionDB</code>:</p>
+<p>إذا أبلغت عملية كتابة أو بحث في FTS عن فئة خطأ التلف (corruption)، فإن مخزن SQLite:</p>
 <ol>
 <li>يسجّل الوسم الدائم <code>fts_stale</code> ؛</li>
 <li>يزيل triggers مزامنة FTS في المعاملة نفسها؛</li>
 <li>يعيد محاولة الكتابات المعتمدة دون مصبّات الفهارس المشتقة؛ و</li>
 <li>يخدم البحث من الصفوف المعتمدة عبر البديل <code>LIKE</code>.</li>
 </ol>
-<p>لا تنفّذ العملية الحية الفاشلة <code>FTS5(&#x27;rebuild&#x27;)</code> أبدًا. وتظل ملكية الاستعادة القائمة دون تغيير: فقد يعيد فتح لاحق لـ <code>SessionDB</code> البناء تحت قفل القبول بين العمليات وحاجز الحامل الخارجي. وإذا تعذّر ذلك البناء المحمي، يظل FTS منفصلًا وتظل الكتابات المعتمدة متاحة، وتُبلِغ <code>hermes doctor</code> عن أمر الإصلاح الصريح.</p>
+<p>لا تنفّذ العملية الحية الفاشلة <code>FTS5(&#x27;rebuild&#x27;)</code> أبدًا. وتبقى ملكية الاستعادة القائمة دون تغيير: إذ يجوز لعملية فتح لاحقة للمخزن أن تعيد البناء تحت قفل القبول (admission lock) العابر للعمليات وحارس الحامل الخارجي (foreign-holder guard). وإذا تعذّر تشغيل إعادة البناء المحمية هذه، يظل FTS منفصلًا (detached)، وتبقى الكتابات الأساسية (canonical) متاحة، ويعرض <code>hermes doctor</code> أمر الإصلاح الصريح.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="live-behavior-when-the-file-itself-is-corrupt">السلوك الحي عند تلف الملف نفسه</h2>
-<p>إذا أبلغت كتابة حية عن <code>SQLITE_CORRUPT</code> / <code>SQLITE_NOTADB</code> مجردين (<code>database disk image is malformed</code> ، <code>file is not a database</code>) دون دليل على منشأ FTS، فالضرر في B-tree معتمدة أو المخطط أو freelist. وتعزل <code>SessionDB</code> ذلك المقبض عندئذٍ (<code>StateDbCorruptError</code>):</p>
+<p>إذا أبلغت عملية كتابة حية عن <code>SQLITE_CORRUPT</code> / <code>SQLITE_NOTADB</code> المجرّدين (<code>database disk image is malformed</code>، <code>file is not a database</code>) دون أي دليل على منشأ FTS، فالضرر إذن في B-tree أساسية أو في المخطط (schema) أو في freelist. عندئذٍ يعزل المخزن ذلك المقبض (handle) في الحجر (<code>StoreQuarantined</code>؛ و <code>StateDbCorruptError</code> داخل SQLite backend):</p>
 <ol>
 <li>تمرّر الكتابة الفاشلة الخطأ ذا النوع المحدَّد، ولا تُعاد محاولة أي شيء؛</li>
 <li>تفشل الكتابات اللاحقة على المقبض فورًا دون لمس الملف؛</li>

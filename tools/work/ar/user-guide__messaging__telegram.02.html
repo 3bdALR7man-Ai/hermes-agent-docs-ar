@@ -1,3 +1,84 @@
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="group-chat-usage">الاستخدام في المحادثات الجماعية</h2>
+<p>يعمل Hermes Agent في المحادثات الجماعية على Telegram مع مراعاة بعض الاعتبارات:</p>
+<ul>
+<li><strong>وضع الخصوصية</strong> يحدد الرسائل التي يستطيع البوت رؤيتها (انظر <a href="#step-3-privacy-mode-critical-for-groups">الخطوة 3</a>)</li>
+<li>يظل <code>TELEGRAM_ALLOWED_USERS</code> ساريًا — فلا يستطيع استدعاء البوت إلا المستخدمون المصرّح لهم، حتى في المجموعات</li>
+<li>يمكنك منع البوت من الرد على أحاديث المجموعة العادية باستخدام <code>telegram.require_mention: true</code></li>
+<li>مع <code>telegram.require_mention: true</code>، تُقبل رسائل المجموعة عندما تكون:
+<ul>
+<li>ردودًا على إحدى رسائل البوت</li>
+<li>إشارات <code>@botusername</code></li>
+<li><code>/command@botusername</code> (صيغة أوامر قائمة البوت في Telegram التي تتضمن اسم البوت)</li>
+<li>مطابقة لإحدى كلمات الإيقاظ (wake words) المضبوطة كتعبيرات regex في <code>telegram.mention_patterns</code></li>
+</ul>
+</li>
+<li>في المجموعات التي تضم عدة bots من Hermes، يُبقي <code>telegram.exclusive_bot_mentions</code> التوجيه حتميًا (deterministic). فعندما تُوجَّه رسالة إلى اسم مستخدم واحد أو أكثر لـ bots في Telegram، لا يعالجها إلا الـ profiles الخاصة بالـ bots المذكورة؛ بينما تتجاهلها bots Hermes الأخرى قبل تشغيل آليات الرد الاحتياطية وكلمات الإيقاظ (وتسجّل سطرًا واحدًا <code>Skipping message ... addressed to other bot(s)</code>). وتُعدّ الرسالة موجّهة إلى bot آخر فقط عندما تبدأ بمعرّف ذلك الـ bot (<code>@OtherBot do this</code>، <code>@BotA @BotB: compare</code>، <code>/status@OtherBot</code>). أما المعرّف الذي يرد لاحقًا في النص، كما في <code>the shop has its own bot now (@ShopBot)</code>، فهو مجرد حديث عن ذلك الـ bot ولا يُسكِت هذا الـ bot. ويبقى معرّف هذا الـ bot نفسه، أينما ورد، هو الغالب ما لم يستهدف أمر افتتاحي bot آخر صراحةً، سواء جاء بعد عنوان هذا الـ bot أم لا. وهو مفعّل افتراضيًا.</li>
+<li>يُلتقط تغيير <code>@username</code> الخاص بالبوت في BotFather تلقائيًا — إذ يتبع Hermes الاسم الجديد في توجيه الإشارات دون إعادة تشغيل gateway. كما أن أسماء المستخدمين القابلة للتجميع (Fragment) التي لا تنتهي بـ <code>bot</code> مدعومة أيضًا.</li>
+<li>استخدم <code>telegram.ignored_threads</code> لإبقاء Hermes صامتًا في مواضيع منتدى Telegram محددة، حتى لو كانت المجموعة تسمح في غير ذلك بالردود الحرة أو الردود المُستدعاة بالإشارة</li>
+<li>استخدم <code>telegram.allowed_topics</code> قائمةً بيضاء لمواضيع المنتدى — فعند ضبطه يتجاهل Hermes الرسائل القادمة من أي مجموعة/موضوع منتدى آخر ويسجّل أول إسقاط لكل محادثة/موضوع بمستوى INFO (ولا تُصفّى الرسائل المباشرة أبدًا). ويُوحَّد موضوع General في Telegram، وأي رسالة مجموعة بلا <code>message_thread_id</code>، إلى معرّف الموضوع <code>1</code>. ويجري تقييم القائمة البيضاء قبل <code>ignored_threads</code>.</li>
+<li>استخدم <code>telegram.free_response_chats</code> / <code>telegram.free_response_topics</code> لتجاوز <code>require_mention</code> في محادثة كاملة أو في موضوع منتدى واحد فقط.</li>
+<li>إذا تُرك <code>telegram.require_mention</code> دون ضبط أو كانت قيمته false، فيحافظ Hermes على السلوك السابق للمجموعات المفتوحة ويرد على رسائل المجموعة العادية التي يستطيع رؤيتها</li>
+</ul>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="letting-the-bot-stay-silent-in-a-group">السماح للبوت بالصمت في مجموعة</h3>
+<p>يمكن للبوت الذي يقرأ كل رسائل المجموعة أن يردّ بالضبط بـ <code>[SILENT]</code> (أو <a href="/docs/user-guide/messaging/#intentional-silence-tokens">رمز صمت</a> آخر) حين لا تحتاج رسالة ما إلى ردّ. ويعتمد بقاء هذا الصمت على من توجَّه إليه الرسالة:</p>
+<table><thead><tr><th>رسالة المجموعة</th><th>رمز الصمت المجرّد</th></tr></thead><tbody><tr><td>تذكر البوت، أو ترد عليه، أو تطابق <code>mention_patterns</code>، أو هي <code>/command</code></td><td>يُستبدل بإشعار قصير، فلا يختفي سؤال موجَّه إلى البوت</td></tr><tr><td>ترد على عضو آخر، أو تبدأ بذكر (@mention) شخص آخر</td><td>يبقى صامتًا</td></tr><tr><td>أي رسالة أخرى بلا <code>?</code></td><td>يبقى صامتًا</td></tr><tr><td>أي رسالة أخرى فيها <code>?</code> (فقد تكون سؤالًا للبوت)</td><td>يُستبدل بالإشعار</td></tr></tbody></table>
+<p>تحصل الرسالة على الإشعار أيضًا ما دامت هوية البوت نفسه غير معروفة، أو حين ترد على رسالة مؤلفها غير معروف أو نُشرت بوصفها محادثة (منشور قناة مرتبطة، أو مشرف مجهول الهوية). وتحصل الملاحظة الصوتية أو ملاحظة الفيديو أو الملف الصوتي بلا تعليق توضيحي على الإشعار كذلك، لأن كلماتها ليست في نص الرسالة. والرسالة الجذر لموضوع في منتدى ليست ردًّا على عضو آخر.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="multiple-hermes-bots-in-one-group">عدة بوتات Hermes في مجموعة واحدة</h3>
+<p>إذا كنت تشغّل عدة profiles من Hermes في مجموعة Telegram نفسها، فأنشئ token بوت Telegram واحدًا لكل profile وشغّل gateway واحدًا لكل profile. ولا تُعِد استخدام token البوت نفسه في عدة gateways قيد التشغيل؛ فسيرفض Telegram عمليات الاستطلاع المتزامنة للـ token نفسه.</p>
+<p>إعدادات المجموعة الموصى بها:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="34"></x-keep></div></div>
+<p>مع هذا الإعداد، فإن رسالة جماعية مثل <code>@research_bot @ops_bot summarize this</code> لا يعالجها إلا <code>research_bot</code> و <code>ops_bot</code>. وتبقى بوتات Hermes الأخرى في المجموعة صامتة، حتى لو كانت الرسالة ردًا على إحدى رسائلها السابقة أو كانت ستطابق في غير ذلك كلمة إيقاظ مشتركة.</p>
+<p>قد يظل bot ان من Hermes يردّ كلٌّ منهما على الردود المقتبسة من الآخر في حلقة لا نهائية مع <code>TELEGRAM_ALLOW_BOTS=all</code>، لأن الرد على الـ bot يجتاز بوابة <code>require_mention</code> دائمًا. ويؤدي ضبط <code>telegram.bots_require_mention: true</code> (متغير البيئة <code>TELEGRAM_BOTS_REQUIRE_MENTION</code>) إلى إغلاق هذا المسار: فالرسالة الواردة من bot آخر لا تستدعي ردًا إلا عندما تذكر هذا الـ bot صراحةً عبر <code>@mentions</code>، بينما تستمر ردود البشر في العمل دون تغيير. وينطبق ذلك أيضًا داخل <code>free_response_chats</code> / <code>free_response_topics</code>: فهاتان تتيحان <em>للبشر</em> تشغيل Hermes دون إشارة، لكن على أي bot آخر أن يشير إليه صراحةً بـ <code>@mention</code>.</p>
+<p>كما تراقب آلية حماية من الحلقات بين البوتات كل محادثة يُسمح فيها بالرسائل التي تكتبها البوتات (عند ضبط <code>TELEGRAM_ALLOW_BOTS</code> على <code>mentions</code> أو <code>all</code>). فبمجرد وصول 20 رسالة من البوتات إلى محادثة واحدة خلال 5 دقائق، تُهمل رسائل البوتات الإضافية في تلك المحادثة لمدة 10 دقائق ويُسجَّل تحذير واحد؛ أما رسائل البشر فلا تُحتسب ولا تُهمل أبدًا. وتوجد الإعدادات في <code>config.yaml</code>:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="35"></x-keep></div></div>
+<p>البوت المشروع ذو الحجم الكبير الذي ينشر أكثر من 20 رسالة في محادثة واحدة خلال 5 دقائق يُفعّل آلية الحماية أيضًا؛ لذا ارفع قيمة <code>max_events</code> لذلك الـ gateway.</p>
+<p>وتنهي الكتلة نفسها أيضًا التبادل بين bots قبل بلوغ تلك الميزانية بوقت طويل. تبدأ رسالتك تبادلًا. وبعدها تُحسب كل رسالة من bot قفزة (hop) واحدة، وما يتجاوز <code>max_hops</code> (الافتراضي 4) من رسائل bots إضافية لا يبدأ أي دور. والـ bot الذي يكرر النص نفسه في تبادل واحد يُحسب مرة واحدة. ومع <code>bot_replies_expect_reply: false</code> (القيمة الافتراضية)، لا يرد Hermes على bot يرد على رد Hermes نفسه. كما لا يرسل Hermes أبدًا إشعارات وقت التشغيل الخاصة به إلى bot: إقرارات الانشغال والمقاطعة، وأسطر التقدم والحالة، وتلميحات &quot;not processed&quot; وإعادة المحاولة، وإشعارات الرجوع إلى نموذج احتياطي (model-fallback). ولا يتلقى الـ bot سوى رد النموذج.</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="36"></x-keep></div></div>
+<p>يحتفظ نص المحادثة الجماعية وتعليقات الوسائط بكل الإشارات عندما تذكر الرسالة مشاركين آخرين أيضًا (فالرسالة <code>@research_bot , @ops_bot are you both listening?</code> تصل إلى <code>research_bot</code> حرفيًا)؛ أما عندما يكون هذا البوت هو المخاطَب الوحيد، فيُحذف اسمه منها كي تظل الإجابات القصيرة مثل <code>@hermes_bot 2</code> تعمل. كما تحمل أدوار المجموعة اسم مستخدم Telegram الخاص بالبوت ضمن السياق الخاص بكل قناة، ليتمكن النموذج من معرفة أي الإشارات المُبقاة موجّهة إليه. وتظل slash commands تخضع لعملية التنظيف المعتادة الخاصة باستدعاء الأوامر.</p>
+<p>لا تضبط <code>exclusive_bot_mentions: false</code> إلا للمجموعات القديمة التي لا ينبغي فيها للإشارات الصريحة أن تتجاوز محفزات الرد وكلمات الإيقاظ.</p>
+<p>لتشغيل عدة profiles، نفّذ أمر gateway مرة لكل profile. على سبيل المثال:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="37"></x-keep></div></div>
+<p>لمجموعة صغيرة وثابتة من البوتات، استخدم حلقة shell أو سكربتًا يستدعي <code>hermes gateway &lt;action&gt;</code> للـ profile الافتراضي و <code>hermes -p &lt;profile&gt; gateway &lt;action&gt;</code> لكل profile مسمّى. فهذا أكثر موثوقية من افتراض أن أمرًا واحدًا على مستوى العملية يتحكم في كل profile مسمّى على كل مدير خدمات.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="troubleshooting-works-in-dms-but-not-groups">استكشاف الأخطاء وإصلاحها: يعمل في الرسائل المباشرة لكن ليس في المجموعات</h3>
+<p>إذا كان البوت يرد في محادثة خاصة لكنه يبقى صامتًا في مجموعة، فتحقق من هذه
+البوابات بالترتيب:</p>
+<ol>
+<li><strong>التسليم من Telegram:</strong> عطّل وضع الخصوصية في BotFather، أو رقِّ البوت إلى
+مشرف، أو أشِر إلى البوت مباشرةً. فلا يستطيع Hermes الرد على رسائل المجموعة
+التي لا يسلّمها Telegram إلى البوت أصلًا.</li>
+<li><strong>إعادة الانضمام بعد تغيير الخصوصية:</strong> أزل البوت من المجموعة ثم أضفه
+مجددًا بعد تغيير إعدادات الخصوصية في BotFather. فقد يُبقي Telegram على سلوك
+التسليم القديم للعضويات القائمة.</li>
+<li><strong>التفويض في Hermes:</strong> تأكد من أن المرسل مُدرج في
+<code>TELEGRAM_ALLOWED_USERS</code> أو <code>TELEGRAM_GROUP_ALLOWED_USERS</code>، أو اسمح
+بالمحادثة الجماعية عبر <code>TELEGRAM_GROUP_ALLOWED_CHATS</code>.</li>
+<li><strong>مرشّحات الإشارة:</strong> إذا كان <code>telegram.require_mention: true</code> مضبوطًا، فتُتجاهل أحاديث
+المجموعة العادية ما لم تكن الرسالة slash command، أو ردًا على
+البوت، أو إشارة <code>@botusername</code>، أو مطابقة لـ <code>mention_patterns</code> المضبوطة.</li>
+<li><strong>التوجيه بين عدة بوتات:</strong> إذا كانت المجموعة تضم عدة بوتات، فتأكد من أن كل
+profile من Hermes يستخدم token بوت فريدًا، وأبقِ <code>exclusive_bot_mentions</code>
+مفعّلًا ما لم تكن تريد عمدًا سلوك المحفزات المشتركة القديم.</li>
+</ol>
+<p>معرّفات المحادثات السالبة أمر طبيعي في مجموعات Telegram والمجموعات الكبرى (supergroups). وإذا كنت تستخدم
+التفويض على مستوى المحادثة، فضع تلك المعرّفات في <code>TELEGRAM_GROUP_ALLOWED_CHATS</code>، لا في
+قائمة السماح الخاصة بالمستخدمين المرسلين.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="example-group-trigger-configuration">مثال على إعدادات محفزات المجموعة</h3>
+<p>أضف ما يلي إلى <code>~/.hermes/config.yaml</code>:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="38"></x-keep></div></div>
+<p>يسمح هذا المثال بجميع المحفزات المباشرة المعتادة، إضافةً إلى الرسائل التي تبدأ بـ <code>chompy</code>، حتى لو لم تستخدم <code>@mention</code>.
+أما الرسائل في موضوعَي Telegram <code>31</code> و <code>42</code> فتُتجاهل دائمًا قبل تنفيذ فحوص الإشارة والردود الحرة.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="notes-on-mention_patterns">ملاحظات حول <code>mention_patterns</code></h3>
+<ul>
+<li>تستخدم الأنماط التعبيرات النمطية (regular expressions) في Python</li>
+<li>المطابقة غير حساسة لحالة الأحرف</li>
+<li>تُفحص الأنماط مقابل الرسائل النصية وتعليقات الوسائط معًا</li>
+<li>الرسالة الصوتية بلا تعليق توضيحي لا نص فيها، فلا يمكنها إيقاظ الـ bot إلا بالرد أو بـ @mention. اضبط
+<code>voice_mention_patterns: true</code> لتفريغ هذه الرسالة الصوتية في المجموعة نصيًا أولًا ومطابقة هذه الأنماط
+مع ما قيل فيها. وهو معطّل افتراضيًا لأن كل رسالة صوتية غير موجّهة في المجموعة
+ستذهب حينئذٍ إلى مزوّد تحويل الكلام إلى نص (speech-to-text) لديك. ويعيد الدور استخدام هذا النص المفرَّغ (استدعاء STT واحد)</li>
+<li>تُتجاهل أنماط regex غير الصالحة مع تحذير في سجلات gateway بدلًا من تعطّل البوت</li>
+<li>إذا أردت أن يطابق النمط بداية الرسالة فقط، فثبّته باستخدام <code>^</code></li>
+</ul>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="private-chat-topics-bot-api-94">مواضيع المحادثات الخاصة (Bot API 9.4)</h2>
 <p>قدّمت Telegram Bot API 9.4 (فبراير 2026) ميزة <strong>Private Chat Topics</strong> — يمكن للبوتات إنشاء threads لمواضيع بنمط المنتديات مباشرة في محادثات DM من 1 إلى 1، دون الحاجة إلى supergroup. يتيح ذلك تشغيل مساحات عمل معزولة متعددة داخل محادثتك المباشرة الحالية مع Hermes.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="use-case">حالة الاستخدام</h3>
@@ -8,151 +89,35 @@
 <li><strong>موضوع &quot;General&quot;</strong> — مهام متنوعة وأسئلة سريعة</li>
 </ul>
 <p>يحصل كل موضوع على جلسة محادثة وسجل وسياق خاصة به — معزولة تمامًا عن المواضيع الأخرى.</p>
+<p>عند تفعيل <strong>Threaded Mode</strong> في BotFather، يضع Telegram أيضًا معرّف سلسلة (thread id) على رسائل المحادثة المباشرة العادية (رد داخل سلسلة، أو عميل يفتح سلسلة جديدة لكل سؤال)، وافتراضيًا تكون كل سلسلة من هذه السلاسل جلسةً مستقلة أيضًا. وإذا ظلّت محادثة مباشرة واحدة تتفرع إلى جلسات متوازية لم تطلبها، فاضبط <code>platforms.telegram.extra.dm_threads: shared</code>: فتصبح المحادثة المباشرة كلها جلسة واحدة (سجل واحد، ودور واحد في كل مرة)، وتظل الردود تعود إلى السلسلة التي جاءت منها كل رسالة. أما المواضيع المعلنة في <code>extra.dm_topics</code> ومسارات الجلسات المتعددة <code>/topic</code> فتبقى معزولة في الحالتين. والقيمة الافتراضية <code>per_thread</code> تُبقي جلسة واحدة لكل سلسلة؛ وأي قيمة أخرى تسجّل تحذيرًا وتُعامل على أنها <code>per_thread</code>.</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="39"></x-keep></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="configuration-1">الإعدادات</h3>
-<div class="theme-admonition theme-admonition-caution admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="69"></x-keep></span>المتطلبات المسبقة</div><div class="admonitionContent_BuS1"><p>قبل إضافة مواضيع إلى إعداداتك، يجب على مالك البوت <strong>تفعيل Threaded Mode</strong> للبوت في <strong>@BotFather</strong>:</p><ol>
+<div class="theme-admonition theme-admonition-caution admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="77"></x-keep></span>المتطلبات المسبقة</div><div class="admonitionContent_BuS1"><p>قبل إضافة مواضيع إلى إعداداتك، يجب على مالك البوت <strong>تفعيل Threaded Mode</strong> للبوت في <strong>@BotFather</strong>:</p><ol>
 <li>افتح <strong>Mini App</strong> (ابحث عن <code>botfather</code> في Telegram، ثم اضغط <strong>Open</strong> في نتيجة البحث — لا تعرض قائمة <code>/mybots</code> النصية التقليدية هذا الإعداد)</li>
 <li>انتقل إلى <strong>My bots → your bot → Bot Settings → Threads Settings</strong></li>
 <li>فعّل <strong>Threaded Mode</strong></li>
 </ol><p>لا يوجد خيار &quot;Topics&quot; في المحادثة المباشرة نفسها — محادثة البوت المباشرة ليست مجموعة، لذا لا ينطبق هنا خيار منتدى المجموعة الموصوف في بعض الأدلة القديمة. دون Threaded Mode، يسجّل Hermes <code>The chat is not a forum</code> عند بدء التشغيل ويتجاوز إنشاء المواضيع. راجع <a href="#prerequisites">المتطلبات الأساسية</a> أدناه للخطوات نفسها بتفصيل أكبر.</p></div></div>
 <p>أضف المواضيع تحت <code>platforms.telegram.extra.dm_topics</code> في <code>~/.hermes/config.yaml</code>:</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="36"></x-keep></div></div>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="40"></x-keep></div></div>
 <p><strong>الحقول:</strong></p>
 <table><thead><tr><th>الحقل</th><th>مطلوب</th><th>الوصف</th></tr></thead><tbody><tr><td><code>name</code></td><td>نعم</td><td>اسم عرض الموضوع</td></tr><tr><td><code>icon_color</code></td><td>لا</td><td>رمز لون الأيقونة في Telegram (عدد صحيح)</td></tr><tr><td><code>icon_custom_emoji_id</code></td><td>لا</td><td>معرّف الرمز التعبيري المخصص لأيقونة الموضوع</td></tr><tr><td><code>skill</code></td><td>لا</td><td>المهارة التي تُحمَّل تلقائيًا في الجلسات الجديدة ضمن هذا الموضوع</td></tr><tr><td><code>thread_id</code></td><td>لا</td><td>يُملأ تلقائيًا بعد إنشاء الموضوع — لا تضبطه يدويًا</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-it-works">آلية العمل</h3>
 <ol>
 <li>عند بدء gateway، يستدعي Hermes <code>createForumTopic</code> لكل موضوع لا يملك <code>thread_id</code> بعد</li>
-<li>يُحفظ <code>thread_id</code> في <code>config.yaml</code> تلقائيًا — فتتخطى عمليات إعادة التشغيل اللاحقة استدعاء API</li>
+<li>يُحفظ <code>thread_id</code> في <code>config.yaml</code> تلقائيًا. وتعيد إعادات التشغيل وإعادات الاتصال وإعادة بناء المحوّل بعد عطل في الشبكة استخدامه بدلًا من إنشاء الموضوع من جديد</li>
 <li>يُربط كل موضوع بمفتاح جلسة معزول: <code>agent:main:telegram:dm:{chat_id}:{thread_id}</code></li>
 <li>للرسائل في كل موضوع سجل محادثة خاص بها، وعملية تفريغ ذاكرة (memory flush) خاصة، و context window خاصة</li>
+<li>يُدرج كل موضوع له <code>thread_id</code> (في <code>dm_topics</code> و <code>group_topics</code>) في <code>channel_directory.json</code>، فيمكن لـ <code>send_message</code> استهدافه بالاسم حتى لو لم تكن له جلسة حديثة. ويُدرج اسم الموضوع المستخدم في أكثر من محادثة بالصيغة <code>&lt;chat_id&gt; / &lt;name&gt;</code>. ويُدرج الموضوع الذي يحمل اسم إدخال آخر في الدليل (محادثة مباشرة أو مجموعة بهذا الاسم) بالصيغة <code>&lt;chat_id&gt;:&lt;thread_id&gt; / &lt;name&gt;</code>، ويُدرج ذلك الإدخال بالصيغة <code>&lt;its id&gt; / &lt;name&gt;</code>، فلا يُحَلّ الاسم المجرد إلى أيٍّ منهما</li>
 </ol>
+<div class="theme-admonition theme-admonition-caution admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="78"></x-keep></span>قيد حالة القراءة (Read-state)</div><div class="admonitionContent_BuS1"><p>لمواضيع المحادثات المباشرة الخاصة في Telegram قيدٌ في Bot API يتعلق بحالة القراءة. يستطيع Hermes استقبال الرسائل من موضوع أنشأه المستخدم وتوجيه الردود إلى ذلك الموضوع، لكن حسابات bots العادية لا توفّر API موثوقًا لوسم نسخة الموضوع من رسالة المستخدم الواردة على أنها مقروءة. وقد يعرض Telegram المحادثة الجذرية &quot;All Messages&quot; والموضوع بمؤشرات مقروء/غير مقروء مختلفة. وهذا سلوك متوقع من Telegram، وليس بالضرورة فشلًا في معالجة Hermes.</p></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="root-dm-handling">التعامل مع الرسائل المباشرة الجذرية</h3>
 <p>افتراضيًا، تُعالَج الرسائل المرسلة إلى المحادثة المباشرة الجذرية (خارج أي موضوع)
 بشكل عادي. اضبط <code>ignore_root_dm: true</code> لتحويل المحادثة المباشرة الجذرية إلى ردهة — إذ تُتجاهل الرسائل
 العادية بصمت لدى المستخدمين الذين لديهم مواضيع رسائل مباشرة مضبوطة، بينما
 تظل أوامر النظام (<code>/start</code>، <code>/help</code>، <code>/status</code>، إلخ) تعمل.</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="37"></x-keep></div></div>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="41"></x-keep></div></div>
 <p>يُجرى التحقق <strong>لكل محادثة على حدة</strong>: فلا تتأثر المحادثة المباشرة الجذرية إلا لدى المستخدمين الذين لديهم إدخال واحد على الأقل في <code>dm_topics</code> تتأثر المحادثة المباشرة الجذرية لديهم. أما المستخدمون الذين ليس لديهم مواضيع مضبوطة فلا يتأثرون.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="skill-binding">ربط المهارات</h3>
 <p>المواضيع التي تتضمن الحقل <code>skill</code> تُحمّل تلك المهارة تلقائيًا عند بدء جلسة جديدة في الموضوع. ويعمل ذلك تمامًا مثل كتابة <code>/skill-name</code> في بداية المحادثة — إذ يُحقن محتوى المهارة في الرسالة الأولى، وتراه الرسائل اللاحقة ضمن سجل المحادثة.</p>
 <p>على سبيل المثال، الموضوع الذي يتضمن <code>skill: arxiv</code> ستُحمَّل فيه مهارة arxiv مسبقًا كلما أُعيد ضبط جلسته (بعد <code>/new</code> أو <code>/reset</code> صريح).</p>
-<div class="theme-admonition theme-admonition-tip admonition_xJq3 alert alert--success"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="70"></x-keep></span>نصيحة</div><div class="admonitionContent_BuS1"><p>المواضيع التي أُنشئت خارج الإعدادات (مثلًا باستدعاء Telegram API يدويًا) تُكتشف تلقائيًا عند وصول رسالة الخدمة <code>forum_topic_created</code>. ويمكنك أيضًا إضافة مواضيع إلى الإعدادات أثناء تشغيل gateway — وستُلتقط عند أول إخفاق تالٍ في التخزين المؤقت (cache miss).</p></div></div>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="multi-session-dm-mode-topic">وضع الرسائل المباشرة متعدد الجلسات (<code>/topic</code>)</h2>
-<p>رسائل مباشرة متعددة الجلسات على غرار ChatGPT — بوت واحد ومحادثات متوازية كثيرة. وعلى خلاف <code>extra.dm_topics</code> المذكور أعلاه والذي يديره المشغّل، فإن هذا الوضع <strong>يقوده المستخدم</strong>: لا إعدادات ولا أسماء مواضيع مُعلنة مسبقًا. إذ يفعّله المستخدم النهائي بإرسال <code>/topic</code>، ثم ينقر زر <strong>+</strong> في Telegram لإنشاء ما يشاء من المواضيع، ويكون كلٌّ منها جلسة Hermes مستقلة تمامًا.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="topic-subcommands">أوامر <code>/topic</code> الفرعية</h3>
-<table><thead><tr><th>الصيغة</th><th>السياق</th><th>التأثير</th></tr></thead><tbody><tr><td><code>/topic</code></td><td>المحادثة المباشرة الجذرية، والوضع غير مفعّل بعد</td><td>فحص قدرات BotFather، وتفعيل وضع الجلسات المتعددة، وإنشاء موضوع System مثبّت</td></tr><tr><td><code>/topic</code></td><td>المحادثة المباشرة الجذرية، والوضع مفعّل بالفعل</td><td>عرض الحالة: الجلسات غير المرتبطة المتاحة للاستعادة</td></tr><tr><td><code>/topic</code></td><td>داخل موضوع</td><td>عرض الجلسة المرتبطة بالموضوع الحالي</td></tr><tr><td><code>/topic help</code></td><td>أي سياق</td><td>عرض طريقة الاستخدام مباشرةً</td></tr><tr><td><code>/topic off</code></td><td>المحادثة المباشرة الجذرية</td><td>تعطيل وضع الجلسات المتعددة ومسح جميع ارتباطات المواضيع لهذه المحادثة</td></tr><tr><td><code>/topic &lt;session-id&gt;</code></td><td>داخل موضوع</td><td>استعادة جلسة Telegram سابقة إلى الموضوع الحالي</td></tr></tbody></table>
-<p>لا يُسمح إلا للمستخدمين المصرّح لهم (قائمة السماح عبر <code>TELEGRAM_ALLOWED_USERS</code> / إعدادات مصادقة المنصة) بتنفيذ <code>/topic</code>. أما المرسل غير المصرّح له فيتلقى رفضًا بدلًا من التفعيل.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="dm-topics-vs-multi-session-dm-mode">مواضيع الرسائل المباشرة مقابل وضع الرسائل المباشرة متعدد الجلسات</h3>
-<table><thead><tr><th></th><th><code>extra.dm_topics</code> (يعتمد على الإعدادات)</th><th><code>/topic</code> (يقوده المستخدم)</th></tr></thead><tbody><tr><td>من يفعّله</td><td>المشغّل، في <code>config.yaml</code></td><td>المستخدم النهائي، بإرسال <code>/topic</code></td></tr><tr><td>قائمة المواضيع</td><td>مجموعة ثابتة مُعلنة في الإعدادات</td><td>ينشئ المستخدم المواضيع ويحذفها بحرية</td></tr><tr><td>أسماء المواضيع</td><td>يختارها المشغّل</td><td>يختارها المستخدم؛ وتُعاد تسميتها تلقائيًا لتطابق عنوان جلسة Hermes</td></tr><tr><td>سلوك المحادثة المباشرة الجذرية</td><td>محادثة عادية (ردهة إذا كان <code>ignore_root_dm: true</code>)</td><td>تصبح ردهة للنظام (تُرفض الرسائل التي ليست أوامر)</td></tr><tr><td>حالة الاستخدام الأساسية</td><td>مساحات عمل دائمة مع ربط اختياري بالمهارات</td><td>جلسات متوازية مرتجلة</td></tr><tr><td>التخزين الدائم</td><td><code>extra.dm_topics</code> في الإعدادات</td><td>جدولا <code>telegram_dm_topic_mode</code> + <code>telegram_dm_topic_bindings</code> في SQLite</td></tr></tbody></table>
-<p>يمكن للميزتين التعايش على البوت نفسه — فتشغّل <code>/topic</code> من الرسائل المباشرة لمستخدم ما، بينما يواصل <code>extra.dm_topics</code> إدارة المواضيع التي أعلنها المشغّل في محادثات أخرى.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="prerequisites">المتطلبات المسبقة</h3>
-<p>في <strong>@BotFather</strong>، افتح بوتك → <strong>Bot Settings → Threads Settings</strong>:</p>
-<ol>
-<li>فعّل <strong>Threaded Mode</strong> (يفعّل <code>has_topics_enabled</code>)</li>
-<li>افعل <strong>لا</strong> تعطّل إمكانية إنشاء المستخدمين للمواضيع (يُبقي <code>allows_users_to_create_topics</code> مفعّلًا)</li>
-</ol>
-<p>عندما ينفّذ المستخدم <code>/topic</code> لأول مرة، يستدعي Hermes <code>getMe</code> للتحقق من كلا الخيارين. وإذا كان أيٌّ منهما معطّلًا، يرسل Hermes لقطة شاشة لصفحة Threads Settings في BotFather ويشرح ما يجب تبديله — ولا يحدث أي تفعيل حتى تُستوفى المتطلبات المسبقة.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="activation-flow">مسار التفعيل</h3>
-<p>من المحادثة المباشرة الجذرية، أرسل:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="38"></x-keep></div></div>
-<p>سيقوم Hermes بما يلي:</p>
-<ol>
-<li>فحص <code>getMe().has_topics_enabled</code> و <code>allows_users_to_create_topics</code></li>
-<li>إذا كان كلاهما true، يفعّل وضع المواضيع متعدد الجلسات لهذه المحادثة المباشرة</li>
-<li>إنشاء موضوع <strong>System</strong> وتثبيته لعرض الحالة/الأوامر (بأفضل جهد)</li>
-<li>الرد بقائمة من جلسات Telegram السابقة غير المرتبطة التي يمكن للمستخدم استعادتها</li>
-</ol>
-<p>بعد التفعيل، تصبح <strong>المحادثة المباشرة الجذرية ردهة</strong>: إذ تُرفض الـ prompts العادية مع إرشاد يوجّه إلى <strong>All Messages</strong>. وتظل أوامر النظام (<code>/status</code>، <code>/sessions</code>، <code>/usage</code>، <code>/help</code>، إلخ) تعمل في المحادثة الجذرية.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="creating-a-new-topic-end-user-flow">إنشاء موضوع جديد (مسار المستخدم النهائي)</h3>
-<ol>
-<li>افتح المحادثة المباشرة مع البوت في Telegram</li>
-<li>انقر <strong>All Messages</strong> أعلى واجهة البوت، ثم أرسل أي رسالة</li>
-<li>يُنشئ Telegram موضوعًا جديدًا لتلك الرسالة</li>
-<li>يرد Hermes داخل ذلك الموضوع — وأصبح الموضوع الآن جلسة مستقلة</li>
-</ol>
-<p>يحصل كل موضوع على سجل محادثة وحالة نموذج وتنفيذ أدوات ومعرّف جلسة خاصة به. ومفتاح العزل هو <code>agent:main:telegram:dm:{chat_id}:{thread_id}</code> — وهو مطابق لآلية العزل في مواضيع الرسائل المباشرة المعتمدة على الإعدادات.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="messages-sent-in-the-root-dm">الرسائل المرسلة في الرسائل المباشرة الجذرية (root DM)</h3>
-<p>تسلّم بعض عملاء Telegram الرسالة المكتوبة في الرسائل المباشرة الجذرية (General / <strong>All Messages</strong>) دون <code>message_thread_id</code>. افتراضيًا يعامل Hermes هذه الرسالة على أنها امتداد لمحادثة سابقة ويردّ عليها في <strong>أحدث topic نشط لديك</strong> (lobby recovery).</p>
-<p>للحصول على جلسة جديدة مع كل رسالة في الرسائل المباشرة الجذرية، فعّل <code>dm_topic_auto_transfer</code>:</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="39"></x-keep></div></div>
-<p>عند تفعيله، تدفع أي رسالة عادية في الرسائل المباشرة الجذرية Hermes إلى إنشاء topic جديد (باسم &quot;Hermes Chat&quot; إلى أن يعيد العنوان التلقائي تسميته)، وبدء جلسة جديدة فيه، ونشر الرد داخله. تبقى أوامر slash المكتوبة في الرسائل المباشرة الجذرية أوامر lobby ولا تُنشئ topic أبدًا. وإذا فشل إنشاء الـ topic (مثلًا لأن Threaded Mode أُوقف في BotFather)، يعود Hermes إلى السلوك الافتراضي ويردّ في أحدث topic نشط لديك. لا يهم هذا المفتاح إلا أثناء تفعيل وضع <code>/topic</code>. ويعمل أيضًا المفتاح <code>telegram.extra.dm_topic_auto_transfer</code> في المستوى الأعلى (الظاهر في إعدادات Desktop).</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="auto-renamed-topics">إعادة تسمية المواضيع تلقائيًا</h3>
-<p>عندما يولّد Hermes عنوان جلسة لموضوع ما (عبر pipeline العنوان التلقائي، بعد أول تبادل للرسائل)، يُعاد تسمية موضوع Telegram نفسه ليطابقه — فمثلًا يصبح &quot;New Topic&quot; هو &quot;Database migration plan&quot;. وتتم إعادة التسمية بأفضل جهد: إذ تُسجَّل حالات الفشل لكنها لا تعطّل الجلسة.</p>
-<p>لتعطيل ذلك والإبقاء على أسماء المواضيع التي اخترتها يدويًا دون تغيير، اضبط:</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="40"></x-keep></div></div>
-<p>عند تفعيل هذا الخيار، يظل Hermes يولّد عنوانًا داخليًا للجلسة (يستخدمه <code>hermes sessions</code> والـ TUI وغيرهما)، لكنه لا يعدّل اسم موضوع Telegram أبدًا. وهذا مفيد عندما تنظّم المواضيع يدويًا في Threaded Mode الخاص بـ BotFather ولا تريد أن يستبدل كل رد أول العنوان.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="new-inside-a-topic">الأمر <code>/new</code> داخل موضوع</h3>
-<p>يعيد ضبط جلسة الموضوع الحالي (معرّف جلسة جديد وسجل جديد) دون المساس بالمواضيع الأخرى. ويرد Hermes بتذكير بأن إنشاء موضوع آخر (عبر <strong>All Messages</strong>) هو ما تحتاجه عادةً للعمل المتوازي.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="restoring-a-previous-session">استعادة جلسة سابقة</h3>
-<p>داخل موضوع، أرسل:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="41"></x-keep></div></div>
-<p>يربط هذا الموضوع الحالي بجلسة Hermes موجودة بدلًا من البدء من جديد. وهو مفيد لمواصلة محادثة بدأت قبل تفعيل وضع المواضيع. القيود:</p>
-<ul>
-<li>يجب أن تنتمي الجلسة المستهدفة إلى مستخدم Telegram نفسه</li>
-<li>يجب ألا تكون الجلسة المستهدفة مرتبطة بموضوع آخر بالفعل</li>
-</ul>
-<p>يؤكد Hermes ذلك بعرض عنوان الجلسة، ويعيد عرض آخر رسالة من المساعد لتوفير السياق.</p>
-<p>لمعرفة معرّفات الجلسات، أرسل <code>/topic</code> (دون وسيط) في المحادثة المباشرة الجذرية — وسيعرض Hermes جلسات Telegram غير المرتبطة الخاصة بالمستخدم.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="topic-inside-a-topic-no-argument">الأمر <code>/topic</code> داخل موضوع (دون وسيط)</h3>
-<p>يعرض ارتباط الموضوع الحالي: عنوان الجلسة، ومعرّف الجلسة، وتلميحات حول استخدام <code>/new</code> مقابل إنشاء موضوع آخر.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="under-the-hood">ما وراء الكواليس</h3>
-<ul>
-<li>يُحفظ التفعيل في <code>telegram_dm_topic_mode(profile_name, chat_id, user_id, enabled, ...)</code> داخل <code>state.db</code>. والمفتاح الأساسي هو <code>(profile_name, chat_id)</code> كي لا تُفسد البوتات متعددة الإرسال / الموجّهة حسب الـ profile التي تتشارك <code>state.db</code> واحدًا بيانات بعضها عندما يراسل مستخدم Telegram نفسه عدة بوتات (فـ <code>chat_id</code> الخاص هو معرّف المستخدم وهو متطابق عبر البوتات).</li>
-<li>يُحفظ كل ارتباط موضوع في <code>telegram_dm_topic_bindings(profile_name, chat_id, thread_id, session_id, ...)</code> بمفتاح أساسي <code>(profile_name, chat_id, thread_id)</code> مع <code>ON DELETE CASCADE</code> على <code>session_id</code> — لذا فإن حذف جلسة يمسح ارتباط موضوعها تلقائيًا</li>
-<li>ترحيل SQLite الخاص بوضع المواضيع <strong>اختياري</strong>: إذ يُنفَّذ عند أول استدعاء لـ <code>/topic</code>، ولا يُنفَّذ أبدًا عند بدء gateway. وإلى أن ينفّذ مستخدم <code>/topic</code> في هذا الـ profile، يبقى <code>state.db</code> دون تغيير. ويضيف المخطط v3 العمود <code>profile_name</code>؛ ولا تُرحَّل الصفوف القديمة إلا إلى نطاق الأسماء <code>default</code> فقط كنطاق أسماء</li>
-<li>تبحث كل رسالة مباشرة واردة عن ارتباط <code>(profile_name, chat_id, thread_id)</code> الخاص بها باستخدام الـ profile <strong>المُوجَّه</strong> كـ profile (<code>source.profile</code>، وليس الـ profile النشط على مستوى العملية). فإن وُجد، يوجّه البحث الرسالة إلى الجلسة المرتبطة عبر <code>SessionStore.switch_session()</code> كي يبقى الربط بين مفتاح الجلسة ومعرّف الجلسة متسقًا على القرص</li>
-<li>يعيد <code>/new</code> داخل موضوع كتابة صف الارتباط ليشير إلى معرّف الجلسة الجديد، فتبقى الرسالة التالية على الجلسة الجديدة</li>
-<li>المواضيع المُعلنة في <code>extra.dm_topics</code> تكون <strong>لا تُعاد تسميتها تلقائيًا أبدًا</strong> — إذ يُحتفظ بالاسم الذي اختاره المشغّل حتى عند تفعيل وضع الجلسات المتعددة</li>
-<li>اضبط <code>extra.disable_topic_auto_rename: true</code> لإيقاف إعادة التسمية التلقائية لـ <strong>جميع</strong> المواضيع في المحادثة (بما فيها المواضيع المرتجلة المُنشأة عبر Threaded Mode)</li>
-<li>يُعامل الموضوع General (المثبّت في الأعلى) في محادثة مباشرة مفعّل فيها وضع المنتدى على أنه الردهة الجذرية، بغض النظر عمّا إذا كان Telegram يسلّم رسائله مع <code>message_thread_id=1</code> أو دون thread_id</li>
-<li>تُوجَّه رسالة الـ root lobby إلى أحدث topic ارتبط به المستخدم؛ وعند ضبط <code>extra.dm_topic_auto_transfer: true</code> تفتح بدلًا من ذلك topic جديدًا عبر <code>createForumTopic</code> (ثم تعود إلى أحدث topic إذا فشل هذا الاستدعاء)</li>
-<li>تذكيرات الردهة الجذرية محدودة المعدل برسالة واحدة كل 30 ثانية لكل زوج <strong>(profile، محادثة)</strong> — فالمستخدم الذي ينسى أن وضع المواضيع مفعّل ويكتب عشرة prompts في المحادثة الجذرية لن يتلقى عشرة ردود، كما أن اثنين من الـ profiles متعددة الإرسال يتشاركان معرّف محادثة لا يحجب أحدهما تذكيرات الآخر</li>
-<li>لقطات شاشة إعداد BotFather محدودة المعدل بإرسال واحد كل 5 دقائق لكل زوج <strong>(profile، محادثة)</strong> — فمحاولات <code>/topic</code> المتكررة بينما لا تزال Threads Settings معطّلة لن تعيد رفع الصورة نفسها</li>
-<li>الأمر <code>/bg &lt;prompt&gt;</code> الذي يبدأ داخل موضوع يسلّم نتيجته إلى الموضوع نفسه؛ ولا تُطلق الجلسات الخلفية إعادة التسمية التلقائية للموضوع الذي تنتمي إليه</li>
-<li>يخضع <code>/topic</code> نفسه لفحص تفويض المستخدم في البوت — فتتلقى الرسائل المباشرة غير المصرّح لها رفضًا بدلًا من التفعيل</li>
-</ul>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="disabling-multi-session-mode">تعطيل وضع الجلسات المتعددة</h3>
-<p>أرسل <code>/topic off</code> في المحادثة المباشرة الجذرية. فيعطّل Hermes الصف في نطاق الأسماء <strong>الخاص بهذا الـ profile</strong>، ويمسح ارتباطات <code>(thread_id → session_id)</code> الخاصة بذلك الـ profile لهذه المحادثة، وتعود المحادثة المباشرة الجذرية محادثة Hermes عادية. ولا تُحذف المواضيع الموجودة في Telegram — بل تتوقف فقط عن معاملتها كجلسات مستقلة. أعد تنفيذ <code>/topic</code> لاحقًا لإعادة تفعيله.</p>
-<p>إذا احتجت إلى التنظيف يدويًا (مثل إعادة ضبط جماعية عبر محادثات كثيرة)، فحدّد الصفوف حسب <code>profile_name</code> (استخدم <code>default</code> في التثبيتات ذات الـ profile الواحد):</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="42"></x-keep></div></div>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="downgrading-hermes">الرجوع إلى إصدار أقدم من Hermes</h3>
-<p>إذا رجعت إلى إصدار من Hermes أقدم من <code>/topic</code>، فستتوقف الميزة ببساطة عن العمل — إذ يبقى الجدولان <code>telegram_dm_topic_mode</code> و <code>telegram_dm_topic_bindings</code> في <code>state.db</code> لكن الشيفرة الأقدم تتجاهلهما. وتعود الرسائل المباشرة إلى العزل الأصلي لكل سلسلة (فلا يزال كل <code>message_thread_id</code> يحصل على جلسته الخاصة عبر <code>build_session_key</code>)، لذا تستمر مواضيع Telegram الحالية لديك في العمل كجلسات متوازية. ولا تعود المحادثة المباشرة الجذرية ردهة — إذ تذهب الرسائل فيها إلى الوكيل كما كانت من قبل. وعند الترقية مجددًا، يُعاد تفعيل وضع الجلسات المتعددة من حيث توقف تمامًا.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="group-forum-topic-skill-binding">ربط المهارات بمواضيع منتديات المجموعات</h2>
-<p>تحصل المجموعات الكبرى المفعّل فيها <strong>وضع Topics</strong> (ويُسمى أيضًا &quot;forum topics&quot;) على عزل للجلسات لكل موضوع بالفعل — إذ يُربط كل <code>thread_id</code> بمحادثة خاصة به. لكن قد ترغب في <strong>تحميل مهارة تلقائيًا</strong> عند وصول رسائل في موضوع مجموعة محدد، تمامًا كما يعمل ربط المهارات بمواضيع الرسائل المباشرة.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="use-case-1">حالة الاستخدام</h3>
-<p>مجموعة كبرى لفريق تضم مواضيع منتدى لمسارات عمل مختلفة:</p>
-<ul>
-<li>موضوع <strong>Engineering</strong> → يحمّل مهارة <code>software-development</code> تلقائيًا</li>
-<li>موضوع <strong>Research</strong> → يحمّل مهارة <code>arxiv</code> تلقائيًا</li>
-<li>موضوع <strong>General</strong> → دون مهارة، مساعد متعدد الأغراض</li>
-</ul>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="configuration-2">الإعدادات</h3>
-<p>أضف ارتباطات المواضيع تحت <code>platforms.telegram.extra.group_topics</code> في <code>~/.hermes/config.yaml</code>:</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="43"></x-keep></div></div>
-<p><strong>الحقول:</strong></p>
-<table><thead><tr><th>الحقل</th><th>مطلوب</th><th>الوصف</th></tr></thead><tbody><tr><td><code>chat_id</code></td><td>نعم</td><td>المعرّف الرقمي للمجموعة الكبرى (رقم سالب يبدأ بـ <code>-100</code>)</td></tr><tr><td><code>name</code></td><td>لا</td><td>تسمية مقروءة للموضوع (لأغراض إعلامية فقط)</td></tr><tr><td><code>thread_id</code></td><td>نعم</td><td>معرّف موضوع منتدى Telegram — يظهر في روابط <code>t.me/c/&lt;group_id&gt;/&lt;thread_id&gt;</code> كروابط</td></tr><tr><td><code>skill</code></td><td>لا</td><td>المهارة التي تُحمَّل تلقائيًا في الجلسات الجديدة ضمن هذا الموضوع</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-it-works-1">آلية العمل</h3>
-<ol>
-<li>عند وصول رسالة في موضوع مجموعة مُعيَّن، يبحث Hermes عن <code>chat_id</code> و <code>thread_id</code> في إعدادات <code>group_topics</code> كإعدادات</li>
-<li>إذا كان للإدخال المطابق حقل <code>skill</code>، تُحمَّل تلك المهارة تلقائيًا للجلسة — تمامًا كما في ربط المهارات بمواضيع الرسائل المباشرة</li>
-<li>المواضيع التي لا تملك المفتاح <code>skill</code> تحصل على عزل الجلسات فقط (السلوك الحالي، دون تغيير)</li>
-<li>قيم <code>thread_id</code> أو قيم <code>chat_id</code> غير المُعيَّنة تُتجاوز بصمت — دون خطأ ودون مهارة</li>
-</ol>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="differences-from-dm-topics">الفروق عن مواضيع الرسائل المباشرة</h3>
-<table><thead><tr><th></th><th>مواضيع الرسائل المباشرة (DM Topics)</th><th>مواضيع المجموعات (Group Topics)</th></tr></thead><tbody><tr><td>مفتاح الإعدادات</td><td><code>extra.dm_topics</code></td><td><code>extra.group_topics</code></td></tr><tr><td>إنشاء المواضيع</td><td>يُنشئ Hermes المواضيع عبر API إذا كان <code>thread_id</code> مفقودًا</td><td>يُنشئ المشرف المواضيع في واجهة Telegram</td></tr><tr><td><code>thread_id</code></td><td>يُملأ تلقائيًا بعد الإنشاء</td><td>يجب ضبطه يدويًا</td></tr><tr><td><code>icon_color</code> / <code>icon_custom_emoji_id</code></td><td>مدعوم</td><td>غير منطبق (المشرف يتحكم في المظهر)</td></tr><tr><td>ربط المهارات</td><td>✓</td><td>✓</td></tr><tr><td>عزل الجلسات</td><td>✓</td><td>✓ (مدمج بالفعل في مواضيع المنتديات)</td></tr></tbody></table>
-<div class="theme-admonition theme-admonition-tip admonition_xJq3 alert alert--success"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="71"></x-keep></span>نصيحة</div><div class="admonitionContent_BuS1"><p>لمعرفة <code>thread_id</code> الخاص بموضوع ما، افتح الموضوع في Telegram Web أو Desktop وانظر إلى URL: <code>https://t.me/c/1234567890/5</code> — فالرقم الأخير (<code>5</code>) هو <code>thread_id</code>. أما <code>chat_id</code> للمجموعات الكبرى فهو معرّف المجموعة مسبوقًا بـ <code>-100</code> (مثلًا، المجموعة <code>1234567890</code> تصبح <code>-1001234567890</code>).</p></div></div>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="recent-bot-api-features">أحدث ميزات Bot API</h2>
-<ul>
-<li><strong>Bot API 9.4 (فبراير 2026):</strong>Private Chat Topics — يمكن للبوتات إنشاء مواضيع منتدى في محادثات DM من 1 إلى 1 عبر <code>createForumTopic</code>. ويستخدم Hermes ذلك في ميزتين منفصلتين: <a href="#private-chat-topics-bot-api-94">مواضيع المحادثات الخاصة</a> التي يديرها المشغّل (تعتمد على الإعدادات، بقائمة مواضيع ثابتة)، و<a href="#multi-session-dm-mode-topic">وضع الرسائل المباشرة متعدد الجلسات</a> الذي يقوده المستخدم (يُفعَّل بـ <code>/topic</code>، مع عدد غير محدود من المواضيع التي ينشئها المستخدم).</li>
-<li><strong>سياسة الخصوصية:</strong> يشترط Telegram الآن أن تكون للبوتات سياسة خصوصية. اضبط واحدة عبر BotFather باستخدام <code>/setprivacy_policy</code>، وإلا فقد يولّد Telegram نصًا مؤقتًا تلقائيًا. وهذا مهم بشكل خاص إذا كان بوتك موجّهًا للعامة.</li>
-<li><strong>Bot API 9.5 (مارس 2026): البث الأصلي عبر <code>sendMessageDraft</code>.</strong> يدعم Hermes واجهة API الأصلية لمسودات البث في Telegram كآلية نقل اختيارية للمحادثات الخاصة. ويبقى الافتراضي هو مسار <code>editMessageText</code> القديم، لأن معاينات المسودات قد تنهار وتُعاد رسمها بشكل ملحوظ في بعض عملاء Telegram.</li>
-</ul>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="streaming-transport-gatewaystreamingtransport">آلية نقل البث (<code>gateway.streaming.transport</code>)</h3>
-<p>عند تفعيل البث (<code>gateway.streaming.enabled: true</code>)، يختار Hermes واحدة من أربع آليات نقل:</p>
-<table><thead><tr><th>القيمة</th><th>السلوك</th></tr></thead><tbody><tr><td><code>auto</code> (الافتراضي)</td><td>بث المسودات الأصلي في المحادثات المدعومة (حاليًا الرسائل المباشرة في Telegram)؛ والمسار القديم المعتمد على التعديل في غير ذلك. ويعود بسلاسة إلى البديل إذا فشل إطار مسودة.</td></tr><tr><td><code>draft</code></td><td>فرض المسودات الأصلية. ويسجّل خفضًا للمستوى ويعود إلى التعديل إذا كانت المحادثة لا تدعم المسودات (مثل المجموعات/المواضيع).</td></tr><tr><td><code>edit</code></td><td>الاستطلاع التدريجي القديم عبر <code>editMessageText</code> لكل أنواع المحادثات.</td></tr><tr><td><code>off</code></td><td>تعطيل البث كليًا (الرد النهائي فقط، دون تحديثات تدريجية).</td></tr></tbody></table>
-<p>في <code>~/.hermes/config.yaml</code>:</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="44"></x-keep></div></div>
-<p><strong>ما ستراه في الرسائل المباشرة مع <code>edit</code> (الافتراضي)</strong> — يرسل gateway رسالة معاينة عادية ويحدّثها تدريجيًا عبر <code>editMessageText</code>، متجنبًا تأثير انهيار/تراجع معاينة المسودة في Telegram.</p>
-<p><strong>ما ستراه في الرسائل المباشرة مع <code>auto</code> أو <code>draft</code></strong> — يعرض Telegram معاينة مسودة متحركة تتحدّث token تلو الآخر. وعند انتهاء الرد، يُسلَّم كرسالة عادية وتختفي معاينة المسودة بشكل طبيعي في العميل. وليس للمسودات معرّف رسالة، لذا فإن الإجابة النهائية هي ما يبقى في سجل محادثتك.</p>
-<p><strong>ماذا عن المجموعات والمجموعات الكبرى ومواضيع المنتديات؟</strong> يقصر Telegram استخدام <code>sendMessageDraft</code> على المحادثات الخاصة (الرسائل المباشرة). ويعود gateway بشفافية إلى المسار المعتمد على التعديل في كل ما عدا ذلك — بتجربة المستخدم نفسها كما في السابق.</p>
-<p><strong>ماذا لو فشل إطار مسودة؟</strong> أي فشل (خطأ شبكة عابر، أو رفض من جهة الخادم، أو تثبيت أقدم لـ python-telegram-bot) يعيد ذلك الرد إلى المسار المعتمد على التعديل لبقية البث. ويحصل الرد التالي على محاولة جديدة.</p>
-
+<div class="theme-admonition theme-admonition-tip admonition_xJq3 alert alert--success"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="79"></x-keep></span>نصيحة</div><div class="admonitionContent_BuS1"><p>المواضيع التي أُنشئت خارج الإعدادات (مثلًا باستدعاء Telegram API يدويًا) تُكتشف تلقائيًا عند وصول رسالة الخدمة <code>forum_topic_created</code>. ويمكنك أيضًا إضافة مواضيع إلى الإعدادات أثناء تشغيل gateway — وستُلتقط عند أول إخفاق تالٍ في التخزين المؤقت (cache miss).</p></div></div>

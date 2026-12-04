@@ -5,15 +5,25 @@
 <p>يوجد تسجيل القنوات في R2 ضمن <code>releases/channels/NAME.json</code>، لا في خريطة قنوات محفوظة في المستودع. تحدّد حزم القنوات هذا السجل وبيان build المرتبط ببصمته قبل اختيار خلاصة أصلية غير قابلة للتغيير. يحافظ الطلب المقبول على ثبات هوية التطبيق عبر البُنى، ويسجّل commit المصدر منفصلًا عن إصدار الحزمة الأصلي المتزايد.</p>
 <p>تحتفظ العملاء الحالية ذات الوسوم بعناوين URL لخلاصاتها الأصلية. يحسب محوّل <code>apps/desktop/update-feed.cjs</code> العام هذه المسارات القديمة؛ ولا يسجّل القنوات. تكتب أداة البناء URL القديم في <code>app-update.yml</code>؛ ويمكن لـ <code>updates.desktop_feed_base_url</code> توفير URL صريح لقاعدة حاوية التخزين.</p>
 <ul>
-<li>Stable: <code>releases/darwin/stable/stable-mac.yml</code></li>
+<li>Stable: <code>releases/darwin/stable/stable-mac.yml</code> (وكذلك الاسم المستعار غير المرتبط برقم إصدار لملف DMG الخاص بـ Apple Silicon في <code>releases/darwin/stable/HermesBundled-mac-arm64.dmg</code>، ويُحدَّث أثناء ترقية سطح المكتب المستقر مع <code>Cache-Control: no-store</code>)</li>
 <li>Canary: <code>releases/darwin/canary/canary-mac.yml</code></li>
 <li>Light: المسارات نفسها مع <code>light/</code> بين <code>darwin/</code> والقناة.</li>
 <li>النواتج: <code>releases/tag/TAG/FILENAME</code>، وتستخدمها روابط التنزيل والخلاصات معًا.</li>
 <li>نواتج بناء القنوات والبيانات الوصفية الأصلية: <code>releases/channel-builds/BUILD_ID/</code>.</li>
 </ul>
 <p>الإيقاف التدريجي عملية تختلف عن التحديث الأصلي: تشير القناة القديمة إلى وجهة رسمية مؤهلة، لا إلى حزمة ذات اسم مختلف ضمن خلاصتها الأصلية. يجب أن يحافظ إجراء الانتقال الصريح على حالة المستخدم ويتحقق من جاهزية الوجهة قبل إزالة تطبيق المعاينة. يتيح إبقاء بيان الجهة المستقبلة المؤهلة غير قابل للتغيير انتقال معاينة غير متصلة حتى بعد تقدم قناة الوجهة؛ وتتولى الوجهة التحديثات بعد ذلك.</p>
-<p>يبني سير العمل الحالي النسخة bundled على بيئات تشغيل ARM64 و Intel. ولـ Light توجيه منفصل للعملاء والخلاصات، لكن هذا التغيير لا يتضمن مسارًا له في مصفوفة الإصدار.</p>
-<p><code>python -m scripts.releases.r2 finalize</code> يتطلب ملف بيانات وصفية لكل معمارية، باسم <code>arm64-CHANNEL-mac.yml</code> و <code>x64-CHANNEL-mac.yml</code>. ويرفض الإصدارات والنسخ والمعماريات والبصمات الخاطئة وحقول المسارات القديمة غير المتسقة. يُجلب كل ZIP/DMG مشار إليه كتدفق ويُفحص مقابل SHA-512 والحجم الخاصين به. يتحقق النشر من الإصدار المباشر، ويستبدل ETag الخاص به بشروط، ثم يقرأ الخلاصة الناتجة للتحقق. لا يمكن استبدال نواتج macOS ذات الوسم نفسه ببايتات مختلفة. تستخدم الخلاصات القابلة للتغيير <code>Cache-Control: no-store</code>. تحمي سياسة الاحتفاظ بـ canary النواتج و blockmaps التي تشير إليها الخلاصات المباشرة. وتمنع الخلاصة غير القابلة للقراءة عملية التنظيف.</p>
+<p>يبني سير العمل الحالي النسخة المضمّنة (bundled) على runners بمعمارية ARM64 فقط؛ فلا
+توجد مرحلة لـ Intel (x64). أما النسخة Light فلها توجيه منفصل للعميل والخلاصة (feed)، لكن ليس لها
+مرحلة في مصفوفة الإصدار ضمن هذا التغيير.</p>
+<p>يتطلب <code>python -m scripts.releases.r2 finalize</code> ملف بيانات وصفية واحدًا بالضبط،
+باسم <code>arm64-CHANNEL-mac.yml</code>. ويرفض الإصدارات
+والنسخ والمعماريات والبصمات الخاطئة وحقول المسارات القديمة غير المتسقة.
+يُجلب كل ZIP/DMG مشار إليه كتدفق ويُفحص مقابل SHA-512 والحجم الخاصين به.
+يتحقق النشر من الإصدار المباشر، ويستبدل ETag الخاص به بشروط،
+ثم يقرأ الخلاصة الناتجة للتحقق. لا يمكن استبدال نواتج macOS ذات الوسم نفسه
+ببايتات مختلفة. تستخدم الخلاصات القابلة للتغيير <code>Cache-Control: no-store</code>.
+تحمي سياسة الاحتفاظ بـ canary النواتج و blockmaps التي تشير إليها الخلاصات المباشرة.
+وتمنع الخلاصة غير القابلة للقراءة عملية التنظيف.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="client-lifecycle">دورة حياة العميل</h2>
 <p>لا تُنزّل عمليات التحقق شيئًا تلقائيًا. يعيد التطبيق التحقق من الإصدار وينزّله، وينتظر قبول Squirrel.Mac للتطبيق الموقّع. وعندئذٍ فقط يوقف Hermes الـ backends التابعة للتطبيق ويطلب التثبيت وإعادة التشغيل. ولا تؤدي عمليات الإنهاء غير المرتبطة إلى التثبيت. وتترك حالات فشل التنزيل والتحقق الأصلي الـ backends تعمل. ولا يمكن لعمليات التحقق المتزامنة استبدال هدف عملية التطبيق. ولا يعدّل مُحدِّث النسخة المسحوبة الحالي حزمة التطبيق المغلقة.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="release-environment">بيئة الإصدار</h2>
@@ -24,7 +34,18 @@
 <li><code>CLOUDFLARE_R2_ACCOUNT_ID</code>، <code>CLOUDFLARE_R2_ACCESS_KEY_ID</code>، <code>CLOUDFLARE_R2_SECRET_ACCESS_KEY</code>: أسرار الوصول إلى حاوية التخزين.</li>
 <li><code>CLOUDFLARE_R2_BUCKET</code>، <code>CLOUDFLARE_R2_PUBLIC_URL</code>: متغيرات المستودع/البيئة.</li>
 </ul>
-<p>يتطلب النشر بيانات اعتماد Apple. يتولى hook الحالي الذي يلي التوقيع التوثيق، لذا يُعطّل مسار التوثيق الثاني في electron-builder. تتحقق بوابة النشر من التوقيع والتذكرة المرفقة وتقييم Gatekeeper. وتنتظر مهمة النشر على Darwin اكتمال البناءين الأصليين وتنفّذ عمليات الكتابة إلى القناة بالتتابع.</p>
+<p>يتطلب النشر بيانات اعتماد Apple. يتولى hook الخاص بـ <code>afterSign</code> توثيق (notarization) ملف <code>.app</code>
+(ولذلك عُطِّل مسار التوثيق الثاني في electron-builder)، ويتولى
+<code>artifactBuildCompleted</code> (<code>scripts/notarize-dmg.mjs</code>) توقيع ملف <code>.dmg</code> الخارجي
+باستخدام <code>--timestamp</code>، ثم توثيقه وإلصاق تذكرة التوثيق به (stapling)، والتحقق من <code>codesign</code> و <code>stapler</code>
+و <code>spctl -t open --context context:primary-signature</code>، ثم تحديث
+<code>.dmg.blockmap</code> وتجزئات الخلاصة (feed) انطلاقًا من البايتات بعد الإلصاق. وتتحقق بوابة النشر
+واختبار smoke على macOS من ملف <code>.dmg</code> الخارجي ومن <code>.app</code> الموجود بداخله معًا.
+يرفض تسجيل البناء ملف ZIP للتحديث بحجم 1 GiB (1,073,741,824 بايت) أو
+أكثر: فإصدارات Squirrel.Mac السابقة لـ Electron 44.7، ومنها ما يأتي مع v0.22.0، تقرأ ملف ZIP كاملًا
+في الذاكرة وتنهار عند تنزيل ملف بهذا الحجم
+(<a href="https://github.com/electron/electron/issues/55089" data-ext>electron/electron#55089</a>).
+ينتظر job النشر الخاص بـ Darwin اكتمال بناء arm64 واختبار smoke الخاص به، ويُسلسل عمليات الكتابة على القنوات (channels).</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="verification-limits">حدود التحقق</h2>
 <p>تختبر اختبارات الأدوات المساعدة الاستراتيجية وترتيب الأحداث الأصلية والتحقق من الخلاصة والنشر المشروط والاحتفاظ. ولا تثبت تثبيتًا موقّعًا أو استبدال التطبيق فعليًا.</p>
 <p>تندرج مشغّلات تحديث الحزم الأصلية على macOS ضمن <a href="https://github.com/NousResearch/hermes-agent/blob/main/tests/install/BUNDLED_UPDATES.md" data-ext>عائلة التثبيت/التحديث</a> الحالية. تتطلب بوابة stable انتقالات بين حزم موقّعة على كلتا المعماريتين. ويحتاج كل ادعاء قبول إلى تشغيل أصلي ناجح لزوج الحزمتين القديمة والجديدة المعني تحديدًا. ولا تثبت تعريفات سير العمل ونتائج الأدوات المساعدة التاريخية قبول رأس الـ branch الحالي. راجع <a href="/docs/developer-guide/pm-audit-status">حالة تدقيق PM</a> للاطلاع على سجلات الإثبات المحددة النطاق.</p>

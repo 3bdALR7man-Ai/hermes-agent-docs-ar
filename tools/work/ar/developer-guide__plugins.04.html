@@ -1,115 +1,181 @@
-<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="return-format">صيغة القيمة المُعادة</h4>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="51"></x-keep></div></div>
-<p>أي قيمة مُعادة غير فارغة وغير None تحمل مفتاح <code>&quot;context&quot;</code> (أو سلسلة نصية غير فارغة) تُجمَع وتُلحَق برسالة المستخدم للدور الحالي.</p>
-<p>تؤدي إعادة <code>{&quot;action&quot;: &quot;block&quot;, &quot;message&quot;: &quot;...&quot;}</code> إلى نقض الدور <strong>قبل أي طلب inference</strong>: تُعرض الرسالة للمستخدم بدلًا من ردّ النموذج وتُحفظ بوصفها ردّ المساعد (فيحتفظ السجل بزوج <code>user → assistant</code> عادي ويعمل <code>--resume</code>)، ولا يجري الدور أي استدعاء للنموذج، وتحمل النتيجة <code>turn_exit_reason: &quot;blocked_by_plugin_pre_llm_call&quot;</code>. وتكون الغلبة لأول حظر؛ ويُتجاهل الحظر الذي لا يحمل رسالة.</p>
-<p>يُخزَّن الـ prompt المحظور على هيئة <code>[Message withheld: a pre_llm_call policy hook blocked it.]</code>. وهذا العنصر النائب هو ما تعيد الأدوار اللاحقة تشغيله، وهو ما تقرؤه ملخصات الضغط (compaction) و<code>session_search</code> ومزوّدو الذاكرة الخارجيون ومراجعة الذاكرة في الخلفية، فلا يصل الـ prompt أبدًا إلى نموذج في هذا الدور ولا في دور لاحق. أما ما كتبه المستخدم فيُحفظ بوصفه بيانات وصفية للعرض فقط، ولذلك ما زال ملخص <code>--resume</code> في CLI و TUI وتطبيق سطح المكتب ولوحة التحكم (dashboard) يعرضه. ويعمل الـ hook قبل ضغط بداية الدور، ويتخطى الدور المحظور الضغط وتوليد العنوان والجلب المسبق/المزامنة للذاكرة الخارجية.</p>
-<p>لا يسري الحظر إلا عندما يعيده استدعاء الـ callback. أما الـ callback الذي يرفع استثناءً، أو يتجاوز <code>plugins.hook_callback_timeout</code> (30 ثانية افتراضيًا)، فيُسجَّل ويُتخطى ويمضي الدور. لذا ينبغي أن يلتقط hook السياسة أخطاءه بنفسه وأن يعيد حظرًا حين يتعذر عليه اتخاذ القرار. وما زالت عمليات البحث عن بيانات النموذج الوصفية (مثل فحص طول السياق عبر <code>/models</code> في جلسة جديدة) قد تعمل قبل الـ hook؛ وهي لا تحمل أي محتوى رسائل.</p>
-<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="oversized-context-spill">فيضان السياق الزائد الحجم</h4>
-<p>يُحدَّد سياق كل hook افتراضيًا بسقف <code>10,000</code> محرف افتراضيًا. ويُكتب أي شيء يتجاوز السقف إلى <code>$HERMES_HOME/hook_outputs/&lt;session_id&gt;/&lt;uuid&gt;.txt</code> ويُستبدَل بمعاينة رأس/ذيل مع المسار المحفوظ. يمكن للنموذج قراءة المحتوى الكامل عبر <code>read_file</code> أو <code>terminal</code> إن احتاج إليه فعليًا. هذا يمنع أي إضافة منفلتة من تضخيم prompt كل دور لاحق وتفجير بادئة ذاكرة التخزين المؤقت الخاصة بالـ prompt. اضبط ذلك في <code>config.yaml</code>:</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-else-can-plugins-do">ماذا يمكن للإضافات أن تفعل أيضًا؟</h2>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="ship-data-files">شحن ملفات بيانات</h3>
+<p>ضع أي ملفات في دليل الإضافة واقرأها وقت الاستيراد:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="35"></x-keep></div></div>
+<p>هذا للملفات التي <em>تشحنها</em>. الحالة التي <em>تكتبها</em> مختلفة — انظر القسم
+التالي.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="store-durable-state">تخزين الحالة الدائمة</h3>
+<p>لا تكتب أبدًا حالة وقت التشغيل داخل دليل الإضافة: فهذا هو شجرة التثبيت،
+و<code>hermes plugins update</code> / <code>remove</code> يسحبان التحديثات عبر git أو يحذفانها — فتموت بيانات
+مستخدميك معها. المكان المعتمد هو جذر البيانات الخاص بكل إضافة،
+والذي يبقى بعد كليهما ويتبع الـ profile النشط:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="36"></x-keep></div></div>
+<p>تُطلق <code>plugin_data_dir()</code> الخطأ <code>FileNotFoundError</code> عندما يُحذف
+الملف الشخصي المسمّى النشط أو يُعاد تسميته بينما كانت جلسة ما لا تزال مرتبطة به، بدلًا من
+إعادة إنشاء مجلد ذلك الملف الشخصي. التقطه إذا كانت إضافتك تكتب من
+hook في الخلفية وينبغي لها تخطي الكتابة.</p>
+<p>وجود دليل واحد لكل إضافة يعني أن بيانات كل إضافة قابلة للفحص في مكان
+واحد يمكن التنبؤ به. الأسرار لا مكان لها هنا — فقراءة بيانات الاعتماد تمر
+عبر مسار <code>.env</code> / secret-scope المعتاد كما في كل مكان آخر.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="redact-secrets-before-storing-or-sending-text">أخفِ الأسرار (redact) قبل تخزين النص أو إرساله</h3>
+<p>قد يحمل النص الذي تحفظه إضافتك أو ترفعه (سجل محادثة، أو diff، أو log) مفاتيح API
+لصقها المستخدم. مرّره عبر <code>ctx.redact_text()</code> أولًا بدلًا من استيراد
+دواخل Hermes:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="37"></x-keep></div></div>
+<p>يستخدم المنظّف (scrubber) نفسه الذي تستخدمه مخرجات Hermes، بأقوى إعداداته:
+تتحول المفاتيح ذات البادئة إلى علامة بديلة مثل <code>«redacted:sk-…»</code> دون أن يبقى أي حرف من المفتاح،
+وتُخفى الإسنادات مثل <code>API_KEY=…</code>. وتنطبق كذلك الأنماط المسجَّلة عبر
+<code>ctx.register_redaction_patterns()</code>. ودون <code>force</code>، يحصل المستخدم الذي ضبط
+<code>security.redact_secrets: false</code> على النص كما هو دون تغيير.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="bundle-skills">تضمين المهارات (Skills)</h3>
+<p>يمكن للإضافات شحن ملفات مهارات يحمّلها الوكيل عبر <code>skill_view(&quot;plugin:skill&quot;)</code>. سجّلها في <code>__init__.py</code>:</p>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="38"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="39"></x-keep></div></div>
+<p>يمكن للوكيل الآن تحميل مهاراتك باستخدام اسمها المُميّز بالنطاق (namespaced):</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="40"></x-keep></div></div>
+<p><strong>الخصائص الأساسية:</strong></p>
+<ul>
+<li>مهارات الإضافة <strong>للقراءة فقط</strong> — فهي لا تدخل <code>~/.hermes/skills/</code> ولا يمكن تعديلها عبر <code>skill_manage</code>.</li>
+<li>مهارات الإضافة <strong>غير</strong> مُدرجة في فهرس <code>&lt;available_skills&gt;</code> الخاص بـ system prompt — فهي تحميلات صريحة تتطلب الاختيار (opt-in).</li>
+<li>أسماء المهارات المجردة تبقى دون تأثير — إذ يمنع النطاق (namespace) أي تصادم مع المهارات المدمجة.</li>
+<li>عندما يحمّل الوكيل مهارة إضافة، تُضاف في المقدمة لافتة سياق تجميعة (bundle context banner) تسرد المهارات الشقيقة من نفس الإضافة.</li>
+</ul>
+<div class="theme-admonition theme-admonition-tip admonition_xJq3 alert alert--success"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="116"></x-keep></span>نمط قديم</div><div class="admonitionContent_BuS1"><p>النمط القديم <code>shutil.copy2</code> (نسخ مهارة إلى <code>~/.hermes/skills/</code>) لا يزال يعمل لكنه يخلق خطر تصادم أسماء مع المهارات المدمجة. يُفضَّل استخدام <code>ctx.register_skill()</code> للإضافات الجديدة.</p></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="read-the-skill-catalog">قراءة كتالوج المهارات</h3>
+<p>على الإضافة التي تعرض المهارات التي يراها الوكيل (عرض كتالوج، أو &quot;open this skill&quot;، أو فحوص الانجراف (drift)
+مقارنةً بالنسخة المثبّتة) أن تستدعي المساعدات نفسها التي تستخدمها أداتا <code>skills_list</code> و <code>skill_view</code>،
+بدلًا من أن تجتاز مجلدات المهارات بنفسها. هذه الأسماء عامة ومشمولة بعقد
+التوافق:</p>
+<table><thead><tr><th>الاستيراد</th><th>ما يوفّره لك</th></tr></thead><tbody><tr><td><code>tools.skills_tool.find_all_skills(*, skip_disabled=False)</code></td><td>المهارات القابلة للتحميل على هيئة قواميس <code>{&quot;name&quot;, &quot;description&quot;, &quot;category&quot;}</code>: وهي الاجتياز المخزَّن مؤقتًا، والذي يغلب فيه الأول، والمقيَّد بالمنصة/البيئة، الذي تستخدمه <code>skills_list</code>. <code>name</code> هو ما تقبله <code>skill_view()</code>.</td></tr><tr><td><code>tools.skills_tool.sort_skills(skills)</code></td><td>ترتيب العرض الوحيد (الفئة، ثم الاسم).</td></tr><tr><td><code>tools.skills_tool.skill_search_dirs()</code></td><td><code>(roots, active_dir)</code>: جذور <code>(tier, dir)</code> بترتيب الأسبقية (المشروع، المحلي، <code>create_dir</code>، الخارجي) ومجلد مهارات الـ profile الحي.</td></tr><tr><td><code>tools.skills_tool.skill_lookup_path_error(name)</code></td><td>سلسلة خطأ إذا كان <code>name</code> مسارًا مطلقًا أو يحتوي على <code>..</code>، وإلا <code>None</code>. افحصها قبل أي بحث.</td></tr><tr><td><code>tools.skills_tool.locate_skill(name, local_category_name, roots)</code></td><td><code>(error_json, skill_dir, skill_md)</code> لاسم واحد عبر <code>roots</code>: أسبقية المستويات (tiers)، ورفض التعارض داخل المستوى نفسه، وبوابة الحجر (quarantine) لمهارات المشروع. <code>local_category_name</code> مسار نسبي إضافي للتجربة (وليس مرشّح فئة)، لذا مرّر <code>None</code> ما لم تحتج إليه. ولا تُضبط <code>skill_md</code> إلا عندما يكون <code>error_json</code> بقيمة <code>None</code>.</td></tr><tr><td><code>tools.skills_sync.dir_hash(directory)</code></td><td>تجزئة الحزمة التي تخزّنها مزامنة المهارات المضمّنة، لتتمكن من معرفة ما إذا كانت نسخة المستخدم لا تزال تطابق ما ثُبّت.</td></tr><tr><td><code>tools.skill_usage.read_skill_name(skill_md, fallback)</code></td><td>الحقل <code>name:</code> في frontmatter ملف <code>SKILL.md</code>، وإلا <code>fallback</code>.</td></tr></tbody></table>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="41"></x-keep></div></div>
+<p>المهارات التي تسجّلها الإضافات (<code>ctx.register_skill</code>) ليست على القرص تحت هذه الجذور؛ وتُرجع <code>find_all_skills()</code>
+كتالوج القرص فقط.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="check-file-paths-and-read-yaml-with-hermess-own-helpers">افحص مسارات الملفات واقرأ YAML بمساعدات Hermes نفسها</h3>
+<p>ينبغي للإضافة التي تقرأ أو تكتب مسارًا اختاره النموذج (مرفق، أو وجهة تصدير، أو ملف يُلخَّص) أن ترفض المسارات نفسها التي ترفضها أدوات الملفات في Hermes: مخازن بيانات الاعتماد، وذاكرة التخزين المؤقت لـ skills-hub، وملفات <code>.env</code> الخاصة بالمشروع، وملفات الأجهزة وعمليات <code>/proc</code>، وكل ما هو خارج
+<code>HERMES_WRITE_SAFE_ROOT</code>. استدعِ هذه الدوال
+بدلًا من الاحتفاظ بقائمة حظر (denylist) خاصة بك:</p>
+<table><thead><tr><th>الاستيراد</th><th>ما يوفّره لك</th></tr></thead><tbody><tr><td><code>agent.file_safety.get_read_block_error(path)</code></td><td>سلسلة خطأ إذا كانت أدوات الملفات في Hermes سترفض قراءة <code>path</code>، وإلا <code>None</code>. مرّر مسارًا مطلقًا.</td></tr><tr><td><code>agent.file_safety.raise_if_read_blocked(path)</code></td><td>الفحص نفسه، لكنه يطلق <code>ValueError</code> عند الحظر.</td></tr><tr><td><code>agent.file_safety.get_write_denied_error(path)</code></td><td>سلسلة خطأ إذا كانت أدوات الملفات في Hermes سترفض كتابة <code>path</code>، وإلا <code>None</code>.</td></tr><tr><td><code>agent.file_safety.is_write_denied(path)</code></td><td><code>True</code> عندما تُرفض تلك الكتابة.</td></tr><tr><td><code>hermes_yaml.safe_load(text)</code> / <code>hermes_yaml.safe_dump(data)</code></td><td>قارئ YAML وكاتبه اللذان يستخدمهما Hermes لإعداداته. لا يشحن Hermes مكتبة PyYAML، لذا يفشل <code>import yaml</code> ما لم تصرّح إضافتك بها.</td></tr></tbody></table>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="42"></x-keep></div></div>
+<p>استورد الأسماء نفسها (<code>from hermes_yaml import safe_load</code>)، كما في الأعلى: يقبل <code>hermes plugins validate</code> هذه الصيغ ويُبلغ عن <code>import agent.file_safety</code> المجرّد بوصفه استيرادًا خاصًا.
+ولقراءة إعدادات Hermes نفسه، استخدم <code>load_config_readonly()</code> من <code>hermes_cli.config</code> بدلًا من
+تحليل <code>config.yaml</code> بنفسك.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="send-a-credentialed-http-request-without-leaking-it-on-redirect">أرسل طلب HTTP يحمل بيانات اعتماد دون تسريبها عند إعادة التوجيه</h3>
+<p>يتبع <code>urllib.request.urlopen</code> العادي إعادة توجيه إلى مضيف آخر وما زال ترويس <code>Authorization</code> الخاص بك مرفقًا.
+أما <code>hermes_cli.urllib_security.open_credentialed_url(request, timeout=...)</code> فيفتح
+<code>urllib.request.Request</code> بالطريقة التي تفتح بها استدعاءات المزوّدين في Hermes نفسه: تُسقَط ترويسات بيانات الاعتماد عندما
+تغادر إعادة التوجيه الأصل (origin) الأصلي، ويُحتفظ بالـ opener المثبَّت في العملية (الوكيل proxy، وثقة TLS).</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="43"></x-keep></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="read-a-retry-after-header-the-way-hermes-does">اقرأ ترويس Retry-After بالطريقة التي يقرؤه بها Hermes</h3>
+<p>كثيرًا ما تذكر واجهة API المقيَّدة المعدل (HTTP 429 أو 503) مدة الانتظار في ترويس <code>Retry-After</code>، إما بعدد من الثواني أو بتاريخ HTTP. تحوّل <code>agent.retry_utils.parse_retry_after_seconds(value)</code>
+أيًّا من الصيغتين إلى ثوانٍ. مرّر قيمة الترويس أو تعيين الترويسات (headers mapping) كاملًا؛ ومع التعيين
+تجرّب <code>Retry-After</code> ثم <code>retry-after</code>. وتعيد float مقصورًا على الحد الأدنى <code>0.0</code>، أو <code>None</code> عندما
+يكون الترويس غائبًا أو يتعذر تحليله، فيختار المستدعي مدة الانتظار الاحتياطية بنفسه.</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="44"></x-keep></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="price-a-main-endpoint-call-with-the-key-hermes-uses">سعّر استدعاء النقطة الرئيسية (main endpoint) بالمفتاح الذي يستخدمه Hermes</h3>
+<p>يسعّر Hermes نموذجًا على endpoint مخصص متوافق مع OpenAI من قائمة <code>/models</code> لذلك الـ endpoint،
+والـ endpoint المحمي بمفتاح (LiteLLM، أو vLLM مع <code>--api-key</code>) لا يجيب عن تلك القائمة إلا بمفتاحه. وتحصل الإضافة
+التي تسعّر استدعاءً بنفسها، مثل مُصدِّر المراقبة (observability exporter)، على المفتاح نفسه الذي يرسله تسعير Hermes
+من <code>agent.aux_accounting.main_endpoint_pricing_key(base_url)</code>. وتعيد المفتاح فقط عندما
+يكون <code>base_url</code> هو الـ endpoint الرئيسي المضبوط (<code>model.base_url</code>)، فلا يذهب مفتاح محفوظ إلى مضيف آخر أبدًا. وتعيد <code>None</code> عندما يملك مصدر بيانات اعتماد (<code>key_cmd</code>) ذلك الـ endpoint أو عندما يتعذر
+قراءة الإعدادات، فسعّر حينها دون مفتاح. استدعِها لكل طلب: فهي تقرأ إعدادات الملف الشخصي (profile) الذي يُخدَّم.</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="45"></x-keep></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="send-the-hermes-user-agent-header">أرسل ترويس User-Agent الخاص بـ Hermes</h3>
+<p>تعيد <code>hermes_cli.version_info.hermes_user_agent(product)</code> القيمة <code>&lt;product&gt;/&lt;Hermes version&gt;</code>، مثل <code>Hermes-Agent/0.23.1</code>، لترويس <code>User-Agent</code> في طلب ترسله إضافتك. مرّر
+اسم المنتج الذي تعرف الخدمة تكاملك به؛ والافتراضي <code>hermes-cli</code>. استدعِها حيث
+يُبنى الطلب، لا على مستوى الوحدة (module level): ففي نسخة مصدرية مسحوبة (source checkout) تقرأ الإصدار من git.</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="46"></x-keep></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="call-xai-with-the-credentials-hermes-resolves">استدعِ xAI ببيانات الاعتماد التي يحلّها Hermes</h3>
+<p>تعيد <code>hermes_cli.auth_xai.resolve_xai_http_credentials()</code> القيمة <code>{&quot;provider&quot;, &quot;api_key&quot;, &quot;base_url&quot;}</code> لاستدعاء HTTP مباشر إلى xAI: حساب xAI OAuth المسجَّل الدخول أولًا، ثم <code>XAI_API_KEY</code>، مقروءًا عبر نطاق الأسرار (secret scope) الخاص بالملف الشخصي. ويحترم <code>base_url</code> المتغيرين <code>HERMES_XAI_BASE_URL</code> / <code>XAI_BASE_URL</code> إن ضُبط أحدهما؛ فأرسل
+bearer إلى ذلك العنوان فقط. مرّر <code>prefer_api_key=True</code> لـ
+endpoint يُحاسَب بمفتاح API، و <code>force_refresh=True, api_key_hint=&lt;rejected bearer&gt;</code> بعد 401 حتى
+يُحدَّث الحساب الذي أصدر الـ bearer. وقد تقفل الدالة مخزن المصادقة (auth store) وتحدّث token عبر
+الشبكة، لذا يستخدم <code>is_available()</code> الدالة <code>has_xai_credentials()</code> بدلًا منها: وهي فحص للمفتاح
+والـ tokens المخزَّنة لا يجري أي I/O سوى قراءة <code>auth.json</code>.</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="47"></x-keep></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="ship-a-language-pack">توفير حزمة لغة</h3>
+<p>يمكن لإضافة أن تضيف لغة UI أو تتجاوز صياغة لغة موجودة لكل الواجهات دفعة واحدة — Python (<code>agent.i18n.t()</code>: prompts الموافقة، وردود الـ gateway ، وأفعال الأدوات، والنصائح)، وواجهة <code>hermes --tui</code>، وتطبيق Desktop. أعلن <code>provides_locales</code> وأرفق YAML ؛ <strong>لا حاجة إلى Python</strong>:</p>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="48"></x-keep></div></div>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="49"></x-keep></div></div>
+<p>عند إعلان <code>provides_locales</code> يستدعي المحمّل <code>ctx.register_locale_dir(&lt;plugin&gt;/locales)</code> قبل <code>register()</code> (تُحمَّل حزمة ذات manifest فقط دون <code>__init__.py</code> مثل إضافة Desktop ذات manifest فقط). وتكون الكتالوجات <strong>متعددة الطبقات وجزئية</strong>: الحزمة → overlay المستخدم (<code>&lt;HERMES_HOME&gt;/locales/</code>) → المضمّن → English → المفتاح؛ ولا تحتاج الحزمة إلا إلى المفاتيح التي تغيرها، وتتقدم آخر حزمة مُحمّلة لكل مفتاح. وتحتفظ قيم النواة بـ <code>{placeholders}</code> المسمّاة في English ؛ وتُكتب إدخالات TUI/Desktop التي تكون قيمتها في English دالةً كسلاسل نصية ذات عناصر نائبة موضعية <code>{0}</code>, <code>{1}</code>.</p>
+<p>يمكن للإضافات ذات الكود التسجيل برمجيًا — وتكون المقابض من نوع <code>PluginRegistration</code>، لذا يزيل إلغاء تحميل الإضافة الطبقة، ولا يغير التسجيل <code>display.language</code>:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="50"></x-keep></div></div>
+<p><code>hermes plugins validate</code> يتحقق من أن لكل معرّف مُعلَن <code>locales/&lt;id&gt;.yaml</code> قابلًا للتحليل ونصيًا فقط (أي قيمة طرفية غير نصية خطأ)، و <strong>يحذّر</strong> بأسماء المفاتيح الغائبة من كتالوج English لتلك الواجهة. وتجلب أدوات العرض طبقة الحزمة عبر RPCs <code>i18n.languages</code> / <code>i18n.catalog</code>.
+دليل المستخدم: <a href="/docs/user-guide/features/language-packs">حزم اللغات</a>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="gate-on-environment-variables">التقييد بمتغيرات البيئة (Environment Variables)</h3>
+<p>إذا كانت إضافتك بحاجة إلى مفتاح API:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="51"></x-keep></div></div>
+<p>إذا لم يكن <code>WEATHER_API_KEY</code> مضبوطًا، تُعطَّل الإضافة برسالة واضحة. لا انهيار، ولا خطأ في الوكيل — فقط &quot;Plugin weather disabled (missing: WEATHER_API_KEY)&quot;.</p>
+<p>عندما يُشغّل المستخدمون <code>hermes plugins install</code>، تتم <strong>مطالبتهم تفاعليًا</strong> بأي متغيرات <code>requires_env</code> مفقودة. تُحفظ القيم في <code>.env</code> تلقائيًا.</p>
+<p>لتجربة تثبيت أفضل، استخدم الصيغة الغنية مع الأوصاف وروابط التسجيل:</p>
 <div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="52"></x-keep></div></div>
-<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-injection-works">كيف يعمل الحقن</h4>
-<p>يُلحَق السياق المحقون بـ<strong>رسالة المستخدم</strong>، لا بـ system prompt. هذا خيار تصميمي متعمَّد:</p>
-<ul>
-<li><strong>الحفاظ على prompt cache</strong> — يبقى system prompt متطابقًا عبر الأدوار. يخزّن Anthropic و OpenRouter بادئة system prompt مؤقتًا، لذا يوفر تثبيتها 75%+ من tokens الإدخال في المحادثات متعددة الأدوار. ولو عدّلت الإضافات system prompt ، لأصبح كل دور إخفاق تخزين مؤقت.</li>
-<li><strong>عابر (Ephemeral)</strong> — يحدث الحقن فقط وقت استدعاء API. رسالة المستخدم الأصلية في سجل المحادثة لا تُعدَّل أبدًا، ولا يُحفَظ شيء في قاعدة بيانات الجلسة.</li>
-<li><strong>الـ system prompt هو نطاق Hermes الخاص</strong> — فهو يحتوي على إرشادات خاصة بالنموذج، وقواعد فرض الأدوات، وتعليمات الشخصية، ومحتوى المهارات المخزَّن مؤقتًا. تسهم الإضافات بسياق إلى جانب مدخلات المستخدم، لا بتعديل تعليمات الوكيل الأساسية.</li>
-</ul>
-<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="example-memory-recall-plugin">مثال: إضافة استرجاع الذاكرة</h4>
+<table><thead><tr><th>الحقل</th><th>مطلوب</th><th>الوصف</th></tr></thead><tbody><tr><td><code>name</code></td><td>نعم</td><td>اسم متغير البيئة</td></tr><tr><td><code>description</code></td><td>لا</td><td>يُعرض على المستخدم أثناء مطالبة التثبيت</td></tr><tr><td><code>url</code></td><td>لا</td><td>مكان الحصول على بيانات الاعتماد</td></tr><tr><td><code>secret</code></td><td>لا</td><td>إذا كانت <code>true</code>، يُخفى الإدخال (كحقل كلمة مرور)</td></tr></tbody></table>
+<p>يمكن مزج الصيغتين في القائمة نفسها. المتغيرات المضبوطة مسبقًا تُتجاوَز بصمت.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="lazy-install-optional-python-dependencies">التثبيت الكسول (Lazy) للاعتماديات الاختيارية في Python</h3>
+<p>بالنسبة إلى SDK تغطيه إضافة (extra) لمشروع Hermes ، استخدم <code>pm.ensure_import</code> عند العملية التي تحتاجه. واستخدم <code>pm.available</code> لفحص الإتاحة للقراءة فقط.
+لا تثبّت الاعتماديات من دالة يُستقصى عنها كثيرًا مثل <code>check_fn</code>.</p>
+<p>يطلب هذا المثال الإضافة (extra) <code>bedrock</code> الموجودة:</p>
 <div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="53"></x-keep></div></div>
-<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="example-guardrails-plugin">مثال: إضافة الحواجز الوقائية (Guardrails)</h4>
+<p>الوسيط اسم إضافة (extra) من <code>pyproject.toml</code>. وليس مواصفات حزمة اعتباطية أو مفتاحًا مؤهلًا باسم الإضافة. ولم يعد سجل <code>LAZY_DEPS</code> القديم ولا الاستثناء <code>FeatureUnavailable</code> موجودين.</p>
+<p>إذا اختيرت بيئة جديدة، فقد تبلغ الدالة المساعدة عن ضرورة إعادة التشغيل. أعد ذلك الخطأ بدل الاستيراد من بيئة ثانية داخل العملية العاملة. لا تحتاج الاعتماديات المتاحة بالفعل إلى تثبيت، حتى عندما تكون <code>security.allow_lazy_installs</code> بالقيمة false.</p>
+<p>بالنسبة لاعتماديات Python الخاصة بإضافة دليل، أعلن <code>dependencies</code> ضمن
+<code>[project]</code> في <code>pyproject.toml</code> الخاص بها. ودون ملف مشروع مؤلَّف، يجمع PM
+قائمتي <code>pip_dependencies</code> و <code>python_dependencies</code> القديمتين من <code>plugin.yaml</code> أو
+<code>plugin.yml</code>. لا تتجاوز ملفات المشروع القديمة المولدة بواسطة PM هذه القوائم.
+وتستخدم الموافقة وعضوية workspace وفحوص الحداثة الإعلان نفسه.
+يُعدّ PM اعتمادياتها مع المتطلبات الأساسية قبل تفعيل
+الإضافة. ولا يعيد workspace المولد كتابة دليل الإضافة أو
+lockfile المضمّن، ويُحلّ فقط لمنصة المفسّر الذي يجري التثبيت:
+فالاعتمادية التي لا تُوزَّع لها wheels لمنصة أخرى لا
+تمنع الإضافة. ترفض تعارضات الاعتماديات القبول وتحافظ على
+الاختيار السابق. ولا يعطّل PM إضافات أخرى تلقائيًا.</p>
+<p>الاعتماديات المثبّتة يدويًا عبر pip ليست إعلانات PM دائمة. وقد لا تحتفظ بها عملية استبدال بيئة لاحقة. ويمكن لإضافات wrapper التي تظل بيئات Python الخاصة بها خارج PM استخدام
+<a href="/docs/developer-guide/memory-provider-plugin#hermes_home-survival-contract-what-wrappers-can-rely-on">عقد بقاء مزوّد الذاكرة</a>.
+راجع <a href="/docs/reference/package-management">إدارة الحزم</a> لمعرفة تخطيط بيئة التشغيل وسياسة التثبيت الكسول.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="thread-safe-lazy-singletons">Singletons كسولة وآمنة للـ threads</h3>
+<p>كثيرًا ما تخزّن الإضافات كائنًا مكلفًا — عميل SDK ، جلسة HTTP ، مجمّع اتصالات — مؤقتًا في متغير على مستوى الوحدة (module) يُبنى عند أول استخدام:</p>
 <div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="54"></x-keep></div></div>
-<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="example-observer-only-hook-no-injection">مثال: hook مراقبة فقط (بلا حقن)</h4>
+<p>هذا فخّ. يشغّل Hermes عدة threads في عملية واحدة (استدعاءات الأدوات المفوَّضة، العمّال في الخلفية، fork التحسين الذاتي)، لذا يمكن لخيطين الوصول إلى <code>get_client()</code> قبل أن يُضبط <code>_client</code>، فيجتاز <strong>كلاهما</strong> فحص <code>is not None</code>، ويُشغّل <strong>كلاهما</strong> عملية البناء المكلفة، وتُتلِف الكتابة الثانية الأولى — مما يُسرّب أيًا كان المورد الذي فتحه الخاسر (اتصال، مقبض ملف، thread في الخلفية).</p>
+<p>لا تصنع القفل بنفسك. استخدم المساعدات في <code>plugins/plugin_utils.py</code>:</p>
 <div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="55"></x-keep></div></div>
-<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="multiple-plugins-returning-context">عدة إضافات تُعيد سياقًا</h4>
-<p>عندما تُعيد عدة إضافات سياقًا من <code>pre_llm_call</code>، تُدمَج مخرجاتها بفواصل سطرين مزدوجة وتُلحَق برسالة المستخدم معًا. يتبع الترتيب ترتيب اكتشاف الإضافات (أبجديًا حسب اسم دليل الإضافة).</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="middleware-change-what-happens">Middleware: تغيير ما يحدث</h3>
-<p>تراقب الـ hooks حلقة الوكيل (مع أشكال التوجيه الموثّقة القليلة أعلاه). أما <strong>الـ middleware فيغيّر ما يحدث</strong>: تعيد middleware الطلب كتابة الحمولة الفعلية قبل أن يراها أي شيء لاحق، وتغلّف middleware التنفيذ الاستدعاء الفعلي نفسه. سجّلها من نقطة الدخول نفسها <code>register(ctx)</code>:</p>
+<p>يسلسل كلاهما الاستدعاءات الأولى المتزامنة باستخدام قفل مزدوج الفحص ويشغّل factory مرة واحدة على الأكثر. إذا رفع factory استثناء، فلا يُخزّن شيء مؤقتًا، ويعيد الاستدعاء التالي المحاولة. والـ <a href="https://github.com/plastic-labs/honcho/tree/main/hermes-plugin-honcho" data-ext>إضافة ذاكرة Honcho</a> (<code>client.py</code>) هي المرجع المستهلك لهذا النمط.</p>
+<blockquote>
+<p>قاعدة عامة: في أي مرة تكتب فيها <code>global _something</code> متبوعًا بفحص <code>is None</code> ثم بناء، الجأ إلى إحدى هاتين الأداتين بدلًا من ذلك.</p>
+</blockquote>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="conditional-tool-availability">توفّر الأداة المشروط</h3>
+<p>للأدوات التي تعتمد على مكتبات اختيارية:</p>
 <div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="56"></x-keep></div></div>
-<p>القائمة المرجعية للأنواع هي <code>VALID_MIDDLEWARE</code> في <code>hermes_cli/middleware.py</code>:</p>
-<table><thead><tr><th>النوع</th><th>يستقبل</th><th>عقد القيمة المُعادة</th></tr></thead><tbody><tr><td><code>tool_request</code></td><td><code>tool_name</code>، <code>args</code>، <code>original_args</code>، وسائط السياق</td><td>أعِد <code>{&quot;args&quot;: {...}}</code> لاستبدال وسائط الأداة الفعلية قبل أن تراها الـ hooks والحواجز الوقائية والموافقات والتنفيذ. أعِد <code>None</code> لترك الاستدعاء دون تغيير.</td></tr><tr><td><code>llm_request</code></td><td><code>request</code>، <code>original_request</code>، وسائط السياق</td><td>أعِد <code>{&quot;request&quot;: {...}}</code> لاستبدال وسائط المزوّد الفعلية قبل أن يرسلها Hermes.</td></tr><tr><td><code>tool_execution</code></td><td>الحمولة بالإضافة إلى <code>next_call</code></td><td>يغلّف تنفيذ الأداة. استدعِ <code>next_call(payload)</code> مرة واحدة بالضبط لتشغيل السلسلة اللاحقة (أو تجاوزها للاختصار) وأعِد النتيجة.</td></tr><tr><td><code>llm_execution</code></td><td>الحمولة بالإضافة إلى <code>next_call</code></td><td>الشكل نفسه، لكن يغلّف استدعاء المزوّد.</td></tr></tbody></table>
-<p><strong>قواعد ذات أثر عملي:</strong></p>
-<ul>
-<li>سلاسل middleware الطلب: يرى كل استدعاء الحمولة كما أعادت كتابتها الاستدعاءات السابقة، بينما تحمل <code>original_args</code> / <code>original_request</code> دائمًا النسخة قبل middleware. تُنسخ الحمولات بين الاستدعاءات، لذا يمكنك التعديل بحرية.</li>
-<li>يمكنك تضمين سلاسل <code>source</code> و<code>reason</code> و<code>name</code> في القاموس المُعاد. تنتهي في أثر middleware، الذي تستقبله hooks المراقبة اللاحقة كوسيط <code>middleware_trace</code>.</li>
-<li><code>next_call</code> في middleware التنفيذ <strong>أحادي الاستخدام</strong>. استدعاؤه مرتين يُطلق استثناءً، لأن ذلك سيُعيد تشغيل المزوّد أو الأداة.</li>
-<li>استدعاء middleware يُطلق استثناءً يُسجَّل ويُتجاوز؛ وتستمر السلسلة. أي إخفاق لاحق يُطلَق بعد <code>next_call</code> الخاص بك ينتشر كما هو. لا يمكن أبدًا لـ middleware كسر مسار وقت التشغيل الأساسي.</li>
-<li>تحمل حمولات middleware <code>middleware_schema_version</code> (<code>hermes.middleware.v1</code>) إلى جانب حقول قياس المراقبة (observer telemetry).</li>
-<li>تُسجَّل الأنواع غير المعروفة مع تحذير بدلًا من الفشل، بحيث تظل إضافة مكتوبة لإصدار أحدث من Hermes قابلة للتحميل على إصدار أقدم.</li>
-</ul>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="register-cli-commands">تسجيل أوامر CLI</h3>
-<p>يمكن للإضافات إضافة شجرة أوامر فرعية <code>hermes &lt;plugin&gt;</code> خاصة بها:</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="overriding-a-built-in-tool">استبدال أداة مدمجة</h3>
+<p>لاستبدال أداة مدمجة بتنفيذك الخاص (مثلًا استبدال
+<code>web_search</code> بفهرس داخلي مخصص للشركة)، مرّر <code>override=True</code>:</p>
 <div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="57"></x-keep></div></div>
-<p>بعد التسجيل، يمكن للمستخدمين تنفيذ <code>hermes my-plugin status</code>، و<code>hermes my-plugin config</code>، وما إلى ذلك.</p>
-<p><strong>إضافات مزوّدي الذاكرة</strong> تستخدم نهجًا قائمًا على الاصطلاح (convention-based) بدلًا من ذلك: أضف دالة <code>register_cli(subparser)</code> إلى ملف <code>cli.py</code> الخاص بإضافتك. يجد نظام اكتشاف إضافات الذاكرة هذا تلقائيًا — لا حاجة لاستدعاء <code>ctx.register_cli_command()</code>. راجع <a href="/docs/developer-guide/memory-provider-plugin#adding-cli-commands">دليل إضافة مزوّد الذاكرة</a> للتفاصيل.</p>
-<p><strong>التقييد حسب المزوّد النشط:</strong> تظهر أوامر CLI الخاصة بإضافة الذاكرة فقط عندما يكون مزوّدها هو <code>memory.provider</code> النشط في الإعدادات. إذا لم يُعِد المستخدم إعداد مزوّدك، فلن تُزاحم أوامر CLI الخاصة بك مخرجات المساعدة.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="register-slash-commands">تسجيل slash commands</h3>
-<p>يمكن للإضافات تسجيل slash commands داخل الجلسة — وهي أوامر يكتبها المستخدمون أثناء المحادثة (مثل <code>/lcm status</code> أو <code>/ping</code>). تعمل هذه الأوامر في كلٍّ من CLI و gateway (Telegram و Discord وغيرهما).</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="58"></x-keep></div></div>
-<p>بعد التسجيل، يستطيع المستخدمون كتابة <code>/mystatus</code> في أي جلسة. ويظهر الأمر في الإكمال التلقائي، وفي مخرجات <code>/help</code>، وفي قائمة بوت Telegram.</p>
-<p><strong>التوقيع (Signature):</strong> <code>ctx.register_command(name: str, handler: Callable, description: str = &quot;&quot;, args_hint: str = &quot;&quot;)</code></p>
-<table><thead><tr><th>المعامل</th><th>النوع</th><th>الوصف</th></tr></thead><tbody><tr><td><code>name</code></td><td><code>str</code></td><td>اسم الأمر دون الشرطة المائلة في بدايته (مثل <code>&quot;lcm&quot;</code> و <code>&quot;mystatus&quot;</code>)</td></tr><tr><td><code>handler</code></td><td><code>Callable[[str], str | None]</code></td><td>يُستدعى مع سلسلة الوسائط الخام، بالإضافة إلى أي كلمات مفتاحية للجلسة المستدعية يصرّح بها (انظر أدناه). ويمكن أن يكون <code>async</code> أيضًا.</td></tr><tr><td><code>description</code></td><td><code>str</code></td><td>يظهر في <code>/help</code> والإكمال التلقائي وقائمة بوت Telegram</td></tr></tbody></table>
-<p><strong>الفروق الرئيسية عن <code>register_cli_command()</code>:</strong></p>
-<table><thead><tr><th></th><th><code>register_command()</code></th><th><code>register_cli_command()</code></th></tr></thead><tbody><tr><td>طريقة الاستدعاء</td><td><code>/name</code> داخل جلسة</td><td><code>hermes name</code> في الطرفية</td></tr><tr><td>أين يعمل</td><td>جلسات CLI و Telegram و Discord وغيرها</td><td>الطرفية فقط</td></tr><tr><td>ما يستقبله المعالج</td><td>سلسلة الوسائط الخام (+ سياق الجلسة اختياريًا)</td><td>كائن argparse <code>Namespace</code></td></tr><tr><td>حالة الاستخدام</td><td>التشخيص، والحالة، والإجراءات السريعة</td><td>أشجار الأوامر الفرعية المعقدة، ومعالجات الإعداد (setup wizards)</td></tr></tbody></table>
-<p><strong>الحماية من التعارض:</strong> إذا حاولت إضافةٌ تسجيل اسم يتعارض مع أمر مدمج (<code>help</code> و <code>model</code> و <code>new</code> وغيرها)، يُرفض التسجيل بصمت مع كتابة تحذير في السجل. للأوامر المدمجة الأولوية دائمًا.</p>
-<p><strong>سياق الجلسة المستدعية:</strong> يمكن للمعالج أن يعرف أي محادثة وأي جلسة استدعته بالتصريح بأي من معاملات الكلمات المفتاحية هذه (أو <code>**kwargs</code> لجميعها). أما المعالجات التي لا تصرّح بأي منها فتبقى على استدعاء الوسيط الواحد <code>handler(raw_args)</code>، فلا تتأثر الإضافات الموجودة:</p>
-<table><thead><tr><th>الكلمة المفتاحية</th><th>القيمة</th></tr></thead><tbody><tr><td><code>session_id</code></td><td>معرّف الجلسة المستدعية (وهو المعرّف الذي يبلّغ عنه <code>on_session_reset</code> لاحقًا بوصفه <code>old_session_id</code>). فارغ عندما لا تكون للمحادثة جلسة بعد.</td></tr><tr><td><code>session_key</code></td><td>مفتاح التوجيه للمحادثة المستدعية.</td></tr><tr><td><code>platform</code></td><td>مصدر الأمر: <code>telegram</code> و <code>discord</code> و …، و <code>local</code> (جلسات CLI/Desktop التي يملكها gateway)، و <code>cli</code> و <code>tui</code> و <code>desktop</code>.</td></tr><tr><td><code>source</code></td><td>الكائن <code>gateway.session.SessionSource</code> المشتق من المحوّل (adapter) (<code>user_id</code> و <code>chat_id</code> و <code>chat_type</code> و <code>thread_id</code> و …) عندما يوزّع gateway الأمر، وإلا <code>None</code>.</td></tr></tbody></table>
-<p>تمررها كل الواجهات: منصات المراسلة، و CLI الكلاسيكي، و TUI، و Desktop. تعمل المعالجات المتزامنة في منفّذ (executor) الـ gateway وتُنتظر (await) المعالجات غير المتزامنة، كما كان من قبل.</p>
+<p>بدون <code>override=True</code>، يرفض السجل أي تسجيل قد يحجب
+أداة موجودة من toolset مختلفة — وهذا يمنع
+الاستبدالات العرَضية. استبدال أداة <strong>مدمجة</strong> يتطلب إضافة إلى ذلك
+موافقة المشغّل صراحة عبر
+<code>plugins.entries.&lt;plugin_id&gt;.allow_tool_override: true</code> في <code>config.yaml</code>؛
+وبدون هذا التصريح، يُطلق <code>register_tool(override=True)</code> يرفع
+<code>PluginToolOverrideError</code>. يُسجَّل الاستبدال بحيث يكون
+قابلًا للتدقيق في <code>~/.hermes/logs/agent.log</code>. تُحمَّل الإضافات بعد الأدوات
+المدمجة، لذا يكون ترتيب التسجيل صحيحًا: يستبدل معالِجك المعالِج
+المدمج.</p>
+<p><strong>الإضافات غير المضمّنة تحتاج أيضًا إلى منح من المشغّل.</strong> بالنسبة لأي إضافة
+لا تُشحن مع نواة Hermes (مصدرها المستخدم أو المشروع أو pip)،
+يتطلب <code>override=True</code> ضد أداة مدمجة موجودة إضافةً إلى ذلك
+اختيارًا صريحًا لكل إضافة في <code>config.yaml</code>:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="58"></x-keep></div></div>
+<p>بدون هذا المنح، يُطلق <code>ctx.register_tool(..., override=True)</code> يرفع
+<code>PluginToolOverrideError</code>؛ وبما أن استثناءات <code>register()</code> يلتقطها
+المحمّل، تُعطَّل الإضافة ويستمر Hermes في العمل. يوجد هذا التقييد
+لأن إضافة مفعّلة تستبدل بصمت أداة مدمجة ذات صلاحيات مثل
+<code>shell_exec</code> أو <code>write_file</code> يمكن أن تعترض كل ما يوجّهه النموذج
+عبرها. الإضافات المضمّنة مُستثناة: فالاستبدال هناك قرار
+للقائمين على الصيانة. إذا تعذّر تحميل الإعدادات، يفشل هذا التقييد بأمان (fail closed).</p>
+<p>لا تعدّل هذا المفتاح يدويًا عادة. <code>hermes plugins enable &lt;name&gt;</code> يسأل ما إذا كان ينبغي منح القدرة فقط عندما يعلنها manifest الإضافة تحت <code>capabilities:</code> (شاشة الموافقة، مع الرفض افتراضيًا)؛ وتُفعّل الإضافة التي لا تعلن أي قدرات دون prompt منح. و <code>--allow-tool-override</code> / <code>--no-allow-tool-override</code> يمنحان الصلاحية أو يسحبانها صراحة في الحالتين، للتثبيتات البرمجية أو للتفويض المسبق لإضافة لم تعتمد كتلة manifest. ويقيد المنح نفسه أيضًا <code>deregister()</code>: فبدونه، لا يمكن لإضافة
+إزالة أداة لا تملكها (وهو ما كان سيمثّل وسيلة للالتفاف على
+فحص الاستبدال).</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="register-multiple-hooks">تسجيل عدة hooks</h3>
 <div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="59"></x-keep></div></div>
-<p><code>source</code> هو هوية النقل (transport identity)، وليس منح تفويض: فوّض بالاعتماد على معرّفات ثابتة (<code>source.user_id</code> و <code>source.chat_id</code>)، لا على أسماء العرض أو نص الأمر أبدًا، وأغلق بأمان (fail closed) عندما يحصل أمر حساس على <code>source=None</code>. وتنتشر استثناءات المعالج؛ ولا يعيد Hermes الاستدعاء أبدًا بوسائط أقل.</p>
-<p><strong>أين تعمل المعالجات:</strong> يعمل معالج slash command في عملية gateway التي تملك الجلسة، حتى عندما يكتب المستخدم الأمر في CLI الكلاسيكي <code>hermes chat</code>. فالمعالج لا يعمل في طرفية المستخدم ولا في مجلده، لذلك:</p>
-<ul>
-<li>أعد النص المراد عرضه. فـ <code>print()</code> تكتب إلى stdout الخاص بالـ gateway، ولا يراها المستخدم أبدًا.</li>
-<li>خذ مجلد عمل الجلسة من <code>agent.runtime_cwd.resolve_agent_cwd()</code>، لا من <code>os.getcwd()</code> الذي هو مجلد الـ gateway نفسه. وحلّ المسارات النسبية بالاعتماد عليه.</li>
-<li>اقرأ هوية الجلسة بـ <code>gateway.session_context.get_session_env(&quot;HERMES_SESSION_PLATFORM&quot;)</code> وبقية أسماء <code>HERMES_SESSION_*</code>، لا من <code>os.environ</code>.</li>
-</ul>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="rewrite-the-reply-before-the-user-sees-it">إعادة كتابة الرد قبل أن يراه المستخدم</h3>
+<p>يعيد hook من نوع <code>transform_llm_output</code> كتابة الرد المكتمل، وغالبًا ما يكون المستخدم قد شاهده يُبَثّ بالفعل. وعندما يجب أن ترى إضافتك الرد أولًا (إذا كانت تنقّح المحتوى أو ترشّحه أو تحجبه)، مرّر <code>hold_stream=True</code>:</p>
 <div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="60"></x-keep></div></div>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="ask-the-user-to-pick-an-option">مطالبة المستخدم باختيار أحد الخيارات</h3>
-<p>يمكن لمعالج slash command متزامن أن يطلب من المستخدم الذي شغّله اختيار خيار واحد عبر <code>ctx.ask_choice(question, choices)</code>. يتوقف إلى أن يجيب المستخدم، ثم يعيد <code>value</code> الخيار المختار، أو <code>None</code>. تعرضه كل واجهة بالطريقة التي تعرض بها أسئلة <code>clarify</code> الخاصة بالوكيل:</p>
-<table><thead><tr><th>الواجهة</th><th>ما يراه المستخدم</th></tr></thead><tbody><tr><td>Telegram وDiscord وSlack</td><td>بطاقة بزر لكل خيار (مع &quot;Other&quot;)</td></tr><tr><td>منصات المراسلة الأخرى</td><td>قائمة مرقّمة؛ يردّ المستخدم بالرقم أو بالتسمية</td></tr><tr><td>CLI الكلاسيكي وInk TUI وDesktop</td><td>أداة اختيار clarify</td></tr></tbody></table>
-<p>الخيار إما سلسلة نصية (هي التسمية والقيمة معًا) أو قاموس <code>{&quot;value&quot;, &quot;label&quot;, &quot;description&quot;}</code>؛ ويُعرض الوصف بعد التسمية. وكذلك يختار الخيار أي قيمة أو تسمية يكتبها المستخدم، بأي حالة أحرف. يعيد <code>ask_choice</code> القيمة <code>None</code> عندما يلغي المستخدم، أو يكتب ما ليس خيارًا، أو يترك مهلة clarify (<code>agent.clarify_timeout</code>) تنقضي. ويعيد <code>None</code> أيضًا عندما لا يمكن لأي جهة أن تسأل: hook، أو مهمة cron، أو معالج غير متزامن (async) (فالحجب هنا يعطّل حلقة الأحداث التي تسلّم الإجابة). عندئذٍ يرجع المعالج إلى استخدامه النصي:</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="61"></x-keep></div></div>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="dispatch-tools-from-slash-commands">استدعاء الأدوات من slash commands</h3>
-<p>ينبغي لمعالجات slash commands التي تحتاج إلى تنسيق الأدوات (إطلاق subagent عبر <code>delegate_task</code>، أو استدعاء <code>file_edit</code>، وغير ذلك) أن تستخدم <code>ctx.dispatch_tool()</code> بدلًا من الوصول إلى البنية الداخلية لإطار العمل. يُربط سياق الوكيل الأب (تلميحات مساحة العمل، ومؤشر الانتظار spinner، ووراثة النموذج) تلقائيًا.</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="62"></x-keep></div></div>
-<p><strong>التوقيع (Signature):</strong> <code>ctx.dispatch_tool(name: str, args: dict, *, parent_agent=None) -&gt; str</code></p>
-<table><thead><tr><th>المعامل</th><th>النوع</th><th>الوصف</th></tr></thead><tbody><tr><td><code>name</code></td><td><code>str</code></td><td>اسم الأداة كما هو مسجّل في سجل الأدوات (مثل <code>&quot;delegate_task&quot;</code> و <code>&quot;file_edit&quot;</code>)</td></tr><tr><td><code>args</code></td><td><code>dict</code></td><td>وسائط الأداة، بالبنية نفسها التي يرسلها النموذج</td></tr><tr><td><code>parent_agent</code></td><td><code>Agent | None</code></td><td>تجاوز اختياري. عند إغفاله، يُحدَّد من وكيل CLI الحالي (أو يتراجع بسلاسة في وضع gateway)</td></tr></tbody></table>
-<p><strong>السلوك وقت التشغيل:</strong></p>
-<ul>
-<li><strong>وضع CLI:</strong> <code>parent_agent</code> من وكيل CLI النشط، فتُورَث تلميحات مساحة العمل ومؤشر الانتظار واختيار النموذج كما هو متوقع.</li>
-<li><strong>وضع Gateway:</strong> لا يوجد وكيل CLI، لذا تتراجع الأدوات بسلاسة — تُقرأ مساحة العمل من مجلد العمل المُعدّ للطرفية ولا يظهر مؤشر انتظار.</li>
-<li><strong>التجاوز الصريح:</strong> إذا مرّر المستدعي <code>parent_agent=</code> صراحةً، فإنه يُحترم ولا يُستبدل.</li>
-</ul>
-<p>هذه هي الواجهة العامة المستقرة لاستدعاء الأدوات من أوامر الإضافات. لا ينبغي للإضافات الوصول إلى <code>ctx._cli_ref.agent</code> أو أي حالة خاصة مشابهة.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="act-from-inside-a-hook-profile--tools">التصرف من داخل hook (الـ profile + الأدوات)</h3>
-<p><code>ctx._cli_ref</code> إلا في جلسة <strong>CLI تفاعلية</strong>. وتكون قيمتها <code>None</code> في gateway، وفي عمليات التشغيل غير التفاعلية عبر <code>hermes chat -q</code>، وفي <strong>جلسات العمّال (worker sessions) التي يُطلقها kanban</strong> — لذا فإن أي منطق في الإضافة يمر عبر <code>_cli_ref</code> لا يفعل شيئًا بصمت في هذه السياقات تحديدًا. تغطي واجهتا API مستقرتان ومستقلتان عن نوع الجلسة ما تحتاجه hooks فعلًا:</p>
-<ul>
-<li><strong><code>ctx.profile_name</code></strong> — اسم الـ profile النشط (مثل <code>&quot;default&quot;</code>، أو profile المُسنَد إليه المهمة في عامل kanban). يُشتق من <code>HERMES_HOME</code>، لذا يعمل في كل مكان دون أي اعتماد على <code>_cli_ref</code>.</li>
-<li><strong><code>ctx.dispatch_tool(name, args)</code></strong> — يستدعي أي أداة مسجّلة (مدمجة أو من إضافة)، بما في ذلك أدوات <code>kanban_*</code> و <code>delegate_task</code> و <code>terminal</code> و <code>read_file</code> وغيرها. يعمل من دوال رد النداء (callbacks) الخاصة بـ hooks بغض النظر عن العملية التي يُطلَق فيها الـ hook.</li>
-</ul>
-<p>معًا، تتيح هاتان الواجهتان لـ hook دورة حياة kanban أن يرصد انتقالًا ويتصرف على اللوحة دون المساس بالبنية الداخلية لإطار العمل:</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="63"></x-keep></div></div>
-<p>لتشغيل أمر <code>hermes &lt;subcommand&gt;</code> كامل (مثل <code>hermes kanban show</code>)، نفّذه عبر الـ shell باستخدام أداة <code>terminal</code> من خلال <code>ctx.dispatch_tool(&quot;terminal&quot;, {&quot;command&quot;: &quot;hermes kanban show ...&quot;})</code> — لا يوجد جسر slash commands داخل العملية لجلسات العمال دون واجهة رسومية، والأدوات هي الوسيلة المدعومة للتحكم في Hermes من hook.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="send-raw-cdp-commands-to-the-agents-browser">إرسال أوامر CDP خام إلى متصفح الوكيل</h3>
-<p>يمكن للإضافة التي تحتاج التحكم في متصفح الوكيل بمستوى أدنى من أدوات المتصفح الحصول على
-مقبض CDP مرتبط باتصال supervisor الحي لمهمة ما باستخدام <code>SUPERVISOR_REGISTRY.capture(task_id)</code> وإرسال الأوامر باستخدام <code>call(method, params=None, *, session_id=None, timeout=10.0)</code>. يرفع المقبض
-<code>CapturedCDPInvalid</code> بمجرد زوال ذلك الاتصال ولا يعيد توجيه نفسه إلى
-اتصال أحدث أبدًا. استخدمه بدل قراءة خصائص <code>CDPSupervisor</code> الخاصة
-أو الكتابة إليها، وهو ما يرفضه الكتالوج. إنه نقل موثوق داخل العملية فقط:
-ولا يجري لك فحوصات المصدر أو الموافقة أو الملكية. العقد الكامل: <a href="/docs/developer-guide/browser-supervisor#trusted-plugin-cdp-access">Supervisor لاتصال CDP بالمتصفح</a>.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="know-which-cron-run-you-are-in">معرفة تشغيل cron الحالي</h3>
-<p><code>ctx.current_cron_execution()</code> يعيد التشغيل المجدول الذي يُنفَّذ الكود الحالي داخله، أو <code>None</code> خارج cron. يعمل من أي hook تتفعّل أثناء التشغيل (<code>pre_tool_call</code>, <code>post_tool_call</code>, <code>pre_llm_call</code>، …) ومن معالجات الأدوات. القيمة كائن ثابت من نوع <code>CronExecution</code>:</p>
-<table><thead><tr><th>الحقل</th><th>المعنى</th></tr></thead><tbody><tr><td><code>job_id</code>, <code>job_name</code></td><td>مهمة cron.</td></tr><tr><td><code>execution_id</code></td><td>صف هذا التشغيل في سجل التنفيذات (<code>hermes cron runs</code>).</td></tr><tr><td><code>source</code></td><td>المسار الذي فعّل التشغيل: <code>&quot;builtin&quot;</code> (المجدول المدمج) أو <code>&quot;direct&quot;</code> (تشغيل فُعِّل من خارجه، مثل <code>hermes cron run</code>) أو اسم مجدول خارجي.</td></tr><tr><td><code>scheduled_instant</code></td><td>الموعد المجدول الذي ينفّذه هذا التشغيل. تكون القيمة <code>None</code> لتشغيل يدوي أو تشغيل آخر خارج الجدول، لذا افحص هذا الحقل لتمييز التشغيل المجدول من اليدوي.</td></tr><tr><td><code>started_at</code></td><td>وقت بدء التشغيل.</td></tr><tr><td><code>profile</code></td><td>الـ profile المالك للمهمة.</td></tr></tbody></table>
-<p>لا يضبطه المجدول إلا بعد فوز التشغيل بحجز التنفيذ، ويمسحه عند انتهاء التشغيل. إنه خاص بكل تشغيل، لذا لا ترى مهمتان أو profiles تعملان في الوقت نفسه قيمة بعضهما. لا يستطيع النموذج تزويره: تأتي وسائط الـ hooks من Hermes، وتعمل العمليات الفرعية للأدوات (الطرفية و <code>execute_code</code>) في مفسّر منفصل. تحصل subagents المُطلَقة عبر <code>delegate_task</code> على <code>None</code> لأنها ليست التشغيل المجدول نفسه.</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="64"></x-keep></div></div>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="add-automation-blueprints">إضافة Automation Blueprints</h3>
-<p><code>ctx.register_automation_blueprint(key, *, title, description, schedule_template, prompt_template, category=&quot;general&quot;, slots=(), deliver_default=&quot;origin&quot;, skills=(), tags=())</code> يضيف أتمتة تملأ حقولها إلى <a href="/docs/reference/automation-blueprints-catalog">كتالوج Automation Blueprints</a>. تظهر بجوار المدمجة في <code>/blueprint</code> (CLI و TUI ومنصات المراسلة) وعلامة التبويب Blueprints في لوحة التحكم وصفحة Cron في Desktop، وتحمل اسم إضافتك. الوسائط هي حقول <code>AutomationBlueprint</code> (<code>cron/blueprint_catalog.py</code> المدمجة)؛ وكل خانة قاموس من حقول <code>BlueprintSlot</code>.</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="65"></x-keep></div></div>
-<p>ينفّذ المستخدمون بعد ذلك <code>/blueprint teamtools:standup</code> (أو <code>/blueprint standup</code> وحدها) أو يختارونه في نموذج Desktop/لوحة التحكم.</p>
-<ul>
-<li><strong>المفاتيح محددة نطاق الأسماء.</strong> مفتاح الكتالوج هو <code>&lt;plugin&gt;:&lt;key&gt;</code> (<code>teamtools:standup</code>)، لذا لا يمكن للإضافة استبدال blueprint مدمج أو تابع لإضافة أخرى. مرّر المفتاح المجرّد؛ ويُرفَض المفتاح الذي يحتوي <code>:</code>.</li>
-<li><strong>الخانات والقوالب.</strong> قيمة <code>type</code> للخانة هي <code>time</code> (<code>HH:MM</code>), <code>enum</code>, <code>weekdays</code> أو <code>text</code>. <code>prompt_template</code> يمكنه استخدام أي خانة بالشكل <code>{name}</code>. <code>schedule_template</code> يمكنه استخدام أسماء الخانات بالإضافة إلى <code>{minute}</code>/<code>{hour}</code> (من خانة باسم <code>time</code>) و <code>{dow}</code> (من خانة <code>recurrence</code>/<code>day</code>، وإلا <code>*</code>). تحصل الخانة المسماة <code>deliver</code> على أهداف التسليم الفعلية للـ profile في نماذج Desktop ولوحة التحكم.</li>
-<li><strong>يُتحقَّق منه عند التسجيل.</strong> يؤدي عنصر نائب مجهول أو نوع خانة خاطئ أو مفتاح مكرر أو جدول يتعذّر تحليله إلى تسجيل تحذير وتجاوز ذلك blueprint؛ وتظل بقية الإضافة تُحمَّل. عندما يكون لكل خانة قيمة افتراضية، يملأ Hermes الـ blueprint مرة واحدة عند التحميل، لذا يفشل القالب المعطوب عندئذ بدل أول نقرة للمستخدم على <em>Schedule it</em>.</li>
-<li><strong>لكل profile.</strong> تُحمَّل الإضافات لكل profile، لذا لا يظهر blueprint إلا في profiles التي تكون فيها إضافتك مفعّلة.</li>
-<li><strong>تبقى المهام بعد زوال الإضافة.</strong> تُنشئ جدولة blueprint مهمة cron عادية بالـ prompt والجدول المملوءين بالفعل. يؤدي تعطيل الإضافة أو إلغاء تثبيتها إلى إزالة blueprint من الكتالوج، لكنه يُبقي تلك المهام تعمل. إذا سمّت <code>skills</code> في المهمة مهارة تضمّنها إضافتك، تتجاوز المهمة تلك المهارة (وتسجّل ذلك) بينما الإضافة معطّلة.</li>
-</ul>
-<p>لا يتطلب هذا إعلان قدرة في manifest. ويعمل أيضًا تحت عزل مضيف الإضافات لأن الخانات قواميس عادية.</p>
+<p>عندئذٍ تتوقف كل جلسة في الـ profile الذي يحمّل الإضافة عن بث ردودها: يرى المستخدم مؤشر الكتابة أو التفكير، ثم لا يرى سوى النسخة النهائية المعاد كتابتها من إضافتك، على الواجهات المذكورة في المرجع. ويُسقَط التعليق (commentary) الواقع بين استدعاءات الأدوات في تلك الأدوار، وإذا أثار الـ hook استثناءً أو انتهت مهلته يتلقى المستخدم إشعارًا قصيرًا &quot;reply withheld&quot; بدلًا من الرد الأصلي. اترك العلامة معطّلة في التحويلات التجميلية (التذييلات، والتنسيق) كي تستمر الردود في البث. التفاصيل لكل واجهة: <a href="/docs/user-guide/features/hooks#hold-stream">حجب الرد إلى أن تتم إعادة كتابته</a>.</p>

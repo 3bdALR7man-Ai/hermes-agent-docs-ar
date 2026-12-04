@@ -1,11 +1,11 @@
 <header><h1>بناء إضافة مزوّد ذاكرة (Memory Provider Plugin)</h1></header>
 <p>تمنح إضافات مزوّدي الذاكرة Hermes Agent معرفة دائمة عبر الجلسات تتجاوز MEMORY.md وUSER.md المدمجين. يغطي هذا الدليل كيفية بناء واحدة.</p>
-<div class="theme-admonition theme-admonition-tip admonition_xJq3 alert alert--success"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="16"></x-keep></span>نصيحة</div><div class="admonitionContent_BuS1"><p>مزوّدو الذاكرة هم أحد نوعين من <strong>إضافات المزوّد (provider plugin)</strong>. الآخر هو <a href="/docs/developer-guide/context-engine-plugin">إضافات Context Engine</a>، التي تستبدل ضاغط السياق المدمج. يتبع كلاهما النمط نفسه: اختيار أحادي، مبني على الإعدادات، يُدار عبر <code>hermes plugins</code>.</p></div></div>
+<div class="theme-admonition theme-admonition-tip admonition_xJq3 alert alert--success"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="17"></x-keep></span>نصيحة</div><div class="admonitionContent_BuS1"><p>مزوّدو الذاكرة هم أحد نوعين من <strong>إضافات المزوّد (provider plugin)</strong>. الآخر هو <a href="/docs/developer-guide/context-engine-plugin">إضافات Context Engine</a>، التي تستبدل ضاغط السياق المدمج. يتبع كلاهما النمط نفسه: اختيار أحادي، مبني على الإعدادات، يُدار عبر <code>hermes plugins</code>.</p></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="installation-layouts">تخطيطات التثبيت</h2>
 <p>يكتشف Hermes مزوّدي الذاكرة من أربعة مصادر، بترتيب الأولوية هذا:</p>
 <table><thead><tr><th>المصدر</th><th>الموقع</th><th>ملاحظات</th></tr></thead><tbody><tr><td>مضمّن (Bundled)</td><td><code>plugins/memory/&lt;name&gt;/</code></td><td>يُشحَن مع Hermes. مغلق أمام مزوّدين جدد — راجع <a href="https://github.com/NousResearch/hermes-agent/blob/main/CONTRIBUTING.md" data-ext>CONTRIBUTING</a>.</td></tr><tr><td>المستخدم (User)</td><td><code>$HERMES_HOME/plugins/&lt;name&gt;/</code></td><td>يضعه المستخدم، لكل profile.</td></tr><tr><td>المشروع (Project)</td><td><code>./.hermes/plugins/&lt;name&gt;/</code></td><td>اختياري (opt-in) عبر <code>HERMES_ENABLE_PROJECT_PLUGINS=1</code>.</td></tr><tr><td>الحزمة (Package)</td><td><code>hermes_agent.memory_providers</code>نقطة دخول </td><td>توزيعة يوفّرها مالك التثبيت؛ لا حاجة إلى نسخ شيء.</td></tr></tbody></table>
 <p>المصادر السابقة تفوز عند تصادم الأسماء، بحيث لا يمكن لدليل يُوضع في شجرة عمل حجب مزوّد مُشحَن أبدًا.</p>
-<div class="theme-admonition theme-admonition-note admonition_xJq3 alert alert--secondary"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="17"></x-keep></span>ملاحظة</div><div class="admonitionContent_BuS1"><p>هذا عكس ترتيب &quot;الأحدث يفوز&quot; في نظام الإضافات العام. يُفعَّل مزوّد
+<div class="theme-admonition theme-admonition-note admonition_xJq3 alert alert--secondary"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="18"></x-keep></span>ملاحظة</div><div class="admonitionContent_BuS1"><p>هذا عكس ترتيب &quot;الأحدث يفوز&quot; في نظام الإضافات العام. يُفعَّل مزوّد
 الذاكرة بـ<em>الاسم</em> (<code>memory.provider</code>)، لذا فإن الحجب قد يعيد توجيه ذاكرة
 الوكيل بصمت بدلًا من مجرد استبدال أداة.</p></div></div>
 <p>الاكتشاف <em>يعدّد فقط</em> — ولا يستورد مزوّدًا مطلقًا. لا يعمل شيء حتى يسمّيه <code>memory.provider</code>.</p>
@@ -45,7 +45,27 @@ Hermes، وفي <code>$HERMES_HOME/plugins/&lt;name&gt;/</code> عندما يث�
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="initialization-context">سياق التهيئة</h3>
 <p><code>AIAgent</code> يمرّر سياق الجلسة عبر <code>MemoryManager.initialize_all()</code> إلى <code>initialize(session_id, **kwargs)</code>. اقبل <code>**kwargs</code> وتقبّل غياب الحقول
 الاختيارية؛ فقد يهيّئ المستدعون مزوّدًا دون وكيل أو قاعدة بيانات جلسات.</p>
-<table><thead><tr><th>الكلمة المفتاحية</th><th>المعنى</th></tr></thead><tbody><tr><td><code>hermes_home</code></td><td>دليل تخزين الـ profile النشط.</td></tr><tr><td><code>platform</code></td><td>واجهة الجلسة، مثل <code>cli</code>, <code>gui</code>, <code>acp</code> أو <code>telegram</code>.</td></tr><tr><td><code>session_title</code></td><td>عنوان الجلسة المخزّن إن توفر. ليس عنوان العرض بالضرورة هوية اختارها المستخدم.</td></tr><tr><td><code>session_title_source</code></td><td>مصدر العنوان المخزّن إن توفر: <code>derived</code>, <code>llm</code> أو <code>user</code>. يجب ألا تُخلَط المصادر التلقائية مع تجاوزات الهوية الصريحة؛ ويُبقي غياب معلومات المصدر السلوك القديم للمزوّد. توجد الثوابت المشتركة في <code>hermes_state_common.py</code>.</td></tr><tr><td><code>cwd</code></td><td>مساحة عمل منطقية غير فارغة مقدّمة باسم <code>AIAgent(cwd=...)</code> ومتاحة قبل تهيئة المزوّد. تُحذَف عند قيمة <code>None</code> أو سلسلة فارغة.</td></tr><tr><td><code>gateway_session_key</code></td><td>هوية ثابتة لمحادثة المراسلة لعزل الجلسات لكل محادثة.</td></tr><tr><td><code>user_id</code>, <code>user_id_alt</code>, <code>user_name</code>, <code>chat_id</code></td><td>حقول هوية gateway، تُضمَّن عند وجودها.</td></tr><tr><td><code>agent_identity</code></td><td>اسم الـ profile النشط إن توفر.</td></tr><tr><td><code>agent_workspace</code>, <code>agent_context</code></td><td>نطاق الوكيل وقت التشغيل. قيمة <code>agent_workspace</code> هي <code>hermes</code>; <code>agent_context</code> هي <code>cron</code> لتشغيلات المجدول و <code>subagent</code> للعمليات الفرعية لـ <code>delegate_task</code>، وإلا فهي <code>primary</code> — تجاوز الكتابات التلقائية للقيم غير الأساسية.</td></tr></tbody></table>
+<table><thead><tr><th>الكلمة المفتاحية</th><th>المعنى</th></tr></thead><tbody><tr><td><code>hermes_home</code></td><td>دليل تخزين الـ profile النشط.</td></tr><tr><td><code>platform</code></td><td>واجهة الجلسة، مثل <code>cli</code>, <code>gui</code>, <code>acp</code> أو <code>telegram</code>.</td></tr><tr><td><code>session_title</code></td><td>عنوان الجلسة المخزّن إن توفر. ليس عنوان العرض بالضرورة هوية اختارها المستخدم.</td></tr><tr><td><code>session_title_source</code></td><td>مصدر العنوان المخزَّن (title provenance) إن توفر: <code>derived</code> أو <code>llm</code> أو <code>user</code>. يجب ألا تُخلَط المصادر التلقائية مع تجاوزات الهوية الصريحة؛ ويُبقي غياب معلومات المصدر السلوك القديم للمزوّد. القيم هي <code>persistence.conversation.sessions.TitleSource</code>.</td></tr><tr><td><code>cwd</code></td><td>مساحة عمل منطقية غير فارغة مقدّمة باسم <code>AIAgent(cwd=...)</code> ومتاحة قبل تهيئة المزوّد. تُحذَف عند قيمة <code>None</code> أو سلسلة فارغة.</td></tr><tr><td><code>gateway_session_key</code></td><td>هوية ثابتة لمحادثة المراسلة لعزل الجلسات لكل محادثة.</td></tr><tr><td><code>user_id</code>, <code>user_id_alt</code>, <code>user_name</code>, <code>chat_id</code></td><td>حقول هوية gateway، تُضمَّن عند وجودها.</td></tr><tr><td><code>agent_identity</code></td><td>اسم الـ profile النشط إن توفر.</td></tr><tr><td><code>resumed</code></td><td>تكون <code>True</code> عندما سبق أن نُفِّذ دور سابق من معرّف الجلسة هذا (يواصل الوكيل نصًا محادثيًا مخزَّنًا: <code>--resume</code>، أو محادثة gateway بعد إعادة تشغيل، أو جلسة Desktop/TUI أُعيد فتحها). وتكون <code>False</code> لمعرّف جلسة جديد: وكيل فرعي (subagent)، أو تشغيل cron، أو محادثة جديدة. أما الابن الناتج عن <code>/branch</code> المُهيَّأ بسجل منسوخ فتكون قيمتها <code>True</code>. ويصل <code>/resume</code> الذي يُنفَّذ أثناء عمل العملية عبر <code>on_session_switch()</code> بدلًا من ذلك.</td></tr><tr><td><code>message_count</code></td><td>عدد الرسائل المخزَّنة بالفعل لمعرّف الجلسة هذا. وعلى TUI/Desktop قد يشمل الـ prompt الذي يجري إرساله، لذا قد تُبلغ محادثة جديدة عن <code>1</code> مع كون <code>resumed</code> بقيمة <code>False</code>.</td></tr><tr><td><code>agent_workspace</code>, <code>agent_context</code></td><td>نطاق الوكيل وقت التشغيل. قيمة <code>agent_workspace</code> هي <code>hermes</code>; <code>agent_context</code> هي <code>cron</code> لتشغيلات المجدول و <code>subagent</code> للعمليات الفرعية لـ <code>delegate_task</code>، وإلا فهي <code>primary</code> — تجاوز الكتابات التلقائية للقيم غير الأساسية.</td></tr></tbody></table>
+<p>اقرأ المفاتيح الاختيارية عبر <code>kwargs.get(...)</code>؛ فالإصدارات الأقدم من Hermes تُغفل المفاتيح الأحدث (<code>resumed</code>،
+<code>message_count</code>).</p>
+<p>تتلقى <code>on_turn_start(turn_number, message, **kwargs)</code> المعامل <code>model</code> (معرّف النموذج الأساسي للدور
+عند بدايته؛ و<code>&quot;&quot;</code> إن لم يُحدَّد، واسم preset ضمن mixture-of-agents) وكاتب الدور:
+<code>author_id</code> و<code>author_name</code> و<code>author_is_bot</code>. صرّح فقط بالكلمات المفتاحية التي تحتاجها؛ فالمدير يمرّر
+إلى المزوّد ما يقبله توقيع دالته فحسب.</p>
+<p>وتتلقى أيضًا <code>previous_message</code>: نص آخر رسالة أرسلها الشخص قبل هذا الدور، مأخوذًا
+من النص المحادثي الذي يحتفظ به Hermes (<code>&quot;&quot;</code> في الدور الأول، أو عندما كانت تلك الرسالة صورة فقط). تُتجاوَز
+صفوف وقت التشغيل المعروفة بدور المستخدم (تنبيهات المتابعة، ولقطات قوائم المهام، وإشعارات اكتمال
+عملية خلفية واحدة ومطابقة المراقبة (watch-match)، وملخصات الضغط، ورسائل <code>/steer</code>
+أثناء الدور)، وتُزال بادئة الطابع الزمني الخاصة بالـ gateway، وتُنقَّى القيمة من الأسرار كما تُنقّى <code>message</code>.
+وفي الدور الذي يتضمن صورة، يُلحق Hermes الذاكرة المستدعاة وملاحظات الإضافات أو الـ gateway بالرسالة
+على هيئة نص؛ أما <code>previous_message</code> فهي نص الدور نفسه بدونها. وهي
+بأفضل جهد (best-effort): فدور الصورة الذي خزّنه إصدار أقدم من Hermes، أو الذي دمجه الإصلاح أو الضغط لاحقًا
+مع دور آخر، لا يزال يحمل ملاحظات الإضافات والـ gateway الخاصة به، كما
+قد تظهر إشعارات وقت التشغيل الأخرى التي يعيد الـ gateway بثّها بعد إعادة التشغيل (تسليم cron، أو نبضة
+عملية، أو إشعار تعطيل المراقبة أو إكمال دفعة). والعملية
+التي استأنفت جلسة (<code>hermes chat --resume</code>، أو gateway بعد إعادة تشغيل) لم تُنفّذ أبدًا نهاية
+الدور السابق، لذا يستطيع المزوّد الذي يُجهّز الاستدعاء في <code>queue_prefetch()</code> أن يعيد ذلك العمل انطلاقًا منها، حتى
+لو لم يخزّن أي نص محادثي خاص به. أما Hermes الأقدم فيُغفلها: اقرأها عبر <code>kwargs.get</code>.</p>
 <p>لا تفترض أن <code>os.getcwd()</code> يحدد مساحة عمل المحادثة: يمكن لـ backend واحد في Desktop
 أو gateway خدمة عدة جلسات. إذا غابت <code>cwd</code> واحتجت إلى توجيه
 الأدلة، تلتزم <code>agent.runtime_cwd.resolve_agent_cwd()</code> بسياق cwd للجلسة
@@ -65,7 +85,13 @@ thread في Codex تعمل بالفعل، ولا يعيد تهيئة مزوّد�
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="config">الإعدادات</h3>
 <table><thead><tr><th>الدالة</th><th>الغرض</th><th>يجب تنفيذها؟</th></tr></thead><tbody><tr><td><code>get_config_schema()</code></td><td>الإعلان عن حقول الإعدادات لـ <code>hermes memory setup</code></td><td><strong>نعم</strong></td></tr><tr><td><code>save_config(values, hermes_home)</code></td><td>كتابة الإعدادات غير السرية إلى الموقع الأصلي</td><td><strong>نعم</strong> (ما لم تكن معتمدة على متغيرات البيئة فقط)</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="optional-hooks">الـ hooks الاختيارية</h3>
-<table><thead><tr><th>الدالة</th><th>وقت الاستدعاء</th><th>حالة الاستخدام</th></tr></thead><tbody><tr><td><code>system_prompt_block()</code></td><td>تجميع system prompt</td><td>معلومات مزوّد ثابتة</td></tr><tr><td><code>prefetch(query, *, session_id=&quot;&quot;)</code></td><td>قبل كل استدعاء API</td><td>إعادة السياق المسترجَع</td></tr><tr><td><code>queue_prefetch(query, *, session_id=&quot;&quot;)</code></td><td>بعد كل دور</td><td>تسخين مسبق (pre-warm) للدور التالي</td></tr><tr><td><code>sync_turn(user, assistant, *, session_id=&quot;&quot;, messages=None)</code></td><td>بعد كل دور مكتمل</td><td>حفظ المحادثة</td></tr><tr><td><code>on_session_end(messages)</code></td><td>انتهاء المحادثة</td><td>استخلاص/تفريغ نهائي</td></tr><tr><td><code>on_pre_compress(messages)</code></td><td>قبل ضغط السياق</td><td>حفظ الرؤى (insights) قبل التخلص من البيانات</td></tr><tr><td><code>on_memory_write(action, target, content, metadata=None)</code></td><td>كتابات الذاكرة المدمجة</td><td>عكسها إلى الـ backend الخاص بك</td></tr><tr><td><code>shutdown()</code></td><td>خروج العملية</td><td>تنظيف الاتصالات</td></tr></tbody></table>
+<table><thead><tr><th>الدالة</th><th>وقت الاستدعاء</th><th>حالة الاستخدام</th></tr></thead><tbody><tr><td><code>system_prompt_block()</code></td><td>تجميع system prompt</td><td>معلومات مزوّد ثابتة</td></tr><tr><td><code>prefetch(query, *, session_id=&quot;&quot;)</code></td><td>قبل كل استدعاء API</td><td>إعادة السياق المسترجَع</td></tr><tr><td><code>queue_prefetch(query, *, session_id=&quot;&quot;)</code></td><td>بعد كل دور</td><td>تسخين مسبق (pre-warm) للدور التالي</td></tr><tr><td><code>sync_turn(user, assistant, *, session_id=&quot;&quot;, messages=None)</code></td><td>بعد كل دور مكتمل</td><td>حفظ المحادثة</td></tr><tr><td><code>on_session_end(messages)</code></td><td>انتهاء المحادثة</td><td>استخلاص/تفريغ نهائي</td></tr><tr><td><code>on_pre_compress(messages)</code></td><td>قبل ضغط السياق</td><td>حفظ الرؤى (insights) قبل التخلص من البيانات</td></tr><tr><td><code>on_memory_write(action, target, content, metadata=None)</code></td><td>كتابات الذاكرة المدمجة</td><td>عكسها إلى الـ backend الخاص بك</td></tr><tr><td><code>shutdown()</code></td><td>خروج العملية</td><td>تنظيف الاتصالات</td></tr><tr><td><code>on_profile_created(profile_name, hermes_home)</code></td><td>أُنشئ profile يختار مزوّدك (النسخة المستنسخة تحمل <code>memory.provider</code>)، من CLI أو لوحة التحكم أو Desktop</td><td>حالة خاصة بكل profile: نظير (peer)، وإدخال مضيف (host entry)</td></tr><tr><td><code>on_profile_renamed(old_name, new_name, hermes_home)</code></td><td>أُعيدت تسمية ذلك الـ profile (<code>hermes_home</code> هو المجلد الجديد)</td><td>أعِد ترميز مفتاح الحالة المخزَّنة تحت الاسم القديم</td></tr></tbody></table>
+<p>يعمل الـ hookان الخاصان بالـ profile على نسخة غير مهيّأة مع مجلد home الخاص بذلك الـ profile وأسراره
+هو دون غيرها: ملف <code>.env</code> الخاص به إضافةً إلى مصادر الأسرار المُعدّة له (1Password وما شابهه). والمفتاح الذي
+لا يجده يُقرأ كأنه غير مضبوط: فبيئة المستدعي لا تُستخدم أبدًا. ويُسجَّل أي استثناء (بما فيه <code>SystemExit</code>) ولا يُفشل أبدًا عملية الإنشاء أو إعادة التسمية. وتعمل داخل
+طلب الإنشاء/إعادة التسمية على كل واجهة، لذا نفّذ أي عمل شبكي في thread خلفي. وتحت
+<code>plugins.isolation: host</code> تعمل في مضيف إضافات (plugin host) خاص بها، منفصل عن المضيف المشترك للـ profile
+ويتوقف عند عودتها، فلا تكون حالة مستوى الوحدة الناتجة عن استيراد المضيف المشترك مرئية لها.</p>
 <p>لعمليات <code>replace</code> و <code>remove</code>, <code>metadata[&quot;previous_content&quot;]</code> الأصلية، تحتوي على المدخل
 الكامل المختار تحت قفل المخزن الأصلي. لا تُصدَر الإشعارات إلا بعد
 نجاح الكتابة الكاملة أو الدفعة. تحفظ إشعارات الدفعات ترتيب العمليات؛
@@ -105,24 +131,54 @@ Hermes لتطبيق التغييرات على الجلسات الحالية. ل�
 اختياري وموجود لمزوّدي الأرشفة الخارجيين. لذا فإن تفعيل <code>checkpoint_required</code> دون مزوّد كهذا يمنع كل محاولة ضغط
 (يدوية وتلقائية): تسجّل تهيئة الوكيل تحذيرًا يسمّي المزوّد النشط،
 ويسمّي كل رفض <code>compression.checkpoint_required</code> بوصفه المفتاح الذي ينبغي تعطيله.</p>
-<p>يرتبط التقييد بكل جهة مخوّلة بالضغط، لا بمُلخّص Hermes
+<p>يرتبط التقييد (gate) بكل جهة ضغط يشغّلها المضيف، لا بمُلخّص Hermes
 وحده: يُمنَع الضغط الأصلي من جانب الخادم (<code>compression.codex_responses_native</code>)
-بينما التقييد مسلَّح، ويُجبَر الضغط الدقيق بعد الدور (post-turn micro-compaction)
+بينما التقييد مسلَّح (armed)، ويُجبَر الضغط الدقيق بعد الدور (post-turn micro-compaction)
 (<code>compression.micro_compact</code>) على الإيقاف عند تهيئة الوكيل (فهو يمتصّ
-التبادلات القديمة في ملخّص متجدد بلا نقطة ربط لنقطة تفتيش في مساره)، ويُرفَض
-وضع API الخاص بـ <code>codex_app_server</code> عند تهيئة الوكيل — إذ يضغط وكيل codex
-سلسلته الخاصة بلا حد صادق لما قبل الضغط، لذا لا يمكن ضمان نقطة
-تفتيش مطلوبة هناك. يبقى ضاغط Hermes الواعي بنقاط التفتيش
-السلطة المُفقِدة الوحيدة.</p>
-<p>ما يستقبله مزوّدك يعتمد على إصدار API المُعلَن. مزوّدو الإصدار 1
-(الافتراضي الضمني — كل مزوّد موجود مسبقًا) يحتفظون بالعقد
-التاريخي: قائمة الرسائل الخام، تمامًا كما كانت. مزوّدو نقاط تفتيش
-الإصدار 2 يستقبلون أدلة مباشرة مُطبَّعة بدلًا من ذلك:
-صفوف نصوص المستخدم/المساعد فقط — نتائج الأدوات، والرسائل النظامية،
-وحمولة <code>tool_calls</code> الخاصة برسائل المساعد (يُحتفَظ بنثرها)، وملخصات
-الضغط السابقة تُصفَّى من جهة المضيف. تُعرَف الملخصات السابقة
+التبادلات القديمة في ملخّص متجدد دون أي hook لنقطة تفتيش (checkpoint) في مساره)،
+ويُمنَع التقليم الاستباقي لنتائج الأدوات (<code>compression.proactive_prune_tokens</code>)
+عند موضع استدعائه (وهو معطّل افتراضيًا، فلا يوجد في التثبيت الافتراضي ما يُمنَع هناك)،
+ويُرفَض وضع API الخاص بـ <code>codex_app_server</code> عند تهيئة الوكيل
+— إذ يضغط وكيل codex سلسلته الخاصة دون حد صادق لما قبل الضغط، لذا لا يمكن ضمان
+نقطة تفتيش مطلوبة هناك. ويشمل ذلك أيضًا <code>compress()</code> في محرك سياق مُضاف: إذ يستدعي المضيف
+<code>on_pre_compress()</code> قبله. وغير المشمول: محرك سياق مُضاف
+يزيل رسائل نص المضيف أو يعيد كتابتها خارج <code>compress()</code> (من
+<code>on_turn_complete()</code> مثلًا). فالمضيف لا يستطيع إنشاء نقطة تفتيش لذلك المسار، ولا
+يرفض مثل هذا المحرك حتى الآن.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="forks-under-an-armed-gate">التفرعات تحت تقييد مسلَّح</h3>
+<p>يشغّل Hermes وكيلًا ثانيًا دون provider في أربعة مواضع (الوكلاء الفرعيون
+المفوَّض إليهم، ومرور curator، ومشغّل الدُّفعات (batch runner)، ومُجيب تعليقات Feishu). وعندما يكون التقييد معطّلًا يبقى هؤلاء بلا provider. أما عند تسليح
+<code>checkpoint_required</code> فإن مثل هذا التفرع يسلّح التقييد نفسه وكان سيفشل
+عند أول ضغط له بالخطأ <code>BLOCKED_MISSING_PREREQUISITE</code>، لذلك يحمّل
+المزوّد المُعَدّ، مهيَّأً بالقيمة <code>agent_context=&quot;subagent&quot;</code> (وتُميّز <code>platform</code>،
+مع <code>parent_session_id</code> حيث يكون للتفرع جلسة أم، بين هذه الأشكال).
+أما تفرعات المراجعة المنفصلة (detached review) و<code>/btw</code> فمختلفة:
+فهي لا تحفظ شيئًا، لذا لا ينطبق التقييد عليها. ولهذا نتيجتان:</p>
+<ul>
+<li><strong>استدعاء <code>initialize()</code> واحد لكل تفرع</strong> — أي رحلة شبكية (round trip) واحدة لكل عملية إنشاء
+بالنسبة إلى مخزن يعتمد على الشبكة.</li>
+<li><strong>تصل نصوص التفرعات المحادثية إلى الأرشيف</strong> عبر <code>on_pre_compress()</code>.</li>
+</ul>
+<p>يبقى prompt التفرع كما كان مع <code>skip_memory=True</code>: فمخزن
+MEMORY.md/USER.md المدمج لا يُحمَّل عند <code>agent_context=&quot;subagent&quot;</code>، إلا إذا
+طلب التفرع مجموعة الأدوات <code>memory</code> (فيحصل حينئذ على المخزن، سواء وُجد التقييد أم لا).</p>
+<p>يُبقي المضيف كل ما عدا ذلك معطّلًا عند <code>agent_context=&quot;subagent&quot;</code>، سواء
+قرأ مزوّدك هذه التسمية أم لا: فلا <code>prefetch()</code>/<code>queue_prefetch()</code>، ولا
+<code>sync_turn()</code> ولا <code>on_turn_start()</code> ولا <code>on_session_end()</code> ولا <code>on_delegation()</code>.
+أما <code>initialize()</code> و<code>on_session_switch()</code> و<code>on_pre_compress()</code> فتعمل كالمعتاد، لذا يجب على
+مزوّد نقاط التفتيش أن يحفظ عند <code>on_pre_compress()</code> بغض النظر عن كيفية
+تحديده نطاق عمليات الكتابة غير الأساسية — فتخطّيها هناك إما أن يخرق
+عقد نقاط التفتيش (نجاح بلا حفظ) أو أن يُنهي التفرع عند أول ضغط له.</p>
+<p>يعتمد ما يستقبله مزوّدك على إصدار API الذي أعلنه. فمزوّدو الإصدار 1
+(الافتراضي الضمني — كل مزوّد موجود مسبقًا) يحتفظون بعقد
+الرسائل الخام التاريخي، بعد أن يزيل Hermes بيانات العرض الخاصة بالمضيف فقط،
+مثل prompt محجوب ونص/توجيه بطاقة إضافة (plugin card). أما مزوّدو نقاط التفتيش من
+الإصدار 2 فيستقبلون بدلًا من ذلك أدلة مباشرة مُطبَّعة، مع إزالة بيانات العرض نفسها الخاصة بالمضيف:
+صفوف نصوص المستخدم/المساعد فقط — أما نتائج الأدوات، والرسائل النظامية،
+وحمولة <code>tool_calls</code> في رسائل المساعد (ويُحتفَظ بنثرها)، وملخصات
+الضغط السابقة فتُصفَّى من جهة المضيف. وتُعرَف الملخصات السابقة
 عبر علامة رسالة دائمة <code>_compressed_summary</code> تنجو من إعادات تشغيل
-العملية، بحيث لا تُغذّي جلسة مستأنَفة أرشيفك بملخصات مشتقة أبدًا.</p>
+العملية، بحيث لا تُغذّي الجلسة المستأنَفة أرشيفك بملخصات مشتقة أبدًا.</p>
 <p><strong>يجب أن تكون نقاط التفتيش متماثلة القوة (idempotent).</strong> بعد حظر بسبب الفشل الآمن،
 تستدعي محاولة الضغط التالية <code>on_pre_compress()</code> مرة أخرى بنفس النص —
 والنص الذي نما قليلًا فقط ينتج أدلة متداخلة إلى حد كبير. رتّب
@@ -138,47 +194,3 @@ Hermes لتطبيق التغييرات على الجلسات الحالية. ل�
 العقد مع المستخدمين الحاليين. يحتفظ المزوّد الذي ينتقل خارج النواة بالأربعة؛ ويثبّت Hermes
 عندئذ إضافة الكتالوج تلقائيًا لكل من لا تزال قيمة <code>memory.provider</code> عنده تسمّيه
 (عند <code>hermes update</code> ومرة واحدة عند بدء الوكيل إذا كانت <code>security.allow_lazy_installs</code> مفعّلة).</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="config-schema">مخطط الإعدادات (Config Schema)</h2>
-<p><code>get_config_schema()</code> قائمة من واصفات الحقول (field descriptors) المستخدَمة في <code>hermes memory setup</code>:</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="6"></x-keep></div></div>
-<p>الحقول ذات <code>secret: True</code> و<code>env_var</code> تذهب إلى <code>.env</code>. الحقول غير السرية تُمرَّر إلى <code>save_config()</code>.</p>
-<div class="theme-admonition theme-admonition-tip admonition_xJq3 alert alert--success"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="18"></x-keep></span>مخطط مبسّط مقابل مخطط كامل</div><div class="admonitionContent_BuS1"><p>يُطرَح كل حقل في <code>get_config_schema()</code> أثناء <code>hermes memory setup</code>. المزوّدون ذوو الخيارات الكثيرة ينبغي أن يبقوا المخطط مبسّطًا — لا تُدرِج سوى الحقول التي <strong>يجب</strong> على المستخدم ضبطها (مفتاح API، بيانات الاعتماد المطلوبة). وثّق الإعدادات الاختيارية في مرجع ملف إعدادات (مثل <code>$HERMES_HOME/myprovider.json</code>) بدل مطالبة المستخدم بها كلها أثناء الإعداد. يُبقي ذلك معالج الإعداد سريعًا مع دعم الإعدادات المتقدمة. راجع <a href="https://github.com/supermemoryai/hermes-supermemory" data-ext>مزوّد Supermemory</a> (مدخل في كتالوج الإضافات) كمثال — لا يطلب إلا مفتاح API؛ وتوجد كل الخيارات الأخرى في <code>supermemory.json</code>.</p></div></div>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="save-config">حفظ الإعدادات</h2>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="7"></x-keep></div></div>
-<p>بالنسبة للمزوّدين المعتمدين فقط على متغيرات البيئة، اترك القيمة الافتراضية دون تنفيذ.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="plugin-entry-point">نقطة دخول الإضافة</h2>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="8"></x-keep></div></div>
-<p>يمكن للمزوّد أيضًا عرض مهارات للقراءة فقط من نفس الاستدعاء. تكون المهارات
-مُقيَّدة باسم نقطة الدخول ولا تُحمَّل إلا عندما يكون مزوّد الذاكرة
-هذا نشطًا:</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="9"></x-keep></div></div>
-<p>مع تفعيل نقطة الدخول <code>my-provider</code>، تصبح المهارة متاحة باسم
-<code>my-provider:maintenance</code> عبر <code>skill_view()</code>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="pluginyaml">plugin.yaml</h2>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="10"></x-keep></div></div>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="threading-contract">عقد الـ Threading</h2>
-<p><strong><code>sync_turn()</code> غير حاجبة (non-blocking).</strong> إذا كان backend لديك يستغرق وقتًا (استدعاءات API أو معالجة LLM)، نفّذ العمل في daemon thread — تُطلق باستخدام <code>agent.memory_provider.spawn_context_thread</code> لا <code>threading.Thread</code> مباشرةً. يوجد عزل الـ profile (<code>HERMES_HOME</code> النشط ونطاق الأسرار لكل دور) في <code>contextvars</code>، وتبدأ thread العادية بسياق فارغ: ضمن profiles المجمّعة ستكتب بصمت في مخزن الـ profile <em>الافتراضي</em>، وتفشل <code>get_secret()</code> فيه مع الرفض الآمن.</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="11"></x-keep></div></div>
-<p>ينطبق ذلك على threads الجلب المسبق والكتابة أيضًا. تُقرأ ملفات JSON الصغيرة الملحقة بالإعدادات (<code>$HERMES_HOME/&lt;provider&gt;.json</code>) باستخدام <code>utils.read_json_or_empty</code> وتُكتَب باستخدام <code>utils.atomic_json_write</code>؛ ويمر كل ما هو ضمن <code>config.yaml</code> عبر <code>hermes_cli.config.save_config(..., merge_existing=True)</code>.</p>
-<p><code>messages</code> هو سياق محادثة اختياري بأسلوب OpenAI كما كان عند اكتمال
-الدور. عند وجوده، يتضمن رسائل المستخدم/المساعد، واستدعاءات أدوات المساعد،
-ورسائل نتائج الأدوات. المزوّدون الذين لا يحتاجون سياق الدور الخام يمكنهم حذف
-معامل <code>messages</code>؛ وسيستمر Hermes باستدعائهم بالتوقيع القديم.</p>
-<p>على مزوّدي السحابة توثيق أي أجزاء من <code>messages</code> تُرسَل خارج الجهاز.
-قد تحتوي استدعاءات الأدوات ونتائجها على مسارات ملفات، أو مخرجات أوامر، أو بيانات
-مساحة عمل أخرى.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="profile-isolation">عزل Profile</h2>
-<p>كل مسارات التخزين <strong>يجب</strong> أن تستخدم معامل <code>hermes_home</code> من <code>initialize()</code>، لا المسار الثابت <code>~/.hermes</code> مُثبَّتًا بشكل ثابت:</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="12"></x-keep></div></div>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="multiplexed-gateways">Gateways متعددة الإرسال (Multiplexed)</h3>
-<p>يمكن لعملية gateway واحدة أن تخدم عدة profiles في وقت واحد، وتعمل أدوارها بالتزامن على threads مختلفة. يحصل كل وكيل على <code>MemoryManager</code> خاص به ونسخة provider خاصة به، تُهيَّأ لـ profile واحد. يجب على الـ provider الخاص بك:</p>
-<ul>
-<li><strong>أن يعيد نسخة جديدة عند كل تحميل.</strong> ينبغي لـ <code>register(ctx)</code> أن تنشئ الـ provider (<code>ctx.register_memory_provider(MyProvider())</code>)، لا أن تعيد singleton على مستوى الوحدة. يرفض المدير تهيئة نسخة سبق أن ربطها مدير profile آخر، ويسجّل <code>memory_provider_instance_shared</code>.</li>
-<li><strong>أن يربط من داخل <code>initialize()</code>.</strong> اشتقّ كل مخزن ومسار وعميل وbank وtenant من الوسيط <code>hermes_home</code> (ومن الأسرار المقروءة عبر <code>get_secret()</code> أثناء <code>initialize</code>)، واحتفظ بهذا الربط على <code>self</code>.</li>
-<li><strong>ألا يُبقي أي شيء خاص بـ profile على مستوى الوحدة أو الصنف.</strong> لا «مخزن حالي» عام، ولا إعادة ربط لربط مشترك عند كل استدعاء. تتداخل استدعاءات profile‏ين، لذا فإن إعادة الربط عند كل استدعاء تسبب سباقًا (race).</li>
-</ul>
-<p>يفرض المدير النصف الآخر. فهو يشغّل استدعاءات الأدوات وكل lifecycle hook (<code>prefetch</code> و <code>queue_prefetch</code> و <code>sync_turn</code> و <code>on_memory_write</code> و <code>on_session_end</code> و …) فقط من الـ profile الذي هُيّئت له النسخة. وعلى gateway متعدد الإرسال يُرفض المستدعي الذي لا يحدد أي profile، ويُسجَّل الرفض باسم <code>memory_caller_profile_unresolved</code> في ملف <code>errors.log</code> الخاص بالـ profile (<code>hermes logs errors</code>) وفي <code>gateway.log</code>. تعمل hooks الخلفية ضمن <code>HERMES_HOME</code> الخاص بالـ profile المالك. كما يستقبل <code>handle_tool_call(..., **kwargs)</code> القيم <code>hermes_home</code> و <code>agent_identity</code> و <code>caller_gsk</code>. وهي تسمّي الـ profile الذي ترتبط به نسختك بالفعل، فيمكنك التحقق منها (assert)، لكن لا تعِد الربط انطلاقًا منها.</p>
-<p>لا يستطيع Hermes التحقق من الأجزاء الداخلية للـ provider. فالـ provider الذي يحتفظ بربط على مستوى العملية كلها سيخلط ذاكرات الـ profiles حتى مع وجود هذه الفحوصات.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="testing">الاختبار</h2>
-<p>راجع <code>tests/agent/test_memory_provider.py</code> واختبارات الذاكرة المجاورة (<code>tests/agent/test_memory_session_switch.py</code>، و<code>tests/agent/test_memory_user_id.py</code>، و<code>tests/agent/test_memory_provider_init.py</code>) لأنماط شاملة من طرف إلى طرف.</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="13"></x-keep></div></div>

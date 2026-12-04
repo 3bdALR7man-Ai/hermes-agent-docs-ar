@@ -1,0 +1,140 @@
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="give-each-sessions-commands-its-own-environment-variables">امنح أوامر كل جلسة متغيرات البيئة الخاصة بها</h3>
+<p>تعمل الأدوات في العملية التي تخدم الجلسة. ومع gateway المشترك تكون هذه العملية هي daemon الخاص بـ gateway، لذا فإن متغيرًا موجودًا في الطرفية أو اللوحة (pane) التي تعرض محادثة ما لا يكون في بيئة الأوامر التي ينفّذها الوكيل. وتسدّ <code>ctx.register_session_env(names, resolver)</code> هذه الفجوة دون تغيير في الأوامر:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="67"></x-keep></div></div>
+<ul>
+<li>يستدعي Hermes <code>resolver(session_id)</code> في كل مرة يبدأ فيها عملية محلية لجلسة: أمر <code>terminal</code> في المقدمة أو في الخلفية، أو استدعاء <code>terminal()</code> من <code>execute_code</code>، والعمليات الفرعية الأخرى التي تتلقى متغيرات <code>HERMES_SESSION_*</code> الخاصة بالجلسة. وتُقرأ القيمة في تلك اللحظة، لذا يسري أي تغيير (كانتقال المحادثة إلى لوحة أخرى) على الأمر التالي.</li>
+<li><code>session_id</code> هو الجلسة التي تعمل العملية لأجلها. وتحصل أوامر subagent على معرّف الـ subagent؛ فاربطه بجلسته الأم في resolver الخاص بك عندما يجب أن تسري قيم الجلسة الأم.</li>
+<li>أعد خريطة (map) من الأسماء المصرَّح بها إلى سلاسل نصية. والقيمة <code>None</code> تزيل الاسم من بيئة العملية. والاسم الذي تتركه يحتفظ بقيمة gateway الخاصة به. أما الأسماء التي لم تصرّح بها فتُتجاهل.</li>
+<li>لا تُحفظ الأسماء المصرَّح بها أبدًا في لقطة shell المشتركة (snapshot)، لذا لا يمكن لقيمة جلسة واحدة أن تصل إلى أمر لاحق في جلسة أخرى، ولا ينتقل <code>export</code> لأحد هذه الأسماء إلى الأمر التالي. وينطبق هذا على الملف الشخصي (profile) الخاص بإضافتك وحده: فالملف الشخصي الآخر الذي يخدمه gateway نفسه يحتفظ بعمليات export الخاصة به لهذا الاسم.</li>
+<li>لكل اسم إضافة واحدة في كل ملف شخصي. والتصريح باسم سبق أن صرّحت به إضافة محمّلة أخرى من الملف الشخصي نفسه يطلق <code>ValueError</code> يسمّي تلك الإضافة. وإلغاء تحميل إضافة يحرّر أسماءها، وإعادة تحميل الإضافة نفسها تصرّح بها من جديد. ويجوز لإضافتك أن تصرّح باسم في أكثر من استدعاء: تغلب قيمة التسجيل اللاحق، وإتلافه (dispose) يعيد قيمة التسجيل السابق.</li>
+<li>يجب أن تكون الأسماء أسماء متغيرات بيئة صالحة. وتُرفض أسماء <code>HERMES_*</code> (فهي تخص الأساس core). كما تُزال من قيمك أسماء بيانات اعتماد المزوّد و Hermes التي ينقّيها تنظيف العمليات الفرعية (subprocess scrub).</li>
+<li>يُسجَّل في log أي resolver يطلق استثناءً ولا يسهم بشيء؛ ويستمر تنفيذ الأمر. أبقِه سريعًا ومحليًا: فهو يعمل عند كل تشغيل عملية.</li>
+<li>تسري القيم على terminal backend المحلية فقط. أما الواجهات الخلفية البعيدة (Docker و SSH و Modal وغيرها من بيئات sandbox) فلا تتلقاها.</li>
+</ul>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="register-cli-commands">تسجيل أوامر CLI</h3>
+<p>يمكن للإضافات إضافة شجرة أوامر فرعية <code>hermes &lt;plugin&gt;</code> خاصة بها:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="68"></x-keep></div></div>
+<p>بعد التسجيل، يمكن للمستخدمين تنفيذ <code>hermes my-plugin status</code>، و<code>hermes my-plugin config</code>، وما إلى ذلك.</p>
+<p><strong>إضافات مزوّدي الذاكرة</strong> تستخدم نهجًا قائمًا على الاصطلاح (convention-based) بدلًا من ذلك: أضف دالة <code>register_cli(subparser)</code> إلى ملف <code>cli.py</code> الخاص بإضافتك. يجد نظام اكتشاف إضافات الذاكرة هذا تلقائيًا — لا حاجة لاستدعاء <code>ctx.register_cli_command()</code>. راجع <a href="/docs/developer-guide/memory-provider-plugin#adding-cli-commands">دليل إضافة مزوّد الذاكرة</a> للتفاصيل.</p>
+<p><strong>التقييد حسب المزوّد النشط:</strong> تظهر أوامر CLI الخاصة بإضافة الذاكرة فقط عندما يكون مزوّدها هو <code>memory.provider</code> النشط في الإعدادات. إذا لم يُعِد المستخدم إعداد مزوّدك، فلن تُزاحم أوامر CLI الخاصة بك مخرجات المساعدة.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="register-slash-commands">تسجيل slash commands</h3>
+<p>يمكن للإضافات تسجيل slash commands داخل الجلسة — وهي أوامر يكتبها المستخدمون أثناء المحادثة (مثل <code>/lcm status</code> أو <code>/ping</code>). تعمل هذه الأوامر في كلٍّ من CLI و gateway (Telegram و Discord وغيرهما).</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="69"></x-keep></div></div>
+<p>بعد التسجيل، يستطيع المستخدمون كتابة <code>/mystatus</code> في أي جلسة. ويظهر الأمر في الإكمال التلقائي، وفي مخرجات <code>/help</code>، وفي قائمة بوت Telegram.</p>
+<p><strong>التوقيع (Signature):</strong> <code>ctx.register_command(name: str, handler: Callable, description: str = &quot;&quot;, args_hint: str = &quot;&quot;, argument_mode: str | None = None, busy_policy: str | None = None)</code></p>
+<table><thead><tr><th>المعامل</th><th>النوع</th><th>الوصف</th></tr></thead><tbody><tr><td><code>name</code></td><td><code>str</code></td><td>اسم الأمر دون الشرطة المائلة في بدايته (مثل <code>&quot;lcm&quot;</code> و <code>&quot;mystatus&quot;</code>)</td></tr><tr><td><code>handler</code></td><td><code>Callable[[str], str | None]</code></td><td>يُستدعى مع سلسلة الوسائط الخام، بالإضافة إلى أي كلمات مفتاحية للجلسة المستدعية يصرّح بها (انظر أدناه). ويمكن أن يكون <code>async</code> أيضًا.</td></tr><tr><td><code>description</code></td><td><code>str</code></td><td>يظهر في <code>/help</code> والإكمال التلقائي وقائمة بوت Telegram</td></tr><tr><td><code>busy_policy</code></td><td><code>str | None</code></td><td>يشغّل <code>&quot;dispatch&quot;</code> الأمر بينما دور الجلسة لا يزال قيد التنفيذ، كما يفعل الأمر المدمج <code>/btw</code>. وافتراضيًا تُبقي CLI الكلاسيكية أمر الإضافة معلّقًا حتى ينتهي الدور، وتعامله محادثة المراسلة كرسالة متابعة. أما TUI و Desktop فتشغّلان كل أمر إضافة فورًا أصلًا. ويجب أن يعود المعالج (handler) الذي يختار هذا الوضع سريعًا وأن يترك الدور الجاري وشأنه (ابدأ <a href="/docs/developer-guide/plugin-llm-access#from-a-slash-command">session fork</a>، أو انشر حالة). وفي CLI الكلاسيكية ومحادثات المراسلة، يملك إدخال <code>quick_commands</code> بالاسم نفسه ذلك الاسم أثناء الدور كما يملكه بين الأدوار، وينتظر انتهاء الدور.</td></tr></tbody></table>
+<p><strong>الفروق الرئيسية عن <code>register_cli_command()</code>:</strong></p>
+<table><thead><tr><th></th><th><code>register_command()</code></th><th><code>register_cli_command()</code></th></tr></thead><tbody><tr><td>طريقة الاستدعاء</td><td><code>/name</code> داخل جلسة</td><td><code>hermes name</code> في الطرفية</td></tr><tr><td>أين يعمل</td><td>جلسات CLI و Telegram و Discord وغيرها</td><td>الطرفية فقط</td></tr><tr><td>ما يستقبله المعالج</td><td>سلسلة الوسائط الخام (+ سياق الجلسة اختياريًا)</td><td>كائن argparse <code>Namespace</code></td></tr><tr><td>حالة الاستخدام</td><td>التشخيص، والحالة، والإجراءات السريعة</td><td>أشجار الأوامر الفرعية المعقدة، ومعالجات الإعداد (setup wizards)</td></tr></tbody></table>
+<p><strong>الحماية من التعارض:</strong> إذا حاولت إضافةٌ تسجيل اسم يتعارض مع أمر مدمج (<code>help</code> و <code>model</code> و <code>new</code> وغيرها)، يُرفض التسجيل بصمت مع كتابة تحذير في السجل. للأوامر المدمجة الأولوية دائمًا.</p>
+<p><strong>سياق الجلسة المستدعية:</strong> يمكن للمعالج أن يعرف أي محادثة وأي جلسة استدعته بالتصريح بأي من معاملات الكلمات المفتاحية هذه (أو <code>**kwargs</code> لجميعها). أما المعالجات التي لا تصرّح بأي منها فتبقى على استدعاء الوسيط الواحد <code>handler(raw_args)</code>، فلا تتأثر الإضافات الموجودة:</p>
+<table><thead><tr><th>الكلمة المفتاحية</th><th>القيمة</th></tr></thead><tbody><tr><td><code>session_id</code></td><td>معرّف الجلسة المستدعية (وهو المعرّف الذي يبلّغ عنه <code>on_session_reset</code> لاحقًا بوصفه <code>old_session_id</code>). فارغ عندما لا تكون للمحادثة جلسة بعد.</td></tr><tr><td><code>session_key</code></td><td>مفتاح التوجيه للمحادثة المستدعية.</td></tr><tr><td><code>platform</code></td><td>مصدر الأمر: <code>telegram</code> و <code>discord</code> و …، و <code>local</code> (جلسات CLI/Desktop التي يملكها gateway)، و <code>cli</code> و <code>tui</code> و <code>desktop</code>.</td></tr><tr><td><code>source</code></td><td>الكائن <code>gateway.session.SessionSource</code> المشتق من المحوّل (adapter) (<code>user_id</code> و <code>chat_id</code> و <code>chat_type</code> و <code>thread_id</code> و …) عندما يوزّع gateway الأمر، وإلا <code>None</code>.</td></tr><tr><td><code>side_question_token</code></td><td>عقد إيجار (lease) على الوكيل الحي للجلسة المستدعية من أجل <a href="/docs/developer-guide/plugin-llm-access#from-a-slash-command"><code>ctx.side_question</code> / <code>ctx.fork_session</code></a>، أو <code>None</code> (لا وكيل حي بعد، أو لا إضافة موافَق عليها محمّلة). لا يحصل عليه إلا معالج <strong>يسمّيه</strong> (لا يكفي <code>**kwargs</code> وحدها)، لأن إصداره يلتقط المحادثة كلها.</td></tr></tbody></table>
+<p>تمررها كل الواجهات: منصات المراسلة، و CLI الكلاسيكي، و TUI، و Desktop. تعمل المعالجات المتزامنة في منفّذ (executor) الـ gateway وتُنتظر (await) المعالجات غير المتزامنة، كما كان من قبل.</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="70"></x-keep></div></div>
+<p><code>source</code> هو هوية النقل (transport identity)، وليس منح تفويض: فوّض بالاعتماد على معرّفات ثابتة (<code>source.user_id</code> و <code>source.chat_id</code>)، لا على أسماء العرض أو نص الأمر أبدًا، وأغلق بأمان (fail closed) عندما يحصل أمر حساس على <code>source=None</code>. وتنتشر استثناءات المعالج؛ ولا يعيد Hermes الاستدعاء أبدًا بوسائط أقل.</p>
+<p><strong>أين تعمل المعالجات:</strong> يعمل معالج slash command في عملية gateway التي تملك الجلسة، حتى عندما يكتب المستخدم الأمر في CLI الكلاسيكي <code>hermes chat</code>. فالمعالج لا يعمل في طرفية المستخدم ولا في مجلده، لذلك:</p>
+<ul>
+<li>أعد النص المراد عرضه. فـ <code>print()</code> تكتب إلى stdout الخاص بالـ gateway، ولا يراها المستخدم أبدًا.</li>
+<li>خذ مجلد عمل الجلسة من <code>agent.runtime_cwd.resolve_agent_cwd()</code>، لا من <code>os.getcwd()</code> الذي هو مجلد الـ gateway نفسه. وحلّ المسارات النسبية بالاعتماد عليه.</li>
+<li>اقرأ هوية الجلسة بـ <code>get_session_env(&quot;HERMES_SESSION_PLATFORM&quot;)</code> و <code>get_session_env(&quot;HERMES_SESSION_CHAT_ID&quot;)</code> وبقية أسماء <code>HERMES_SESSION_*</code>، لا من <code>os.environ</code>. استورد الدالة نفسها بـ <code>from gateway.session_context import get_session_env</code>: فذلك الاسم هو نقطة الاتصال العامة (public seam)، ويُبلغ <code>hermes plugins validate</code> عن <code>import gateway.session_context</code> بوصفه استيرادًا خاصًا.</li>
+<li>لمعرفة «من طلب هذا الدور» (للتفويض وتتبّع المصدر provenance)، اقرأ <code>HERMES_SESSION_ACTOR_ID</code> / <code>HERMES_SESSION_ACTOR_NAME</code>. كلاهما فارغ حين لا يكون للدور فاعل واحد (انضمّت إليه رسالة عضو آخر)، داخل العملية وفي عملية فرعية للطرفية أو <code>execute_code</code> على حد سواء، لذا عامل الفراغ على أنه لا أحد بعينه. و <code>HERMES_SESSION_USER_ID</code> هو مسار الجلسة (session route)، وهو فارغ في المحادثة المشتركة (وضع المراقبة observe mode في Telegram)، لذا يبقى الكود الذي يعيد بناء وجهة تسليم منه على المحادثة المشتركة.</li>
+</ul>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="71"></x-keep></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="ask-the-user-to-pick-an-option">مطالبة المستخدم باختيار أحد الخيارات</h3>
+<p>يمكن لمعالج slash command متزامن أن يطلب من المستخدم الذي شغّله اختيار خيار واحد عبر <code>ctx.ask_choice(question, choices)</code>. يتوقف إلى أن يجيب المستخدم، ثم يعيد <code>value</code> الخيار المختار، أو <code>None</code>. تعرضه كل واجهة بالطريقة التي تعرض بها أسئلة <code>clarify</code> الخاصة بالوكيل:</p>
+<table><thead><tr><th>الواجهة</th><th>ما يراه المستخدم</th></tr></thead><tbody><tr><td>Telegram وDiscord وSlack</td><td>بطاقة بزر لكل خيار (مع &quot;Other&quot;)</td></tr><tr><td>منصات المراسلة الأخرى</td><td>قائمة مرقّمة؛ يردّ المستخدم بالرقم أو بالتسمية</td></tr><tr><td>CLI الكلاسيكي وInk TUI وDesktop</td><td>أداة اختيار clarify</td></tr></tbody></table>
+<p>يمكن للأمر الذي يعمل بينما يعمل الوكيل (<code>busy_policy=&quot;dispatch&quot;</code>) أن يسأل بينما سؤال <code>clarify</code> الخاص بالوكيل مفتوح. وتعرضها CLI الكلاسيكية واحدًا تلو الآخر، ويعود كل جواب إلى من سأل: يحمل طلب <code>clarify</code> الخاص بالأمر رمز <code>ask_owner</code> الذي أرسله <code>slash.exec</code> الخاص به، بوصفه <code>owner</code>.</p>
+<p>الخيار إما سلسلة نصية (هي التسمية والقيمة معًا) أو قاموس <code>{&quot;value&quot;, &quot;label&quot;, &quot;description&quot;}</code>؛ ويُعرض الوصف بعد التسمية. وكذلك يختار الخيار أي قيمة أو تسمية يكتبها المستخدم، بأي حالة أحرف. يعيد <code>ask_choice</code> القيمة <code>None</code> عندما يلغي المستخدم، أو يكتب ما ليس خيارًا، أو يترك مهلة clarify (<code>agent.clarify_timeout</code>) تنقضي. ويعيد <code>None</code> أيضًا عندما لا يمكن لأي جهة أن تسأل: hook، أو مهمة cron، أو معالج غير متزامن (async) (فالحجب هنا يعطّل حلقة الأحداث التي تسلّم الإجابة). عندئذٍ يرجع المعالج إلى استخدامه النصي:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="72"></x-keep></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="dispatch-tools-from-slash-commands">استدعاء الأدوات من slash commands</h3>
+<p>ينبغي لمعالجات slash commands التي تحتاج إلى تنسيق الأدوات (إطلاق subagent عبر <code>delegate_task</code>، أو استدعاء <code>file_edit</code>، وغير ذلك) أن تستخدم <code>ctx.dispatch_tool()</code> بدلًا من الوصول إلى البنية الداخلية لإطار العمل. يُربط سياق الوكيل الأب (تلميحات مساحة العمل، ومؤشر الانتظار spinner، ووراثة النموذج) تلقائيًا.</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="73"></x-keep></div></div>
+<p><strong>التوقيع (Signature):</strong> <code>ctx.dispatch_tool(name: str, args: dict, *, parent_agent=None) -&gt; str</code></p>
+<table><thead><tr><th>المعامل</th><th>النوع</th><th>الوصف</th></tr></thead><tbody><tr><td><code>name</code></td><td><code>str</code></td><td>اسم الأداة كما هو مسجّل في سجل الأدوات (مثل <code>&quot;delegate_task&quot;</code> و <code>&quot;file_edit&quot;</code>)</td></tr><tr><td><code>args</code></td><td><code>dict</code></td><td>وسائط الأداة، بالبنية نفسها التي يرسلها النموذج</td></tr><tr><td><code>parent_agent</code></td><td><code>Agent | None</code></td><td>تجاوز اختياري. عند إغفاله، يُحدَّد من وكيل CLI الحالي (أو يتراجع بسلاسة في وضع gateway)</td></tr></tbody></table>
+<p><strong>السلوك وقت التشغيل:</strong></p>
+<ul>
+<li><strong>وضع CLI:</strong> <code>parent_agent</code> من وكيل CLI النشط، فتُورَث تلميحات مساحة العمل ومؤشر الانتظار واختيار النموذج كما هو متوقع.</li>
+<li><strong>وضع Gateway:</strong> لا يوجد وكيل CLI، لذا تتراجع الأدوات بسلاسة — تُقرأ مساحة العمل من مجلد العمل المُعدّ للطرفية ولا يظهر مؤشر انتظار.</li>
+<li><strong>التجاوز الصريح:</strong> إذا مرّر المستدعي <code>parent_agent=</code> صراحةً، فإنه يُحترم ولا يُستبدل.</li>
+</ul>
+<p>هذه هي الواجهة العامة المستقرة لاستدعاء الأدوات من أوامر الإضافات. لا ينبغي للإضافات الوصول إلى <code>ctx._cli_ref.agent</code> أو أي حالة خاصة مشابهة.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="act-from-inside-a-hook-profile--tools">التصرف من داخل hook (الـ profile + الأدوات)</h3>
+<p><code>ctx._cli_ref</code> إلا في جلسة <strong>CLI تفاعلية</strong>. وتكون قيمتها <code>None</code> في gateway، وفي عمليات التشغيل غير التفاعلية عبر <code>hermes chat -q</code>، وفي <strong>جلسات العمّال (worker sessions) التي يُطلقها kanban</strong> — لذا فإن أي منطق في الإضافة يمر عبر <code>_cli_ref</code> لا يفعل شيئًا بصمت في هذه السياقات تحديدًا. تغطي واجهتا API مستقرتان ومستقلتان عن نوع الجلسة ما تحتاجه hooks فعلًا:</p>
+<ul>
+<li><strong><code>ctx.profile_name</code></strong> — اسم الـ profile النشط (مثل <code>&quot;default&quot;</code>، أو profile المُسنَد إليه المهمة في عامل kanban). يُشتق من <code>HERMES_HOME</code>، لذا يعمل في كل مكان دون أي اعتماد على <code>_cli_ref</code>.</li>
+<li><strong><code>ctx.dispatch_tool(name, args)</code></strong> — يستدعي أي أداة مسجّلة (مدمجة أو من إضافة)، بما في ذلك أدوات <code>kanban_*</code> و <code>delegate_task</code> و <code>terminal</code> و <code>read_file</code> وغيرها. يعمل من دوال رد النداء (callbacks) الخاصة بـ hooks بغض النظر عن العملية التي يُطلَق فيها الـ hook.</li>
+</ul>
+<p>معًا، تتيح هاتان الواجهتان لـ hook دورة حياة kanban أن يرصد انتقالًا ويتصرف على اللوحة دون المساس بالبنية الداخلية لإطار العمل:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="74"></x-keep></div></div>
+<p>لتشغيل أمر <code>hermes &lt;subcommand&gt;</code> كامل (مثل <code>hermes kanban show</code>)، نفّذه عبر الـ shell باستخدام أداة <code>terminal</code> من خلال <code>ctx.dispatch_tool(&quot;terminal&quot;, {&quot;command&quot;: &quot;hermes kanban show ...&quot;})</code> — لا يوجد جسر slash commands داخل العملية لجلسات العمال دون واجهة رسومية، والأدوات هي الوسيلة المدعومة للتحكم في Hermes من hook.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="talk-to-your-own-frontend-plugin-rpc-methods-and-session-events">التحدث إلى واجهتك الأمامية: دوال RPC للإضافات وأحداث الجلسة</h3>
+<p>يمكن للواجهة الأمامية التي تكون عميل JSON-RPC لـ gateway (واجهة طرفية متصلة بـ gateway المشترك، أو
+عميل ويب مخصص على <code>/api/ws</code>) أن تستدعي نصفها الخاص من Python، ويمكن لنصف Python أن يدفع حدثًا إلى
+العملاء الذين يعرضون جلسة واحدة:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="75"></x-keep></div></div>
+<p>يستدعي العميل <code>plugin.&lt;plugin_id&gt;.pane.state</code> بأي معاملات JSON (يسمّي <code>session_id</code> الجلسة)
+ويستمع إلى إطار الحدث من النوع <code>plugin.&lt;plugin_id&gt;.pane.changed</code>:</p>
+<div class="language-json codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="76"></x-keep></div></div>
+<ul>
+<li><strong>تُفرض الأسماء داخل فضاء الأسماء الخاص بك</strong> (<code>&lt;plugin_id&gt;</code> هو <code>ctx.plugin_id</code>). تخدم <code>ctx.register_rpc(name, handler)</code>
+الاسم <code>plugin.&lt;plugin_id&gt;.&lt;name&gt;</code>، وترسل <code>ctx.emit_to_session(session_id, event, payload=None)</code>
+الحدث <code>plugin.&lt;plugin_id&gt;.&lt;event&gt;</code>. و <code>name</code> و <code>event</code> اسمان منقوطان مجرّدان (مقاطع من <code>[A-Za-z0-9_-]</code>)، كما في
+<code>broadcast_plugin_event</code>. والإضافة التي لا يطابق معرّفها <code>[a-z0-9_-]{1,64}</code> (إضافة فئة (category) مثل
+<code>image_gen/x</code>) لا يمكنها تسجيل واحدة: إذ يطلق الاستدعاء <code>ValueError</code>.</li>
+<li><strong>المعالج (handler)</strong> يُستدعى بالصيغة <code>handler(params, session_id=...)</code> خارج حلقة gateway، في نطاق
+الملف الشخصي المالك. ويجوز أن يكون <code>async def</code>: فيعمل حينها على حلقة أحداث خاصة به في خيط العامل (worker thread) ذاك، وليس على
+حلقة gateway أبدًا، كما في أمر slash الخاص بالإضافة. اقبل <code>**kwargs</code>: فقد تمرّر الإصدارات اللاحقة سياقًا أكثر. ويجب أن تكون قيمته المعادة
+قابلة للترميز بصيغة JSON، وهي <code>result</code> الاستدعاء. وأي استثناء، أو قيمة لا يستطيع JSON ترميزها، يجيب الاستدعاء
+بالخطأ <code>4001</code> وسببه <code>plugin_rpc_failed</code> ونص الاستثناء في <code>error.data.detail</code>. ويحجز الاستدعاء
+مسار طلبات ذلك العميل (request lane) إلى أن يعود، فاجعله قصيرًا: ابدأ العمل الطويل في خيط (thread)
+وأبلغ عن تقدّمه عبر <code>emit_to_session</code>.</li>
+<li><strong>يزيل إلغاء التحميل الدوال.</strong> فبمجرد تعطيل الإضافة أو إزالتها، تجيب دوالها بـ <code>-32601</code>
+كأي دالة غير معروفة.</li>
+<li><strong>تذهب أحداث الجلسة إلى مشاهدي تلك الجلسة فقط</strong>، عبر تدفق أحداثها: العملاء المتصلون الآن،
+ويعيد العميل الذي يعيد الاتصال تشغيلها (replay). ويجوز أن يكون <code>session_id</code> معرّف المحادثة أو معرّف وكيلها الحالي
+(يمنح الضغط الوكيل معرّفًا جديدًا)، لذا يمكن لأداة أو hook أن تمرّر <code>session_id</code> الذي تلقّته.
+و <code>payload</code> هو قاموس JSON. تعيد الدالة <code>True</code> عندما يتسلّم مشاهد حي الإطار، و <code>False</code> عندما
+لا يشاهد أي عميل أو لا تملك هذه العملية جلسة كهذه. وتبحث <code>ctx.emit_to_session</code> عن الجلسة في
+الملف الشخصي الخاص بإضافتك، وكذلك من خيط بدأته أنت. و <code>hermes_cli.plugin_events.emit_plugin_session_event(plugin_id, session_id, event, payload)</code>
+هي الاستدعاء نفسه للكود الذي لا يملك <code>ctx</code>؛ وتستخدم نطاق الملف الشخصي للمستدعي، لذا من خيطك الخاص على
+gateway يخدم عدة ملفات شخصية، استخدم <code>ctx.emit_to_session</code>.</li>
+<li><strong><code>plugins.isolation: host</code>:</strong> تعمل المعالجات في عملية مضيف الإضافات (plugin host process)، ويُحوَّل كلا استدعاءَي الإرسال إلى عملية gateway، ويُبحث عن الجلسة في الملف الشخصي للمضيف. وهناك يُرسَل <code>emit_plugin_session_event</code>
+بوصفه الإضافة التي أجرى كودها الاستدعاء: فيعيد <code>False</code> ولا يرسل شيئًا عندما لا يكون <code>plugin_id</code>
+معرّف تلك الإضافة نفسها أو يكون الكود من تحميل أُلغي لاحقًا (ومثله مهمة تُركت تعمل
+عبر إعادة تحميل)، وقد يفعل الشيء نفسه من خيط
+بدأته أنت (فقد لا يعرف المضيف أي إضافة يتبعها)، لذا استخدم <code>ctx.emit_to_session</code> هناك. وفي العملية نفسها (in-process) تأخذ الدالة المساعدة
+<code>plugin_id</code> كما أُعطي.</li>
+<li><strong>أين يعمل:</strong> على gateway يملك الجلسات (سلطة الجلسات session authority الخاصة به، كما في
+gateway المشترك <code>hermes gateway run</code> الذي تتصل به الواجهات الأمامية). أما الواجهة الخلفية التي لا تملك واحدة فتجيب
+عن الدالة بـ <code>-32601</code>. وفي عملية لا تملك واحدة (<code>hermes chat</code> أو cron أو
+عملية فرعية للحوسبة <code>dashboard.turn_isolation</code>) تعيد <code>emit_to_session</code> القيمة <code>False</code>.</li>
+<li><strong>اكتشفه أولًا.</strong> المالك الذي يخدم دوال الإضافات يدرج <code>plugin-rpc-v1</code> في
+ناتج <code>runtime.describe</code>، ضمن الحقل <code>capabilities</code>. ومعه تعني <code>-32601</code> أن دالة الإضافة تلك غير محمّلة (فالإضافة
+معطّلة أو غير مثبّتة أو لا تملك دالة بذلك الاسم). ودون <code>plugin-rpc-v1</code>، يجب ألا تفترض العملاء
+أن RPC الإضافات مدعوم (فقد يخدمه مالك أقدم رغم عدم إدراجه القدرة). ويصرّح العقد بفضاء الأسماء مرة واحدة هكذا
+<code>plugin.{plugin_id}.{name}</code> (<code>CanonicalRpcNamespaces</code> في TypeScript المولَّد،
+و <code>x-canonical-namespaces</code> في وثيقة OpenRPC): المعاملات كائن مفتوح مع <code>session_id</code> اختياري،
+والنتيجة هي أي JSON يعيده معالجك.</li>
+</ul>
+<p><strong>الأمان.</strong> تخضع دالة الإضافة للبوابة نفسها التي يخضع لها أمر slash الخاص بالإضافة على ذلك gateway: إذ يحتاج الاتصال
+إلى القدرة <code>session:control</code>، ويجب أن يجتاز الاستدعاء الذي يسمّي <code>session_id</code> تفويض تلك الجلسة
+(الملف الشخصي الصحيح، ومالك الجلسة المحلية، والمحادثة التي حلّت محلها غيرها للقراءة فقط).
+وبعد ذلك، يستطيع أي عميل صادق عليه gateway أن يستدعي أي دالة إضافة بأي معاملات. ولا يفحص Hermes
+المستدعين لكل دالة (<code>SECURITY.md</code> §2.6، القاعدة 4): فعامل دالة الإضافة كما تعامل أداة الإضافة، وتحقق من
+معاملاتها، ولا تُتح عبرها أبدًا أكثر من بيانات الإضافة نفسها وإجراءاتها.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="follow-the-users-self-learning-cadence-review_signals">اتبع وتيرة التعلّم الذاتي للمستخدم (<code>review_signals</code>)</h3>
+<p>بعد كل دور ناجح، يحمل <code>post_llm_call</code> القيمة <code>review_signals</code>: العدّادات التي تقف خلف مراجعة الذاكرة/المهارات الخلفية في Hermes نفسه (<code>skills.creation_nudge_interval</code> و <code>memory.nudge_interval</code>)، وهل حان موعد تلك المراجعة وهي مفعّلة في هذا الدور. ويمكن لإضافة لها عمل خاص بعد الدور (كتقييم المهارات التي لمسها الدور مثلًا) أن تعمل بالوتيرة نفسها التي ضبطها المستخدم أصلًا بدلًا من عدّ استدعاءات الأدوات بنفسها:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="77"></x-keep></div></div>
+<p>يُطلَق الـ hook قبل أن يقرر Hermes، وأعلام الاستحقاق (due flags) هي القيم التي يستخدمها ذلك القرار. المفاتيح ودلالاتها: <a href="/docs/user-guide/features/hooks#review_signals"><code>post_llm_call</code></a>. ولأداء ذلك العمل بالطريقة التي تؤدي بها مراجعة Hermes نفسه (نسخة خلفية من وكيل الجلسة بقائمة أدوات ضيقة)، اقرن الإشارة بـ <a href="/docs/developer-guide/plugin-llm-access#forking-the-sessions-own-agent-ctxfork_session"><code>ctx.fork_session</code></a>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="run-a-job-when-hermes-is-idle-ctxregister_idle_task">شغّل مهمة حين يكون Hermes خاملًا (<code>ctx.register_idle_task</code>)</h3>
+<p>تجريبي: قد يتغير التوقيع في إصدار لاحق (<a href="/docs/developer-guide/plugin-llm-access#idle-tasks-ctxregister_idle_task">التفاصيل</a>).</p>
+<p>بعض الأعمال لا دور تتعلق به: كإعادة تقييم بيانات إضافتك مرة في اليوم، أو اقتراح تنظيف، أو ضغط cache. تشغّله <code>ctx.register_idle_task</code> على المجدول نفسه الذي يعمل عليه <a href="/docs/user-guide/features/curator">curator</a> الخاص بالمهارات، ومن الأماكن نفسها (أعمال الصيانة الدورية لـ gateway لكل ملف شخصي يخدمه، وبدء CLI/TUI، ونبضة الصيانة في <code>hermes serve</code>):</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="78"></x-keep></div></div>
+<p>تعيد <code>register_idle_task(name, fn, *, interval_hours, min_idle_hours=2, first_run=&quot;defer&quot;)</code> القيمة <code>PluginRegistration</code> (أتلفها dispose لإيقاف الاستطلاع). وتعمل المهمة عندما:</p>
+<ul>
+<li>يكون المضيف خاملًا طوال <code>min_idle_hours</code> (تُعدّ أعمال الصيانة الدورية لـ gateway وبدء CLI خمولًا كاملًا، ويقيس <code>hermes serve</code> خمول المحادثة)؛</li>
+<li>تمرّ <code>interval_hours</code> (بحد أدنى 1) منذ آخر تشغيل لها. ويسجّل أول استطلاع «الآن» وينتظر فترة واحدة، كما يفعل curator، فلا يشغّل التثبيت أو التحديث المهمة فورًا أبدًا؛ أما <code>first_run=&quot;immediate&quot;</code> فيشغّلها في أول استطلاع خمول بدلًا من ذلك؛</li>
+<li>لا تكون موقوفة مؤقتًا (<code>hermes plugins idle-tasks &lt;plugin&gt; --pause &lt;task&gt;</code>)؛</li>
+<li>لا يكون أي تشغيل آخر لها جاريًا، في هذه العملية أو في عملية أخرى.</li>
+</ul>
+<p>تعمل <code>fn</code> على خيط خاص بها، في الملف الشخصي الذي سجّلها، ولا ينتظرها المضيف: يعود الاستطلاع فورًا، ولا يبدأ تشغيل ثانٍ للمهمة بينما أحدها جارٍ. اجعل التشغيل قصيرًا وآمنًا للتكرار: فعندما يتوقف gateway، لا يسجّل التشغيل الجاري شيئًا ويعمل مجددًا لاحقًا (<a href="/docs/developer-guide/plugin-llm-access#idle-tasks-ctxregister_idle_task">عقد الإيقاف shutdown contract</a>). ويُسجَّل الاستثناء في log ويُدوَّن بالقيمة <code>last_status: error</code> ولا يصل إلى المضيف أبدًا. وتعيش الحالة في مجلد بيانات الإضافة، <code>&lt;data dir&gt;/idle-tasks/&lt;name&gt;.json</code> (<code>last_run_at</code> و <code>run_count</code> و <code>paused</code> و <code>last_summary</code> و <code>last_status</code> و <code>last_error</code>)، فيجدول كل ملف شخصي نسخته الخاصة.</p>
+<p>لا توجد قدرة (capability) تتحكم في هذا: فالمجدول لا يستدعي إلا دالتك أنت. وأي شيء ذي صلاحيات خاصة تفعله تلك الدالة يمر عبر بوابته الخاصة (استدعاءات النموذج عبر <a href="/docs/developer-guide/plugin-llm-access#trust-gate">بوابة الثقة <code>ctx.llm</code></a>، وهكذا).</p>

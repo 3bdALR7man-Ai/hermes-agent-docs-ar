@@ -1,24 +1,59 @@
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="managing-plugins">إدارة الإضافات</h2>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="9"></x-keep></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="update-checks-and-provenance">فحوص التحديث وبيانات المصدر</h3>
-<p>يسجّل Hermes مصدر تثبيت Git والمراجعة في <code>.install-metadata.json</code>. تقارن التثبيتات المتتبَّعة غير المثبّتة عند مراجعة محددة قيمة HEAD البعيدة للمصدر المحفوظ، أو خلاصة <code>update_url</code> محفوظة ومطابقة. تظل التثبيتات المثبّتة عند مراجعة محددة كما هي. تحتاج الأدلة التي استنسختها بنفسك إلى <code>hermes plugins adopt NAME</code> قبل أن تصبح تثبيتات متتبَّعة. تتلقى الأدلة المنسوخة يدويًا أو التي انحرفت بيانات مصدرها إرشادات تشخيصية. يمكن لإضافات نقاط دخول pip الإبلاغ عن الإصدار المتاح للتوزيعة المالكة لها؛ ولا يحوّلها هذا الفحص إلى تثبيتات مُدارة عبر Git.</p>
+<p>يسجّل Hermes مصدر تثبيت Git والمراجعة (revision) في <code>.install-metadata.json</code>.
+تقارن التثبيتات المتتبَّعة غير المثبّتة عند مراجعة محددة قيمة HEAD البعيدة للمصدر المحفوظ، أو خلاصة
+<code>update_url</code> محفوظة ومطابقة. أما التثبيتات المثبّتة عند مراجعة محددة (Pinned) فتبقى كما هي. وتحتاج الأدلة التي استنسختها بنفسك
+إلى <code>hermes plugins adopt NAME</code> قبل أن تصبح تثبيتات متتبَّعة.
+ولا يُتتبَّع أبدًا دليل الإضافة الذي هو رابط إلى نسخة مسحوبة (checkout) في مكان آخر،
+لأن Hermes لا يغيّر ملفات خارج دليل الإضافات:
+اسحب التحديثات (pull) في تلك النسخة المسحوبة، واحذف الرابط لإزالة الإضافة.
+وتتلقى الأدلة المنسوخة يدويًا أو التي انحرفت بيانات مصدرها إرشادات تشخيصية.
+ويمكن لإضافات نقاط دخول pip الإبلاغ عن الإصدار المتاح للتوزيعة المالكة لها؛
+ولا يحوّلها هذا الفحص إلى تثبيتات مُدارة عبر Git.</p>
 <p><code>hermes plugins check-updates</code> يترك ملفات الإضافات دون تغيير. يعمل فحص gateway المجدول عند حلول موعد <code>plugins.auto_update_check_hours</code>: القيمة الافتراضية 24 ساعة، و <code>0</code> يعطّله. يتوفر إيصال الفحص عبر <code>hermes pm status</code> وعرض حالة المزامنة في Desktop. ليس هذا حدًا صارمًا لمرة واحدة يوميًا إذا ضبطت فاصلًا مختلفًا.</p>
 <p>ينفّذ <code>hermes plugins update</code> دون اسم الفحص نفسه ويسرد
 الإضافات التي يمكنه نقلها: عمليات التثبيت من الكتالوج (تُعاد تثبيتها على
 commit الكتالوج الذي روجع) وعمليات تثبيت Git المتتبَّعة (يُجرى لها pull). ويسمّي كل إضافة يتخطاها
-وسبب ذلك: مثبّتة عند مراجعة محددة، أو تحتاج إلى إصلاح، أو حالتها مجهولة، أو توزيعة pip لا
+وسبب ذلك: مثبّتة عند مراجعة محددة، أو محجوزة عبر <code>--ref</code>، أو تحتاج إلى إصلاح، أو حالتها مجهولة، أو توزيعة pip لا
 يرقّيها Hermes. وفي الطرفية يسأل مرة واحدة، ثم يحدّث كل إضافة عبر
 المسار نفسه لـ <code>hermes plugins update NAME</code>، فتظل الإمكانيات الجديدة وتوسيع
 تثبيت الكتالوج ونتائج الفحص تطلب موافقتك لكل إضافة على حدة. ولا يوقف إخفاق واحد
 بقية التحديثات؛ ويسرد الملخص ما حُدِّث وما كان محدَّثًا بالفعل
 وما فشل مع سببه (رمز الخروج 1 إذا فشل أي منها). وبلا طرفية
 يطبع القائمة ولا يحدّث شيئًا ما لم تمرّر <code>--yes</code>؛ ومع <code>--yes</code>
-تفشل مطالبات الموافقة بإغلاق آمن كما في أي تحديث غير تفاعلي
+تفشل مطالبات الموافقة بإغلاق آمن (fail closed) كما في أي تحديث غير تفاعلي
 (تبقى الإمكانيات الجديدة غير ممنوحة، ولا يُطبَّق توسيع تثبيت الكتالوج).</p>
-<p>افتراضيًا، لا تُحدَّث الإضافات إلا عند تشغيل <code>hermes plugins update</code>. ويتيح ضبط
-<code>plugins.auto_apply: true</code> تحديث إضافات Git المتتبَّعة دون إشراف.
-يستخدم المساران فحص أمان التحديث. ولا يدير التطبيق التلقائي (auto-apply) الصفوف المثبّتة
-عند مراجعة محددة، أو اليدوية، أو المنحرفة، أو التابعة لتوزيعات pip.</p>
+<p>افتراضيًا، لا تُحدَّث الإضافات إلا عند تشغيل <code>hermes plugins update</code>. ويتيح تفعيل
+التحديث التلقائي (<code>plugins.auto_apply: true</code>) للفحص المجدول في الـ gateway
+أن يطبّق من تلقاء نفسه عمليات إعادة التثبيت من الكتالوج وعمليات pull لتثبيتات Git المتتبَّعة نفسها. ويستخدم المساران
+فحص أمان التحديث، ولا يقبل التحديث غير المراقَب أبدًا توسيعًا لتثبيت الكتالوج أو لتحديث Git
+(أدوات جديدة، أو hooks، أو إمكانيات) ولا إمكانيات جديدة ولا حكم فحص «تنبيه» (caution) على تحديث Git: فهذه
+تنتظر أن تشغّل التحديث بنفسك. (أما إعادة التثبيت من الكتالوج فتقبل حكم «تنبيه»،
+لأن مراجعًا قرأ ذلك التثبيت عند إدراجه في الكتالوج.)
+ولا يدير التحديث التلقائي الصفوف المثبّتة عند مراجعة محددة، أو اليدوية، أو المنحرفة، أو التابعة لتوزيعات pip،
+ولا إضافة كتالوج ثبّتها باستخدام <code>--ref</code> عند commit غير تثبيت الكتالوج الخاص بها:
+فهذه تبقى على الـ commit الذي اخترته إلى أن تسمّيها صراحةً
+(<code>hermes plugins update &lt;name&gt;</code>)؛ وكل عملية «تحديث الكل» (Update all)، بما فيها <code>hermes plugins update</code>
+دون اسم، تتخطاها. وإذا كان <code>--ref</code> مساويًا لتثبيت الكتالوج فإنه يُسجَّل
+كتثبيت كتالوج عادي، فينقله التحديث التلقائي مع الكتالوج. ويعمل على thread الصيانة الخاص بالـ gateway، فلا
+يؤخر أبدًا بدء أي جلسة، ويكلّف الفحص دون اتصال تحذيرًا واحدًا.
+تُحمَّل الشيفرة التي يحدّثها الفحص المجدول في الجلسات الجديدة؛ أما الجلسة الجارية فتحتفظ
+بالشيفرة التي استوردتها بالفعل. والإعداد خاص بكل profile.</p>
+<p>المفتاح نفسه وإجراء «Update all» متاحان على كل واجهة:</p>
+<table><thead><tr><th>الواجهة</th><th>Update all</th><th>Auto-update</th></tr></thead><tbody><tr><td>CLI</td><td><code>hermes plugins update</code></td><td><code>hermes plugins auto-update [on|off]</code></td></tr><tr><td>المحادثة (CLI الكلاسيكي و TUI)</td><td><code>/plugins update</code></td><td><code>/plugins auto-update [on|off]</code></td></tr><tr><td>تطبيق Desktop</td><td>تبويب Plugins، <strong>Update all</strong></td><td>تبويب Plugins، مفتاح <strong>Auto-update</strong></td></tr><tr><td>لوحة التحكم على الويب (Web dashboard)</td><td>صفحة Plugins، <strong>Update all</strong></td><td>صفحة Plugins، مفتاح <strong>Auto-update</strong></td></tr></tbody></table>
+<p>يحدّث كلٌّ من <code>/plugins update</code> وDesktop ولوحة التحكم دون سؤال لكل إضافة على حدة،
+لذا تُدرَج الإضافة التي تحتاج إلى مراجعة (توسيع تثبيت أو تحديث Git، أو حكم فحص «تنبيه» لتحديث Git) بوصفها
+«needs review» دون تغيير أي شيء؛ حدّثها بالاسم لمراجعتها.
+ويُعاد تحميل كل إضافة تحدّثها هذه الواجهات فورًا، كما يحدث عند التحديث من إجراء Update
+الخاص بالإضافة نفسها: فتصل خوادم MCP والمهارات الخاصة بها إلى المحادثات المفتوحة الآن، وتُحمَّل
+أدوات Python الخاصة بها في الجلسات الجديدة. ولا يعمل تحديثان
+للإضافة نفسها في وقت واحد أبدًا: فيُرفض الثاني
+ولا يغيّر شيئًا.</p>
+<p>يمكن لـ <code>hermes update</code> نقل تثبيتات الكتالوج. وتبقى إضافات الكتالوج المثبّتة على
+تثبيتها القديم إلى أن تُحدَّث، لذا يسمّيها التحديث لكل profile ويطلب
+من الـ gateway الخاص بذلك الـ profile أن يفحص مجددًا عند نبضته التالية (فيطبّقها
+إذا كان التحديث التلقائي مفعّلًا).</p>
 <p>إذا غيّر manifest عنوان <code>update_url</code> أو أضافه، يرفض Hermes العنوان الجديد حتى توافق عليه باستخدام <code>hermes plugins trust-update-url NAME</code>. هذا فحص لمصدر الخلاصة، وليس sandbox يحمي من كود إضافة موثوق بها بالفعل.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="dependency-preparation-and-preservation">تجهيز الاعتماديات والحفاظ عليها</h3>
 <p>لتثبيت اعتماديات Python خطوة منفصلة للموافقة/القبول. الخيار <code>plugins install --enable</code> لا يتجاوزها. قد يترك رفض تثبيت الاعتماديات أو إجراؤه دون تفاعل الإضافة مثبّتة لكن معطّلة. لاعتماديات Node sidecar مطالبة منفصلة، وتظل محلية للإضافة.</p>
@@ -38,11 +73,11 @@ Python الخلفي، أو <strong>إضافة سطح مكتب</strong> — وا�
 الروابط العميقة لا تثبّت تلقائيًا أبدًا، وتثبيتات إضافات الوكيل تمر عبر نفس
 <a href="#install-time-security-scanning">فحص الأمان وقت التثبيت</a> كما في
 <code>hermes plugins install</code>.</p>
-<p>المستودعات الهجينة (نصفا وكيل + سطح مكتب في مستودع واحد) تستخدم رابطًا واحدًا ومربع
-حوار واحد. يمكن الوصول إلى نفس النافذة المنبثقة دون رابط عبر <strong>Capabilities →
-Plugins → Install from Git</strong>. روابط <code>hermes://plugin-agent/…</code> و
-<code>hermes://plugin-desktop/…</code> القديمة تُوجَّه إلى نفس مربع الحوار. في إصدارات التطوير
-(<code>npm run dev</code>) المخطط هو <code>hermes-dev://</code>.</p>
+<p>تستخدم المستودعات الهجينة (نصفا وكيل + سطح مكتب في مستودع واحد) رابطًا واحدًا ومربع
+حوار واحدًا. ويمكن الوصول إلى النافذة نفسها دون رابط عبر <strong>Capabilities →
+Plugins → Install from Git</strong>. وتُوجَّه روابط <code>hermes://plugin-agent/…</code> و
+<code>hermes://plugin-desktop/…</code> القديمة إلى مربع الحوار نفسه. وفي إصدارات التطوير
+(<code>pnpm run dev</code>) يكون المخطط (scheme) هو <code>hermes-dev://</code>.</p>
 <p>لا تحتاج المواقع إلى أي SDK — تكفي وصلة عادية:</p>
 <div class="language-html codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="11"></x-keep></div></div>
 <p>لخواديم MCP صيغة رابط مماثلة — راجع
@@ -69,12 +104,12 @@ TTY يكمل التثبيت، لكن الإمكانيات المُعلَنة <em
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="13"></x-keep></div></div>
 <p>معرّفات الإمكانيات تُطابق واحدًا لواحد بوابات الإعدادات القديمة لكل ميزة، والتي تظل
 تعمل لكنها <strong>مُهملة (deprecated)</strong> لصالح تدفق الموافقة:</p>
-<table><thead><tr><th>الإمكانية</th><th>المفتاح القديم (<code>plugins.entries.&lt;id&gt;.…</code>)</th></tr></thead><tbody><tr><td><code>tools.override</code></td><td><code>allow_tool_override</code></td></tr><tr><td><code>llm.provider_override</code></td><td><code>llm.allow_provider_override</code></td></tr><tr><td><code>llm.model_override</code></td><td><code>llm.allow_model_override</code></td></tr><tr><td><code>llm.agent_id_override</code></td><td><code>llm.allow_agent_id_override</code></td></tr><tr><td><code>llm.profile_override</code></td><td><code>llm.allow_profile_override</code></td></tr><tr><td><code>llm.task_override</code></td><td><code>llm.allow_task_override</code></td></tr><tr><td><code>gateway.platform_actions</code></td><td><code>allow_platform_actions</code></td></tr></tbody></table>
+<table><thead><tr><th>الإمكانية</th><th>المفتاح القديم (<code>plugins.entries.&lt;id&gt;.…</code>)</th></tr></thead><tbody><tr><td><code>tools.override</code></td><td><code>allow_tool_override</code></td></tr><tr><td><code>llm.provider_override</code></td><td><code>llm.allow_provider_override</code></td></tr><tr><td><code>llm.model_override</code></td><td><code>llm.allow_model_override</code></td></tr><tr><td><code>llm.agent_id_override</code></td><td><code>llm.allow_agent_id_override</code></td></tr><tr><td><code>llm.profile_override</code></td><td><code>llm.allow_profile_override</code></td></tr><tr><td><code>llm.task_override</code></td><td><code>llm.allow_task_override</code></td></tr><tr><td><code>gateway.platform_actions</code></td><td><code>allow_platform_actions</code></td></tr><tr><td><code>llm.side_question</code></td><td>—</td></tr><tr><td><code>conversation.cards</code></td><td>—</td></tr></tbody></table>
 <p>تكون البوابة مفتوحة عندما <em>إما</em> تُمنَح الإمكانية <em>أو</em> يُضبَط المفتاح القديم —
-تستمر الإعدادات الحالية بالعمل دون تغيير.
-ولا يملك <code>llm.side_question</code> مفتاحًا قديمًا: فلا يُفتح إلا إذا أُعلن عنه
-ومُنح عبر مسار الموافقة.</p>
-<div class="theme-admonition theme-admonition-warning admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="32"></x-keep></span>ليست sandbox</div><div class="admonitionContent_BuS1"><p>الإمكانيات هي <strong>طبقة موافقة وتدقيق</strong>، وليست عزلًا. الإضافات تعمل ككود
+فتستمر الإعدادات الحالية بالعمل دون تغيير.
+أما <code>llm.side_question</code> و<code>llm.session_fork</code> و<code>conversation.cards</code> فلا مفتاح قديمًا لها: وتُفتح كلٌّ منها
+فقط إذا أُعلن عنها ومُنحت عبر مسار الموافقة.</p>
+<div class="theme-admonition theme-admonition-warning admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="35"></x-keep></span>ليست sandbox</div><div class="admonitionContent_BuS1"><p>الإمكانيات هي <strong>طبقة موافقة وتدقيق</strong>، وليست عزلًا. الإضافات تعمل ككود
 Python عادي داخل العملية نفسها: إضافة خبيثة يمكن أن تتجاهل كل بوابة هنا.
 منح إمكانية هو إعلان ثقة بمؤلف الإضافة — وليس
 تدقيقًا للكود، ولم يراجع Hermes كود الإضافة. ثبّت فقط
@@ -100,7 +135,7 @@ Python عادي داخل العملية نفسها: إضافة خبيثة يمك
 <em>يضبط</em> تفاعل البوت (Bot API يستبدل تفاعل بوت سابق بدلًا من
 تكديسه). كل إجراء — مسموح أو مرفوض — يُكتَب في السجل مع
 معرّف الإضافة، والفعل، والمنصة، والنتيجة.</p>
-<div class="theme-admonition theme-admonition-warning admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="33"></x-keep></span>ملاحظة أمنية</div><div class="admonitionContent_BuS1"><p>إجراءات المنصة هي <strong>صلاحية إرسال رسائل باسم البوت</strong>: إضافة ممنوحة
+<div class="theme-admonition theme-admonition-warning admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="36"></x-keep></span>ملاحظة أمنية</div><div class="admonitionContent_BuS1"><p>إجراءات المنصة هي <strong>صلاحية إرسال رسائل باسم البوت</strong>: إضافة ممنوحة
 يمكنها التفاعل وإعادة تسمية سلاسل المحادثات في أي محادثة يستطيع بوت gateway الوصول إليها، وليس فقط
 المحادثة التي شغّلت الـ hook. امنح <code>gateway.platform_actions</code> فقط للإضافات
 التي تثق بها، وفضّل الإضافات التي توثّق بدقة الإجراءات التي تتخذها.
@@ -123,7 +158,7 @@ Python عادي داخل العملية نفسها: إضافة خبيثة يمك
 يثبّت تثبيتًا مخصصًا.</p>
 <p>راجع <a href="/docs/user-guide/features/plugin-catalog">كتالوج الإضافات</a> لنموذج الثقة الكامل، وCI
 القبول، وسير عمل التقديم.</p>
-<div class="theme-admonition theme-admonition-warning admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="34"></x-keep></span>مُدرَج في الكتالوج ≠ مُدقَّق</div><div class="admonitionContent_BuS1"><p>وجود مدخلة في الكتالوج يعني أن بيانات المدخلة الوصفية والإمكانيات
+<div class="theme-admonition theme-admonition-warning admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="37"></x-keep></span>مُدرَج في الكتالوج ≠ مُدقَّق</div><div class="admonitionContent_BuS1"><p>وجود مدخلة في الكتالوج يعني أن بيانات المدخلة الوصفية والإمكانيات
 المُعلَنة رُوجِعَت عند القبول — <strong>وهذا ليس تدقيقًا للكود</strong>. التثبيت
 لا يزال يمر عبر تدفق الموافقة العادي (تثبيت الإضافات مُعطَّل افتراضيًا،
 والتفعيل خطوة صريحة، وحقوق تجاوز الأداة تتطلب منحًا

@@ -135,7 +135,17 @@
 <p>المسار (توفّر Nous المجدول المُدار؛ ولا يحتفظ الوكيل بأي
 بيانات اعتماد للمجدول):</p>
 <div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="2"></x-keep></div></div>
-<p>الإعدادات (كلها غير سرية؛ وفي الوكلاء المستضافين تضبطها Nous عند التجهيز):</p>
+<p>في النسخ المستضافة (hosted) يصل هذا الاستدعاء إلى لوحة التحكم، فتمرّره بدورها إلى
+gateway عبر socket التحكم المحلي الخاص بالـ gateway (الفعل <code>cron-fire</code>،
+<code>gateway/cron_fire.py</code>)، فتظل المهام المجدولة تنطلق حتى مع تعطيل قناة
+خادم API. لا يقبل هذا الفعل عمليات الإطلاق إلا للمجدول (scheduler) الذي بدأه
+الـ gateway فعلًا (وهو في المضيف متعدد الـ profiles المؤقّت المدمج الذي
+لا يقبل إطلاقًا خارجيًا)، ويسلّم إطلاق الـ profile الثانوي عبر
+بوت ذلك الـ profile نفسه، ويحتسب كل عملية إطلاق عملًا قيد التنفيذ من لحظة قبولها حتى
+انتهاء تشغيلها، فينتظر تفريغ الإيقاف (shutdown drain) أي إطلاق ما زال
+قيد الاستحواذ.</p>
+<p>الإعدادات (كلها غير سرية؛ في الوكلاء المستضافين تضبطها Nous وقت التهيئة، في ملف
+<code>config.yaml</code> الموجود في مجلد Hermes الرئيسي الجذري، ويقرأ كل profile مفاتيح <code>cron.chronos.*</code> من هناك):</p>
 <table><thead><tr><th>المفتاح</th><th>المعنى</th></tr></thead><tbody><tr><td><code>cron.provider</code></td><td><code>chronos</code> للتفعيل (القيمة الفارغة = المؤقّت المدمج)</td></tr><tr><td><code>cron.chronos.portal_url</code></td><td>عنوان URL الأساسي لـ Nous (للتجهيز + جهة إصدار fire-token)</td></tr><tr><td><code>cron.chronos.callback_url</code></td><td>عنوان URL الأساسي العام الخاص بالـ gateway نفسه لاستقبال عمليات الإطلاق الواردة</td></tr><tr><td><code>cron.chronos.expected_audience</code></td><td>الجمهور (audience) المتوقَّع في fire-token الخاص بهذا الوكيل</td></tr><tr><td><code>cron.chronos.nas_jwks_url</code></td><td>مجموعة المفاتيح المستخدمة للتحقق من fire-token الوارد</td></tr></tbody></table>
 <p>إذا كانت إعدادات Chronos خاطئة أو لم يكن الوكيل مسجّل الدخول إلى Nous،
 تعود <code>resolve_cron_scheduler()</code> إلى المؤقّت المدمج (مع تسجيل تحذير) —

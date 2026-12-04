@@ -1,7 +1,7 @@
 <header><h1>التحديث &amp; إلغاء التثبيت</h1></header>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="updating">التحديث</h2>
 <p>اختر طريقة التحديث للتثبيت الجاري تشغيله:</p>
-<table><thead><tr><th>التثبيت</th><th>طريقة التحديث</th></tr></thead><tbody><tr><td>نسخة مصدر مسحوبة مُدارة</td><td><code>hermes update</code> أو مسار تسليم التحديث في Desktop المبني من المصدر.</td></tr><tr><td>MSIX مثبّت جانبيًا في Windows</td><td>عنصر Update في Desktop و Windows App Installer.</td></tr><tr><td>حزمة Microsoft Store</td><td>تحديثات Microsoft Store.</td></tr><tr><td>تطبيق macOS مُحزّم</td><td>عنصر Update في Desktop عبر <code>electron-updater</code>.</td></tr><tr><td>صورة Docker</td><td>اسحب الصورة المختارة وأعد إنشاء الحاوية مع تركيب البيانات نفسه.</td></tr><tr><td>Nix</td><td>حدّث flake/profile وأعد البناء.</td></tr><tr><td>Termux APT</td><td><code>pkg update</code> ثم <code>pkg upgrade hermes-agent</code>.</td></tr></tbody></table>
+<table><thead><tr><th>التثبيت</th><th>طريقة التحديث</th></tr></thead><tbody><tr><td>نسخة مصدر مسحوبة مُدارة</td><td><code>hermes update</code> أو مسار تسليم التحديث في Desktop المبني من المصدر.</td></tr><tr><td>MSIX مثبّت جانبيًا في Windows</td><td>عنصر Update في Desktop و Windows App Installer.</td></tr><tr><td>حزمة Microsoft Store</td><td>تحديثات Microsoft Store.</td></tr><tr><td>تطبيق macOS مُحزّم</td><td>عنصر Update في Desktop عبر <code>electron-updater</code>.</td></tr><tr><td>حزمة AppImage المضمّنة على Linux</td><td>زر Update في تطبيق Desktop، عبر <code>electron-updater</code> (<code>AppImageUpdater</code>).</td></tr><tr><td>صورة Docker</td><td>اسحب الصورة المختارة وأعد إنشاء الحاوية مع تركيب البيانات نفسه.</td></tr><tr><td>Nix</td><td>حدّث flake/profile وأعد البناء.</td></tr><tr><td>Termux APT</td><td><code>pkg update</code> ثم <code>pkg upgrade hermes-agent</code>.</td></tr></tbody></table>
 <p><code>hermes update</code> لا يعيد كتابة ملفات التطبيق المملوكة للحزمة. يدير PM
 الاعتماديات، لا توزيع التطبيق: يُعدّ <code>hermes pm update</code> أمرًا للمشرفين
 لتحديث الإصدارات المثبّتة، وليس محدّثًا بديلًا للتطبيق.</p>
@@ -36,19 +36,76 @@ GitHub منشور يحمل <code>vX.Y.Z</code> (لا مسودة ولا إصدا�
 ولا تتأثر تثبيتات Windows Store و MSIX و desktop المُحزَّم؛ فقناتها
 مدمجة في الحزمة (انظر أدناه).</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="bundled-desktop-updates">تحديثات Desktop المُحزّم</h3>
-<p>في Windows، يفحص التطبيق المثبّت جانبيًا مصدر App Installer المسجّل. ينزّل Apply
-واصف <code>.appinstaller</code> قبل إيقاف backends المملوكة للتطبيق،
-ويفتح الملف المحلي ثم يخرج حتى يستبدل Windows الحزمة.
-يحاول عامل انتظار منفصل إعادة الإطلاق تلقائيًا بعد تغير إصدار الحزمة.
-يؤدي فشل تسجيل عامل الانتظار إلى تحذير يطلب إعادة الفتح يدويًا.</p>
-<p>في macOS، ينزّل Apply تحديث ZIP وينتظر قبول Squirrel.Mac
-للتطبيق الموقّع قبل إيقاف backends. مسار Apply وحده يطلب التثبيت
-وإعادة الإطلاق. لا يثبّت الخروج العادي تنزيلًا معلّقًا.
-تُبقي إخفاقات التنزيل أو التحقق backends تعمل.</p>
+<p>تتطلب حزم Desktop المعبّأة <strong>macOS 13 Ventura أو أحدث على Apple Silicon
+(<code>arm64</code>)</strong> (<code>Hermes Agent.app</code>)، أو <strong>Windows 11 الإصدار 22H2 أو أحدث (<code>10.0.22621.0</code>)</strong>،
+بمعمارية x64 أو ARM64 (حزمة MSIX من Microsoft Store و <code>.appinstaller</code> على حد سواء)، أو <strong>Linux</strong>
+بصيغة AppImage على <strong>Ubuntu 22.04 / Debian 12 (<code>glibc 2.35+</code>)</strong> لمعمارية <code>x86_64</code> (وتحتاج محركات
+الاستدلال المحلية CUDA/ROCm إلى <code>glibc 2.38+</code>) أو <strong>Ubuntu 24.04 / Debian 13
+(<code>glibc 2.39+</code>)</strong> لمعمارية <code>arm64</code>. أما أجهزة Mac ذات معالجات Intel، و macOS 12 أو الأقدم، وأنظمة
+Linux الأقدم أو القائمة على musl فتستخدم CLI / المُثبّت المصدري (<code>install.sh</code>)؛ وتستخدم أنظمة Windows 10
+و Windows 11 الأقدم من 22H2 الملف <code>install.ps1</code> أو
+<a href="/docs/user-guide/windows-wsl-quickstart">WSL2</a>.</p>
+<p>في Windows، يفحص التطبيق المثبّت جانبيًا (sideload) مصدر App Installer المسجَّل. يُنزّل Apply
+واصف <code>.appinstaller</code> ويجهّز حزمة MSIX مسبقًا قبل
+إيقاف backends المملوكة للتطبيق، ثم يسلّم الأمر إلى Windows ليسجّل النسخة
+المحدّثة ويعيد إطلاقها. ويحاول عامل انتظار منفصل إعادة الإطلاق تلقائيًا بعد
+تغيّر إصدار الحزمة. ويؤدي فشل تسجيل عامل الانتظار إلى تحذير
+يطلب إعادة الفتح يدويًا.</p>
+<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="background-update-pre-staging">التجهيز المسبق للتحديث في الخلفية</h4>
+<p>في عمليات التثبيت عبر Linux AppImage و macOS Squirrel/Zip و Windows <code>.appinstaller</code> MSIX،
+ينزّل Hermes التحديثات المتاحة ويجهّزها مسبقًا في
+الخلفية افتراضيًا بينما يبقى التطبيق قابلًا للاستخدام، ولا يعيد التشغيل
+من تلقاء نفسه أبدًا. وعند اكتمال التجهيز يتحول زر التحديث من <strong>Update now</strong> إلى
+<strong>Restart to update</strong>. أما التثبيتات عبر Microsoft Store والنسخ المسحوبة من المصدر فلا تستخدم
+التجهيز المسبق في الخلفية.</p>
+<p>للانسحاب من هذا السلوك (وتأجيل التنزيل والتجهيز إلى أن تنقر <strong>Update now</strong>)،
+عطّل <strong>Settings → About → Prepare updates in the background</strong>، أو اضبط
+<code>&quot;backgroundPrestage&quot;: false</code> في <code>updates.json</code> داخل مجلد <code>userData</code> الخاص بـ Electron
+في تطبيق Desktop (القيمة الافتراضية للإعداد <code>true</code> عند حذفه).</p>
+<p>في macOS، ينزّل Apply ملف ZIP الموقَّع للتحديث وينتظر أن يقبل Squirrel.Mac
+التطبيق الموقَّع قبل إيقاف backends. ولا يطلب التثبيت وإعادة الإطلاق إلا مسار
+Apply هذا. أما الإنهاء العادي للتطبيق فلا يثبّت تنزيلًا معلّقًا.
+وتبقى backends قيد التشغيل عند فشل التنزيل أو التحقق.</p>
+<p>في Linux، تفحص بنى AppImage خلاصة القناة الخاصة بها (<code>releases/linux/&lt;channel&gt;/&lt;channel&gt;-linux{,-arm64}.yml</code>)
+عبر <code>electron-updater</code> (<code>AppImageUpdater</code>). يتحقق Apply أولًا من أن مجلد
+AppImage قابل للكتابة؛ فإن لم يكن كذلك يتوقف Apply ويطلب منك تنزيل
+AppImage الجديد واستبدال الملف بنفسك. وإلا فإنه ينزّل التحديث
+(تنزيلًا تفاضليًا (differential) مقابل blockmap المضمّنة في AppImage عندما يذكر
+مدخل الخلاصة <code>blockMapSize</code>، وإلا، أو إذا فشل ذلك، الصورة الكاملة)، ويوقف backends
+المملوكة للتطبيق، وينقل AppImage الجديد إلى المجلد نفسه، ويعيد الإطلاق إلى
+النسخة الجديدة (التي تفكّ، عند تشغيلها من نقطة FUSE، حزمة <code>agent-payload</code> الخاصة بها
+في مجلد جديد <code>$XDG_DATA_HOME/hermes/bundles/&lt;version&gt;-&lt;commit&gt;-&lt;build time&gt;/</code>
+وتحدّث روابط CLI). ويفسح اسم الملف المرقَّم بإصدار مثل
+<code>HermesBundled-&lt;version&gt;-linux-x86_64.AppImage</code> المجال لاسم ملف
+النسخة الجديدة، ويُحذف الملف القديم بمجرد وضع الجديد في مكانه؛ أما اسم الملف
+الذي لا يحمل رقم إصدار فيُبقى كما هو.
+ولا يثبّت الإنهاء العادي للتطبيق تنزيلًا معلّقًا، وتُستبدل البنى المحلية التي ليس فيها
+عنوان URL للخلاصة مدمجًا وقت البناء خارجيًا.</p>
 <p>تستخدم حزم Store المتجر بدل أي من موجزي التثبيت الجانبي. يجب ألا يُفسَّر
 فحص تحديث معطوب أو غير متاح بأنه &quot;already up to date&quot;.
 يُحدَّث التطبيق وبيئة التشغيل الأساسية المضمّنة معه معًا؛ وتبقى بيانات المستخدم
 خارج الحزمة. راجع <a href="/docs/user-guide/desktop#install">تثبيت Desktop</a>.</p>
+<p><strong>أحجام التنزيل وتوقيت التحديث:</strong> ينقسم زمن التحديثات المضمّنة إلى زمن
+تنزيل عبر الشبكة (يعتمد على اتصالك) وزمن
+التحقق المحلي والاستبدال. الأحجام أدناه تقريبية وتتغير بين الإصدارات:</p>
+<ul>
+<li><strong>macOS:</strong> يبلغ حجم التثبيت الجديد عبر DMG نحو 948 MB، ويؤدي اختيار <strong>Update</strong> في
+التطبيق إلى تنزيل ملف ZIP الموقَّع للتحديث (نحو 983 MB كاملًا). وبعد انتهاء تنزيل
+ملف ZIP، يستغرق فكّ Squirrel.Mac والتحقق من توقيع الشيفرة واستبدال الحزمة
+نحو <strong>50 ثانية</strong> على Apple Silicon (قيست على جهاز M4 Mac)
+قبل أن يعيد التطبيق الإطلاق.</li>
+<li><strong>Windows:</strong> تتراوح حزم MSIX الكاملة لكل معمارية بين نحو 1.89 GB (ARM64) و
+نحو 2.86 GB (x64). وتنزّل Windows App Installer و Microsoft Store
+معمارية جهازك وحدها وتطبّقان تحديثات كتل تفاضلية بين الإصدارات،
+لذا تكون التنزيلات التراكمية عادةً أصغر من التثبيت الجديد، يليها
+نشر الحزمة محليًا.</li>
+<li><strong>Linux (AppImage):</strong> تبلغ أحجام AppImage الكاملة نحو 1.88 GiB (<code>x86_64</code>) ونحو 1.72 GiB
+(<code>arm64</code>). وتنزّل التحديثات داخل التطبيق الكتل المتغيّرة فقط، باستخدام طلبات HTTP range
+مقابل blockmap المضمّنة في AppImage، عندما يذكر مدخل الخلاصة
+<code>blockMapSize</code>؛ وإلا، أو إذا فشل ذلك التنزيل، فإنها تجلب الصورة
+الكاملة. ويلي كلًّا منهما نسخ حمولة (payload) البنية الجديدة إلى <code>$XDG_DATA_HOME/hermes/bundles/</code>
+عند أول تشغيل لها مركّبةً عبر FUSE.</li>
+</ul>
 <p>حزمتا Desktop المستقرة و canary تطبيقان منفصلان. لا يستبدل تثبيت canary
 stable، بما في ذلك على Windows مع MSIX. يحتفظ كل تطبيق
 بحالة Desktop الخاصة به ويتحدّث ضمن القناة المدمجة في بنيته؛
@@ -80,11 +137,11 @@ canary التنبيه المعلّق لـ stable. يظل مخطط URL <code>herm
 <ol>
 <li><strong>لقطة ما قبل التحديث (snapshot)</strong> — يحفظ Hermes ملفات حالة مختارة لكل profile في دليل <code>state-snapshots/</code> الخاص به. تشمل بيانات الاقتران ومهام cron و <code>config.yaml</code>، و <code>.env</code> و <code>auth.json</code>. تتجاوز اللقطات السريعة التلقائية الملفات الفردية الأكبر من 1 GiB. يختار <code>updates.pre_update_backup</code> <code>quick</code> افتراضيًا، و <code>full</code> أو <code>off</code>. تستخدم الأرشيفات الكاملة <a href="/docs/reference/faq#hermes-backup-vs-hermes-profile-export">استثناءات النسخ الاحتياطي</a>. يستخدم التعافي <a href="/docs/user-guide/checkpoints-and-rollback">اللقطات والتراجع</a>. تستعيد اللقطات السريعة ملفات الحالة، لا كود التطبيق. اللقطة بأفضل جهد: إذا فشلت، يطبع التحديث تحذير <code>⚠ Pre-update snapshot FAILED</code> ويتابع، ويسجّل الإيصال <code>pre_update_backup</code> كخطوة فاشلة (أما اختيار <code>off</code>/<code>--no-backup</code> عمدًا فيُسجَّل ضمن تجاوزات الإيصال مع سببه بدل ذلك).</li>
 <li><strong>تحديث الكود</strong> — يطبّق branch المصدر المضبوط أو وسم الإصدار المستقر ويحدّث submodules. في Linux و macOS تُوقَف كل gateway تعمل من هذا التثبيت مؤقتًا قبل أول تغيير في النسخة مباشرةً (راجع <a href="#gateway-downtime-during-an-update">انقطاع gateway أثناء التحديث</a>)؛ التحديث الذي لا يملك شيئًا لتطبيقه أو يفشل قبل تغيير النسخة لا يوقف شيئًا.</li>
-<li><strong>التحقق من صحة الصياغة بعد السحب + التراجع التلقائي</strong> — بعد السحب، يُصرّف Hermes الملفات الحرجة التسعة التي يستوردها كل استدعاء لـ <code>hermes</code> عند البدء. إذا فشل تحليل أي منها (مثل علامة تعارض دمج متبقية أو ملف اقتُطع بالخطأ)، يتراجع Hermes عن التثبيت حتى تبقى الـ shell قابلة للإقلاع: يعيد النسخة إلى commit الذي كانت عليه قبل السحب (<code>git reset --hard &lt;pre-pull-sha&gt;</code>)، أو عندما حوّل التحديث نسخة detached أو branch ميزات معلّقًا، يعود إليه باستخدام <code>git checkout --detach &lt;sha&gt;</code> / <code>git checkout &lt;branch&gt;</code> (الـ branch الذي يتعذّر سحبه مجددًا يُستعاد detached عند commit نفسه). أعد تشغيل <code>hermes update</code> بمجرد وصول الإصلاح إلى المستودع الأصلي (upstream).</li>
-<li><strong>تجهيز الاعتماديات</strong> — يوفّر PM الأدوات المطلوبة ويجهّز بيئة Python كاملة من ملف lock الجديد والإضافات (extras) الحالية ومتطلبات الإضافات (plugins) المفعّلة. ويتحقق من هذه البيئة قبل نشر اختياره. لا تتسبب أي إضافة في فشل التحديث. فالإضافة التي لم تعد تلائم النواة الجديدة تُنقَل من <code>plugins.enabled</code> إلى <code>plugins.disabled</code> في كل profile يفعّلها. ويحتفظ مزوّد الذاكرة باختيار <code>memory.provider</code>؛ وما دامت الإضافة معطّلة يستخدم Hermes الذاكرة المدمجة ويذكر ذلك عند بدء التشغيل وفي <code>hermes memory status</code> وفي <code>hermes doctor</code>. ويشمل ذلك <code>requires-python</code> الذي يستبعد Python الخاص بـ Hermes، و<code>manifest_version</code> الأحدث مما يدعمه هذا Hermes، والاعتماديات التي يثبت المحلّل (resolver) تعذّر حلّها مع النواة والإضافات السابقة بترتيبها في الإعدادات، أو التي يفشل بناؤها نفسه. أما فشل التنزيل أو الشبكة فتُمنَح فيه محاولة إعادة واحدة، وتُعطَّل الإضافة إذا فشلت مجددًا. يطبع التحديث <code>⚠ Disabled plugin &#x27;&lt;name&gt;&#x27; in &lt;home&gt;: &lt;reason&gt;</code>، ويسجّل ذلك في تحذيرات الإيصال (receipt) وتحت <code>plugins.disabled_by_update</code> في إعدادات ذلك الـ profile، ثم يتابع. يعيد التحديث التالي محاولة الإضافة التي عُطّلت بسبب فشل التنزيل؛ أما التي رفضها المحلّل أو بناؤها الخاص فتُعاد محاولتها في أول تحديث تتغير فيه الإضافة أو اعتماديات Hermes. تُنفَّذ محاولات الإعادة بعد بناء الإضافات المفعّلة، وتُعيد تفعيلها (بما فيها مزوّد الذاكرة) متى صارت ملائمة، مثلًا بعد أن تُصدر الإضافة نسخة متوافقة أو يصلح Hermes ما كسرها. ولا تزيح الإضافة المُعاد محاولتها أبدًا إضافة مفعّلة. وسجل المزوّد فقط يُعاد محاولته ما دام <code>memory.provider</code> ما زال يسمّيه. لإعادة تفعيلها أسرع، نفّذ <code>hermes plugins enable &lt;name&gt;</code>. ولإبقائها معطّلة، نفّذ <code>hermes plugins disable &lt;name&gt;</code> فتتوقف محاولات الإعادة. كانت التحديثات السابقة لهذا السلوك قد تترك إضافة مدرجة في <code>plugins.enabled</code> و<code>plugins.disabled</code> معًا فلا تُحمَّل في أي مكان؛ ويبلّغ <code>hermes doctor</code> عن هذه الحالة، ويحلّها <code>hermes plugins enable &lt;name&gt;</code> أو <code>hermes plugins disable &lt;name&gt;</code>. ولا يعطّل نطاق <code>requires_hermes</code> الذي لا تطابقه النسخة الجارية الإضافة أبدًا، لأن نسخة المصدر المسحوبة (checkout) دون وسوم إصدار قد تُقرأ كإصدار أقدم. بل تتخلف تلك الإضافة عن هذا التحديث (<code>⚠ Left plugin &#x27;&lt;name&gt;&#x27; … out of this update</code>)، وتبقى مفعّلة، وتنضم من جديد حين يُبلّغ Hermes عن إصدار تقبله. ويتخلف بالطريقة نفسها profile ثانوي يتعذّر قراءة إعداداته إلى أن تُصلَح. وحدها النواة التي لا يمكن بناؤها بمفردها تُفشل هذه الخطوة.</li>
+<li><strong>التحقق من صحة الصياغة قبل النقل وبعده + التراجع التلقائي</strong> — قبل نقل النسخة المسحوبة (checkout)، يصرّف Hermes ملفات بدء التشغيل التي يدرجها الهدف في <code>pyproject.toml</code> الخاص به (<code>[tool.hermes] update-startup-files</code>: الملفات التي يستوردها كل استدعاء لـ <code>hermes</code> عند البدء)، ويرفض التحديث إذا كان أحدها مفقودًا أو فشل تحليله. وبعد السحب يفحصها مرة أخرى. وإذا فشل أي منها (مثل علامة تعارض دمج متبقية، أو ملف اقتُطع بالخطأ، أو ملف أسقطته عملية إعادة هيكلة)، يتراجع Hermes عن التثبيت حتى تبقى الـ shell قابلة للإقلاع: إذ يعيد النسخة المسحوبة إلى commit الذي كانت عليه قبل السحب (<code>git reset --hard &lt;pre-pull-sha&gt;</code>)، أو، عندما حوّل التحديث النسخة من checkout منفصل (detached) أو من branch ميزات معلّق، يعود إليه باستخدام <code>git checkout --detach &lt;sha&gt;</code> / <code>git checkout &lt;branch&gt;</code> (والـ branch الذي يتعذّر سحبه مجددًا يُستعاد منفصلًا (detached) عند الـ commit نفسه). أعد تشغيل <code>hermes update</code> بمجرد وصول الإصلاح إلى المستودع الأصلي (upstream). أما الإصدارات السابقة لوجود تلك القائمة فتُفحص مقابل قائمة المحدِّث الجاري نفسه، مع تخطي الملفات التي لا تملكها.</li>
+<li><strong>تجهيز الاعتماديات</strong> — يوفّر PM الأدوات المطلوبة ويجهّز بيئة Python كاملة من ملف lock الجديد والإضافات (extras) الحالية ومتطلبات الإضافات (plugins) المفعّلة. ويتحقق من هذه البيئة قبل نشر اختياره. لا تتسبب أي إضافة في فشل التحديث. فالإضافة التي لم تعد تلائم النواة الجديدة تُنقَل من <code>plugins.enabled</code> إلى <code>plugins.disabled</code> في كل profile يفعّلها. ويحتفظ مزوّد الذاكرة باختيار <code>memory.provider</code>؛ وما دامت الإضافة معطّلة يستخدم Hermes الذاكرة المدمجة ويذكر ذلك عند بدء التشغيل وفي <code>hermes memory status</code> وفي <code>hermes doctor</code>. ويشمل ذلك <code>requires-python</code> الذي يستبعد Python الخاص بـ Hermes، و<code>manifest_version</code> الأحدث مما يدعمه هذا Hermes، والاعتماديات التي يثبت المحلّل (resolver) تعذّر حلّها مع النواة والإضافات السابقة بترتيبها في الإعدادات، أو التي يفشل بناؤها نفسه. أما فشل التنزيل أو الشبكة فتُمنَح فيه محاولة إعادة واحدة، وتُعطَّل الإضافة إذا فشلت مجددًا. يطبع التحديث <code>⚠ Disabled plugin &#x27;&lt;name&gt;&#x27; in &lt;home&gt;: &lt;reason&gt;</code>، ويسجّل ذلك في تحذيرات الإيصال (receipt) وتحت <code>plugins.disabled_by_update</code> في إعدادات ذلك الـ profile، ثم يتابع. يعيد التحديث التالي محاولة الإضافة التي عُطّلت بسبب فشل التنزيل؛ أما التي رفضها المحلّل أو بناؤها الخاص فتُعاد محاولتها في أول تحديث تتغير فيه الإضافة أو اعتماديات Hermes. تُنفَّذ محاولات الإعادة بعد بناء الإضافات المفعّلة، وتُعيد تفعيلها (بما فيها مزوّد الذاكرة) متى صارت ملائمة، مثلًا بعد أن تُصدر الإضافة نسخة متوافقة أو يصلح Hermes ما كسرها. ولا تزيح الإضافة المُعاد محاولتها أبدًا إضافة مفعّلة. وسجل المزوّد فقط يُعاد محاولته ما دام <code>memory.provider</code> ما زال يسمّيه. لإعادة تفعيلها أسرع، نفّذ <code>hermes plugins enable &lt;name&gt;</code>. ولإبقائها معطّلة، نفّذ <code>hermes plugins disable &lt;name&gt;</code> فتتوقف محاولات الإعادة. كانت التحديثات السابقة لهذا السلوك قد تترك إضافة مدرجة في <code>plugins.enabled</code> و<code>plugins.disabled</code> معًا فلا تُحمَّل في أي مكان؛ ويبلّغ <code>hermes doctor</code> عن هذه الحالة، ويحلّها <code>hermes plugins enable &lt;name&gt;</code> أو <code>hermes plugins disable &lt;name&gt;</code>. ولا يعطّل نطاق <code>requires_hermes</code> الذي لا تطابقه النسخة الجارية الإضافة أبدًا، أو متطلب إضافة على <code>hermes-agent</code> لا تستوفيه تلك النسخة، لأن نسخة المصدر المسحوبة (checkout) دون وسوم إصدار قد تُقرأ كإصدار أقدم. بل تتخلف تلك الإضافة عن هذا التحديث (<code>⚠ Left plugin &#x27;&lt;name&gt;&#x27; … out of this update</code>)، وتبقى مفعّلة، وتنضم من جديد حين يُبلّغ Hermes عن إصدار تقبله. ويتخلف بالطريقة نفسها profile ثانوي يتعذّر قراءة إعداداته إلى أن تُصلَح. وحدها النواة التي لا يمكن بناؤها بمفردها تُفشل هذه الخطوة.</li>
 <li><strong>ترحيل الإعدادات</strong> — يكتشف خيارات الإعدادات الجديدة المضافة منذ إصدارك ويطلب منك ضبطها</li>
 <li><strong>إعادة بناء Desktop (التجهيز ثم الاستبدال)</strong> — إذا كان تطبيق Hermes Desktop قد بُني من هذه النسخة المسحوبة (checkout)، فيُعاد بناؤه لتتطابق الواجهة الرسومية (GUI) مع الكود الجديد. تحزم عملية إعادة البناء التطبيق في مجلد تجهيز مؤقت بجوار <code>apps/desktop/release/</code> ويتحقق من التطبيق المجهّز، ثم يعيد تسميته فوق البنية السابقة فقط بعد ذلك (في Windows، يُتجاوَز احتجاز ماسح آني مؤقت لملف <code>release/win-unpacked</code> بعدة محاولات قصيرة). إذا فشلت إعادة البناء في أي نقطة — تنزيل Electron تالف أو اعتمادية مفقودة أو قرص ممتلئ — يبقى التطبيق السابق دون مساس وقابلًا للتشغيل؛ ويطبع التحديث سطر <code>⚠</code> ويتابع الخطوات المتبقية (ترحيل الإعدادات وإعادة تشغيل gateway) ويخرج بالرمز 0 مع متابعة <code>build</code> في إيصاله، ويعيد التشغيل التالي أو <code>hermes update</code> أو <code>hermes desktop --build-only --force-build</code> محاولة البناء. في macOS تُنسخ الحزمة المعاد بناؤها (باستخدام <code>ditto</code> مع بقاء التوقيع سليمًا) فوق نسخة قديمة في <code>/Applications/Hermes.app</code> أو <code>~/Applications/Hermes.app</code>، حتى تطابق النسخة التي يطلقها Finder و Dock الـ backend؛ وتُترَك النسخة المثبّتة الجارية دون مساس، ويطلب التحديث منك إغلاقها وتنفيذ <code>hermes update</code> مجددًا. إذا أُزيلت نسخة ثبّتها تحديث سابق (بما في ذلك سحبها إلى Trash)، يعيد التحديث بناءها عند الحاجة ويعيد وضعها ويبلّغ بذلك، حتى يجد Finder و Dock و Spotlight تطبيق Hermes مجددًا؛ ويزيل <code>hermes uninstall</code> التطبيق نهائيًا. في Windows، عندما يُكمِل التحديث من داخل تطبيق Desktop الذي سيعيد بناءه (التطبيق الذي يكمل تحديثًا منقطعًا عند التشغيل)، تُتجاوَز إعادة البناء مع تنبيه: يقفل Windows ملفات التطبيق الجاري، وإيقافه سينهي التحديث معه. تكتمل بقية التحديث؛ أغلق Hermes Desktop ونفّذ <code>hermes desktop</code> من طرفية، أو استخدم <strong>Update now</strong> في <strong>Settings → About</strong>، لإعادة بنائه وفتحه.</li>
-<li><strong>إعادة تشغيل الـ gateway تلقائيًا</strong>: في Linux و macOS تُشغَّل gateways الموقوفة مؤقتًا للتحديث بمجرد تجهيز الاعتماديات وتحديث المُشغِّلات، قبل بناء المنتجات؛ وفي Windows تُعاد تشغيلها بعد البناء. تُحدَّث أي gateway أخرى جارية بعد اكتمال التحديث. تُعاد تشغيل gateways التي تديرها خدمات (systemd في Linux و launchd في macOS) عبر مدير الخدمات. تُعاد إطلاق gateways اليدوية عندما يستطيع Hermes ربط PID الخاص بها بـ profile. أما backends الخاصة بـ <code>hermes serve</code> / <code>hermes dashboard</code> المُطلَقة يدويًا فمختلفة: يتركها المحدّث تعمل ويطلب من مالكها إعادة تشغيلها. راجع <a href="#manual-backend-restart-reminders">تذكيرات إعادة تشغيل backend اليدوي</a>. تظل backends المملوكة لتطبيق Desktop جارٍ مسؤولية التطبيق.</li>
+<li><strong>إعادة تشغيل الـ gateway تلقائيًا</strong>: قبل بدء أي gateway، يعيد التحديث كتابة تعريف خدمة الـ gateway لكل profile (وحدة systemd، وملف plist الخاص بمهمة launchd الموقوفة، وسكربتات مشغّل Windows) إذا لم يعد مطابقًا للتثبيت المحدّث. في Linux و macOS، تُشغَّل من جديد gateways الموقوفة مؤقتًا للتحديث بمجرد تجهيز الاعتماديات وإعادة كتابة تلك التعريفات، وقبل بناء المنتجات؛ وفي Windows تُعاد تشغيلها بعد البناء. وتُحدَّث أي gateway أخرى جارية بعد اكتمال التحديث. وتُعاد تشغيل gateways التي تديرها خدمات (systemd في Linux و launchd في macOS) عبر مدير الخدمات. أما gateways اليدوية فتُعاد إطلاقها عندما يستطيع Hermes ربط PID الخاص بها بـ profile. أما backends الخاصة بـ <code>hermes serve</code> / <code>hermes dashboard</code> المُطلَقة يدويًا فالأمر معها مختلف: يتركها المحدّث تعمل ويطلب من مالكها إعادة تشغيلها. راجع <a href="#manual-backend-restart-reminders">تذكيرات إعادة تشغيل backend اليدوي</a>. وتظل backends المملوكة لتطبيق Desktop جارٍ مسؤولية التطبيق.</li>
 <li><strong>ترحيل Multiplex (التثبيتات متعددة الـ profiles)</strong> — بعد التحقق من أن الأسطول (fleet) يعمل على الكود الجديد، يُدمَج أي تثبيت يضم اثنين أو أكثر من الـ profiles التي لا تزال تشغّل <strong>gateway واحدًا لكل profile</strong> في gateway افتراضي واحد متعدد الإرسال (multiplexed) ما لم يمنع ذلك عائق (وهو ما يعادل <code>hermes gateway migrate --multiplex --yes</code>)؛ وإذا وُجد عائق (token بوت مشترك بين اثنين من الـ profiles، أو profile ثانوي يربط منفذًا دون مدخل <code>/p/&lt;profile&gt;/</code>) يطبع التحديث العوائق مع طرق إصلاحها ولا يغيّر شيئًا. لا تُمَسّ التثبيتات ذات الـ profile الواحد أبدًا. راجع <a href="/docs/user-guide/multi-profile-gateways#migrating-from-per-profile-gateways">الترحيل من gateway منفصل لكل profile</a>.</li>
 </ol>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="gateway-downtime-during-an-update">انقطاع gateway أثناء التحديث</h3>
@@ -93,10 +150,11 @@ canary التنبيه المعلّق لـ stable. يظل مخطط URL <code>herm
 <li>يطبع التحديث سطرًا واحدًا يسمّي ما أوقفه مؤقتًا (<code>⏸ Paused for the update: hermes-gateway.service</code>) وسطرًا عند عودته (<code>▶ Restarted paused gateway(s): …</code>).</li>
 <li>تُوقَف وحدات systemd وعملاء launchd وتُشغَّل عبر systemd/launchd، فلا يستطيع مدير الخدمات إعادة تشغيلها بالكود القديم أثناء التحديث. تُفرَّغ gateway التي بدأتَها يدويًا (<code>hermes gateway run</code>) ثم تُشغَّل مجددًا في الخلفية من سطر الأوامر ومجلد Hermes الرئيسي نفسيهما؛ وتذهب مخرجاتها إلى <code>logs/gateway-update-resume.log</code> في ذلك المجلد بدل طرفيتك.</li>
 <li><code>/update</code> من المحادثة يستمر رغم الإيقاف المؤقت: عندما يعمل التحديث داخل وحدة systemd الخاصة بـ gateway نفسها، ينقل نفسه أولًا إلى نطاق خاص به. تأخذ المطالبة التي تُطرح أثناء إيقاف gateways قيمتها الافتراضية فورًا لأنه لا توجد gateway لترحيلها.</li>
-<li>تُسجَّل المجموعة الموقوفة مؤقتًا في مجلد Hermes الرئيسي قبل أول إيقاف. إذا أُنهي التحديث، يشغّل أمر <code>hermes</code> التالي (أو <code>hermes update</code>) gateways نفسها مجددًا. يعيد التحديث الفاشل الذي لم يغيّر النسخة تشغيلها بالكود القديم. إذا فشلت مزامنة الاعتماديات بعد انتقال النسخة، تعود للعمل بعد أن يزامن تشغيلٌ الاعتماديات.</li>
+<li>تُسجَّل المجموعة الموقوفة مؤقتًا في مجلد Hermes الرئيسي قبل أول إيقاف. وإذا أُنهي التحديث قسرًا، يشغّل أمر <code>hermes</code> التالي (أو <code>hermes update</code>) تلك الـ gateways نفسها مجددًا. ويعيد التحديث الفاشل الذي لم يغيّر النسخة المسحوبة تشغيلَها بالشيفرة القديمة. وإذا فشلت مزامنة الاعتماديات بعد انتقال النسخة المسحوبة، تُعاد تشغيلها بالشيفرة الجديدة مع الاعتماديات السابقة (التي يعمل عليها أمر <code>hermes</code> ما دامت مزامنتها تفشل)، ويذكر التحديث ذلك قبل إعادة تشغيلها. وتبقى على تلك الاعتماديات إلى أن تُعاد تشغيلها، حتى بعد أن يُكمل <code>hermes update</code> لاحقًا المزامنة: أعد تنفيذ <code>hermes update</code>، ثم <code>hermes gateway restart</code>.</li>
 <li>تُترَك gateway التي يتعذّر على المحدّث إيقافها عبر supervisor الخاص بها (وحدة s6 أو systemd مخصّصة أو <code>--external-supervisor</code> أو مهمة launchd بدأت هذا التحديث) تعمل وتُحدَّث بعد التحديث كما سابقًا.</li>
 <li><code>--no-gateway-restart</code> لا يوقف شيئًا؛ فأنت تدير gateways.</li>
-<li>لا يعيق الإيقاف المؤقت التحديث مطلقًا. إذا تعذّر تعداد gateways أو تسجيلها أو إيقافها، يعيد تشغيل كل ما أوقفه ويذكر ذلك، ويواصل التحديث بالطريقة السابقة لوجود الإيقاف المؤقت: تعمل gateways أثناء التبديل وتُعاد تشغيلها بعده.</li>
+<li>يتخطى <code>hermes update --force</code> (في Linux و macOS) انتظار العمل الجاري. تُوقَف كل gateway فورًا وتطبع سطرًا واحدًا <code>⏹ &lt;gateway&gt;: stopped by --force, interrupting N unit(s): …</code> يسمّي أدوار المحادثة ومهام cron والتفويضات في الخلفية التي كانت تشغّلها. وتُقاطَع هذه الأعمال (وتُقاطَع التفويضات في الخلفية بحيث يمكن استئنافها)، وتُوقَف عمليات الأدوات والعمليات الخلفية الخاصة بها؛ وأي gateway ما تزال حية بعد نحو 12 ثانية تُنهى قسرًا، وتُوقَف نيابةً عنها العمليات الخلفية التي سجّلتها (<code>⏹ &lt;gateway&gt;: also stopped N background process(es) it left behind</code>). ثم يجري التحديث وتبدأ الـ gateways من جديد بالشيفرة الجديدة كالمعتاد. وإذا لم ينتهِ إيقاف ما حتى بعد الإنهاء القسري (مهمة إيقاف systemd ما تزال جارية، أو عملية تنجو من SIGKILL)، يتوقف التحديث قبل تغيير النسخة المسحوبة ويذكر الوحدة أو PID الذي ينبغي فحصه؛ ولا يُشغَّل شيء خلف ذلك الإيقاف، ويعيد أمر <code>hermes</code> التالي تشغيل الـ gateways الموقوفة بمجرد انتهائه.</li>
+<li>لا يعطّل الإيقاف المؤقت أي تحديث، باستثناء إيقاف <code>--force</code> غير المكتمل المذكور أعلاه. فإذا تعذّر عليه سرد الـ gateways أو تسجيلها أو إيقافها، يعيد تشغيل كل ما أوقفه ويذكر ذلك، ويتابع التحديث بالطريقة التي كان يعمل بها قبل وجود الإيقاف المؤقت: تعمل الـ gateways خلال الاستبدال ثم تُعاد تشغيلها بعده.</li>
 </ul>
 <p>كان Windows يوقف gateways مؤقتًا قبل التحديث بالفعل (لأنها تقفل ملفات تستبدلها مزامنة الاعتماديات) ويعيد تشغيلها عند اكتمال التحديث بعد البناء.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="upgrading-to-the-gateway-owned-session-runtime">الترقية إلى بيئة تشغيل الجلسات التي يملكها الـ gateway</h3>
@@ -121,38 +179,3 @@ canary التنبيه المعلّق لـ stable. يظل مخطط URL <code>herm
 <li><strong>الرجوع إلى إصدار أقدم غير مدعوم بمجرد أن يكتب الـ gateway الجديد في <code>state.db</code>.</strong> انظر
 <a href="#rolling-back-to-an-older-release">الرجوع إلى إصدار أقدم</a>.</li>
 </ul>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="rolling-back-to-an-older-release">الرجوع إلى إصدار أقدم</h3>
-<p>لا يمكن لإصدار أقدم أن يعمل على <code>state.db</code> كتبته بيئة تشغيل الـ gateway. ويرفض كل موضع
-قد يفعل ذلك بدلًا من إفساد السجل:</p>
-<ul>
-<li>يرفض <strong><code>hermes update</code></strong> هدفًا (<code>--branch</code> أو تبديل قناة أو إصدارًا مثبّتًا)
-يسبق بيئة تشغيل الـ gateway ما دام <code>state.db</code> لأي profile يحتوي على سجل
-لبيئة تشغيل الـ gateway. ويتوقف قبل المساس بالنسخة المسحوبة، ويعرض المخازن المتأثرة وطريق
-العودة.</li>
-<li><strong>إصدار أقدم يعمل على المخزن المُرقّى</strong> (عبر <code>git checkout</code> يدوي لوسم قديم)
-لا يستطيع حذف الجلسات التي لها سجل بيئة تشغيل gateway أو تقليمها. ويتوقف <code>hermes sessions delete</code>
-و <code>prune</code> مع <code>Refused to delete a session that has gateway runtime history</code>.
-وما زالت الإصدارات الأقدم تطبع هذا داخل traceback، ويتراجع <code>prune</code> عن
-دفعته كاملة.</li>
-<li><strong>الـ gateway العامل</strong> الذي تُنقل نسخته المسحوبة إلى إصدار كهذا يوقف نفسه
-خلال نحو 30 ثانية، ليتمكن الإصدار الأقدم من بدء gateway الخاص به.</li>
-</ul>
-<p>وللرجوع على أي حال، استعد الحالة السابقة للتحديث بدلًا من تشغيل
-الإصدار الأقدم على قاعدة البيانات المُرقّاة:</p>
-<ol>
-<li><code>hermes gateway stop</code></li>
-<li>اسحب (check out) الإصدار الأقدم.</li>
-<li>استعد أحدث لقطة قبل التحديث (<code>/snapshot restore &lt;id&gt;</code>)، أو نسخة احتياطية كاملة
-أُخذت بـ <code>hermes update --backup</code> (<code>hermes import &lt;backup.zip&gt;</code>). تتخطى اللقطات السريعة
-أي <code>state.db</code> أكبر من 1 GiB؛ وتحتاج المخازن الكبيرة إلى النسخة الاحتياطية الكاملة.</li>
-</ol>
-<p>الجلسات والرسائل التي أُنشئت بعد التحديث ليست في تلك اللقطة.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="why-the-gateway-restart-can-take-a-while">لماذا قد تستغرق إعادة تشغيل gateway وقتًا</h3>
-<p>تُفرِّغ إعادة التشغيل العمل أولًا: ترفض gateway الجارية الأدوار الجديدة ثم تنتظر اكتمال الأعمال قيد التنفيذ (أدوار المحادثة ومهام cron وتشغيلات API) قبل الخروج، بحد أقصى تضبطه <code>agent.restart_after_turn_timeout</code> (30 دقيقة افتراضيًا) حتى لا تُقطع مهمة طويلة في منتصف التشغيل. أثناء الانتظار، يطبع المحدّث كل 30 ثانية ما تزال gateway تنتظره — مثل:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="3"></x-keep></div></div>
-<p>تعرض أدوار المحادثة مفتاح الجلسة والنموذج والأداة الحالية؛ وتعرض مهام cron معرّف المهمة واسمها والعملية التي تشغّلها (عاملًا خارجيًا آمنًا لإعادة التشغيل في تثبيتات systemd، وإلا gateway نفسها). تعرض <code>hermes gateway status</code> الوحدات نفسها أثناء تفريغ gateway. لإيقاف الانتظار، أنهِ العمل المُدرَج أو أوقفه قسريًا، أو اخفض <code>agent.restart_after_turn_timeout</code> في <code>config.yaml</code> (<code>0</code> يُدخِل التفريغ القسري فورًا).</p>
-<p>لا يحتجز العمل العالق إعادة التشغيل: دور محادثة تجاوز خمولُه <code>agent.gateway_timeout</code> أو تشغيل cron أقدم من مهلة التنفيذ المسموحة للمجدول (<code>max(2 × the job&#x27;s interval, cron.inflight_max_minutes)</code>، 30 دقيقة افتراضيًا) يُستبعَد من الانتظار وتُقاطعه إعادة التشغيل بدلًا من ذلك.</p>
-<p>العمل الذي يستمر بعد gateway لا يحتجز إعادة التشغيل أيضًا: تشغيل cron الذي سُلِّم بالفعل لعامل ضمن نطاق systemd خاص به (<code>systemd-run --user --scope</code>، الحالة المعتادة في تثبيت systemd) يواصل العمل عند توقف gateway، وتُسلَّم نتيجته من الطابور الدائم عبر أي gateway تبدأ لاحقًا — لذا تستمر إعادة التشغيل بدل الانتظار حتى السقف الكامل. العامل الذي تعذّر حصوله على نطاق مستقل (لا جلسة D-Bus للمستخدم يمكن الوصول إليها، راجع <code>cron.require_restart_safe_scope</code>) يبقى في cgroup الخاصة بـ gateway ويظل الانتظار قائمًا له، لأن إعادة التشغيل ستنهيه في منتصف عمله.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="missing-windows-updater-files">ملفات أداة التحديث المفقودة على Windows</h3>
-<p>إذا كان سكربت أداة التحديث المُصانة مفقودًا (مثلًا بعد أن يعزله برنامج مكافحة الفيروسات)، يفشل مُحوِّل التحديث القديم (legacy update forwarder) بدلًا من الإبلاغ عن تسليم ناجح. أصلح التثبيت وراجع تقرير العزل الصادر عن برنامج الحماية قبل إعادة المحاولة؛ ولا تعطّل الحماية من الفيروسات. وقبل الإبلاغ عن النجاح، تتحقق أداة التحديث المُصانة من استيراد CLI، وترويسة الملف التنفيذي لـ Windows، وترويسة ASAR ونقطة الدخول الرئيسية المحزومة، وملف HTML الخاص بالـ renderer وقابليته للقراءة مع نقطة دخول لوحدة محلية، وملفات الوحدات الأولية، وختم البناء الحالي. هذه فحوصات دنيا للمخرجات، وليست تدقيقًا كاملًا للاعتماديات ولا اختبارًا لإطلاق التطبيق/الـ backend. يُبلَّغ عن غياب Python قبل انتظار إغلاق Desktop؛ ولا يزال يُسمح بتشغيل إصلاح الاعتماديات كجزء من التحديث. يتحقق Electron من المتطلبات المسبقة للتسليم المُصان قبل إيقاف الـ backends عند وجود هذا التخطيط؛ وتظل تخطيطات أداة التحديث القديمة المسطّحة (legacy-flat) الحقيقية مدعومة، لذا لا يُكتشف كل ملف مفقود من ملفات أداة التحديث قبل إيقاف الـ backend.</p>
-<p>على Windows، إذا أُعيد فتح Desktop أثناء التحزيم، فإنه يُوقَف مجددًا مباشرةً قبل ترقية البناء المُجهَّز. يقتصر هذا التنظيف على الملفات التنفيذية الموجودة داخل شجرة إصدار Desktop في تلك النسخة المسحوبة؛ ولا تُوقَف التثبيتات غير ذات الصلة. وأي قفل متبقٍّ يؤدي إلى فشل ترقية البناء المُجهَّز بدلًا من تجاوز خطأ إعادة التسمية.</p>

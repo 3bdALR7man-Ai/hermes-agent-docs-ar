@@ -74,9 +74,24 @@
 <p>إذا كان السجل فارغًا (مخزن أُنشئ قبل هذه الميزة، أو لم يكتب Hermes
 أي ملفات في المشروع بعد)، يلجأ <code>/rollback</code> تلقائيًا إلى
 الاستعادة الكاملة.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="undo-lists-the-files-the-undone-turns-changed">يسرد <code>/undo</code> الملفات التي غيّرتها الأدوار المتراجَع عنها</h2>
+<p>يُرجع <code>/undo</code> المحادثة فقط إلى الوراء، ولا يمسّ الملفات أبدًا. عندما تكون نقاط الفحص (checkpoints) مفعّلة وتكون الأدوار المتراجَع عنها قد غيّرت ملفات في المشروع، يضيف <code>/undo</code> سطرًا واحدًا
+يذكرها ويوجّهك إلى <code>/rollback</code>:</p>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="13"></x-keep></div></div>
+<p>لا يسمّي السطر أي نقطة فحص (checkpoint): نفّذ <code>/rollback</code> لعرض القائمة واختيار النقطة
+المراد استعادتها (بالرقم أو بالـ hash). قائمة الملفات بأفضل جهد: فهي تقارن
+المشروع بنقطة الفحص الملتقطة تقريبًا عند بدء الأدوار المتراجَع عنها،
+وتذكر ما تغيّر فقط، لا ما ستعيده الاستعادة. والسطر نفسه
+لا يكتب شيئًا، وعند تعطيل نقاط الفحص أو عندما لا يكون أي دور متراجَع عنه قد أنشأ نقطة فحص، يطبع <code>/undo</code> ما كان يطبعه دائمًا تمامًا. أما المحرر (ACP) وعميل
+محادثة gateway فلا ينفّذان <code>/rollback</code>، لذا لا يطبعان هذا السطر.</p>
+<p>يتراجع <code>/rollback</code> على الشجرة كاملة أيضًا عن أحدث دور محادثة متبقٍّ (الخطوة 4
+أعلاه)، لكن فقط عندما يكون ذلك الدور هو من أنشأ نقطة الفحص أو جاء بعدها. بعد
+<code>/undo</code>، تكون الأدوار التي أبقيتها قد انتهت قبل نقطة الفحص، لذا تبقى. تسجّل كل
+نقطة فحص وقتها بدقة؛ أما نقطة الفحص التي أنشأها إصدار أقدم فلا تُعرف
+إلا ثانيتها، ويبقى كذلك أي دور محتفَظ به في الثانية نفسها.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="single-file-restore">استعادة ملف واحد</h2>
 <p>استعد ملفًا واحدًا فقط من نقطة حفظ دون التأثير في بقية المجلد:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="13"></x-keep></div></div>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="14"></x-keep></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="safety-and-performance-guards">ضوابط الأمان والأداء</h2>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="nested-git-repositories">مستودعات Git المتداخلة</h3>
 <p>يمكن لنقطة حفظ لمجلد أصل أن تخزّن مستودعًا متداخلًا بوصفه Git <strong>gitlink</strong> (مرجعًا إلى commit)، لا نسخةً من ملفاته. لا يُدعم الالتقاط التكراري للمستودعات المتداخلة: فلا يمكن استعادة تعديلات الملفات التي لم يُجرَ لها commit ولا الملفات غير المتتبَّعة من نقطة حفظ المجلد الأصل. تحمل نقاط الحفظ المأخوذة بهذا الإصدار أو ما بعده وسمًا في قوائم <code>/rollback</code>، مثل <code>before write_file: app.py [nested git repos not captured: tool]</code>.</p>
@@ -85,8 +100,8 @@
 <p>عند استخدام terminal backend لحاوية (<code>docker</code>, <code>modal</code>, <code>daytona</code>, <code>vercel_sandbox</code>، أو إضافة حاوية مثل <code>singularity</code>)، تنتمي مسارات الملفات إلى sandbox لا إلى المضيف. لذلك لا يأخذ Hermes نقاط حفظ ولا يسجل سجلّ كتابات الوكيل لهذه المسارات، ويوضح <code>/rollback</code> هذا القيد: إذ يظل يسرد نقاط حفظ المضيف الموجودة، لكنه يرفض diff والاسترجاع، في CLI وفي محادثات messaging gateway على السواء؛ ويجيب <code>/diff session</code> بالسبب نفسه. وتتصرف TUI و Desktop بالطريقة نفسها: يظل <code>/rollback list</code> يعمل، بينما يُرفَض <code>/rollback diff</code> و <code>/rollback &lt;N&gt;</code> بالسبب نفسه. لا تتأثر backends المحلية و SSH. ولتوجيه <code>terminal.cwd</code> إلى عرض المجلد المركّب من جانب الحاوية، راجع <a href="/docs/user-guide/configuration"><code>terminal.docker_mount_cwd_to_workspace</code></a>.</p>
 <ul>
 <li><strong>توفّر Git</strong> — إذا لم يُعثر على <code>git</code> ضمن <code>PATH</code>، تُعطَّل نقاط الحفظ بشكل شفاف.</li>
-<li><strong>نطاق المجلد</strong> — يتخطى Hermes المجلدات الواسعة جدًا (الجذر <code>/</code>، والمجلد الرئيسي <code>$HOME</code>).</li>
-<li><strong>حجم المستودع</strong> — يجري تخطي المجلدات التي تحتوي على أكثر من 50,000 ملف.</li>
+<li><strong>نطاق المجلد</strong> — يتخطى Hermes المجلدات الواسعة جدًا: الجذر <code>/</code>، والمجلد الرئيسي <code>$HOME</code>، وكل مجلد يحتوي على مجلدك الرئيسي (مثل <code>/home</code> أو <code>/Users</code>). كما أنه لا يلتقط لقطات (snapshots) لمخزن نقاط الفحص الخاص به أبدًا، حتى لو كان المشروع هو <code>~/.hermes</code> نفسه.</li>
+<li><strong>حجم المستودع</strong> — يجري تخطي المجلدات التي تحتوي على أكثر من 50,000 ملف. لا تُحتسب المجلدات المستبعدة (<code>node_modules/</code> و<code>.venv/</code> و<code>build/</code> وملفات Chrome الشخصية الخاصة بـ Hermes وبقية قائمة الاستبعاد)، لذا يظل المشروع الصغير ذو <code>node_modules</code> الكبير يحصل على نقاط فحص.</li>
 <li><strong>الحد الأقصى لحجم الملف الواحد</strong> — تُستبعد من اللقطة الملفات الأكبر من <code>max_file_size_mb</code> (الافتراضي 10 MB). وهذا يمنع ابتلاع مجموعات البيانات أو أوزان النماذج أو الوسائط المولَّدة عن طريق الخطأ.</li>
 <li><strong>الحد الأقصى للحجم الإجمالي للمخزن</strong> — عندما يتجاوز المخزن <code>max_total_size_mb</code> (الافتراضي 500 MB)، يُحذف أقدم commit لكل مشروع بالتناوب. ويُسترد حجم كل حذف قبل تقرير الحاجة إلى حذف آخر. يحتفظ كل مشروع بلقطة واحدة على الأقل. توقف عملية Git فاشلة التنظيف ويُبلَّغ عنها؛ ولا تحذف الصيانة سجلًا إضافيًا لتعويض فشل استرداد المساحة.</li>
 <li><strong>تقليم فعلي</strong> — يُفرض <code>max_snapshots</code> وحدّ الحجم بإعادة كتابة المرجع الخاص بالمشروع وقت أخذ نقطة الحفظ (بتكلفة منخفضة)؛ ثم يُوسم المخزن بـ <code>.gc-pending</code> وتنفّذ عملية التنظيف الدورية <code>git gc --prune=now</code> مرة واحدة، كي لا تتراكم الكائنات غير المجمّعة ولا ينتظر استدعاء أداة إعادة حزم كاملة.</li>
@@ -95,13 +110,13 @@
 <li><strong>أخطاء غير قاتلة</strong> — لا تمنع إخفاقات اللقطات عمل أدواتك. تُسجَّل إخفاقات التنظيف كتحذيرات؛ وتُبلغ الصيانة الصريحة عن عدد الأخطاء.</li>
 </ul>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="where-checkpoints-live">أين تُخزَّن نقاط الحفظ</h2>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="14"></x-keep></div></div>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="15"></x-keep></div></div>
 <p>تُشتق كل قيمة <code>&lt;hash&gt;</code> من المسار المطلق لمجلد العمل. ولا تحتاج عادةً إلى التعامل مع هذه المجلدات يدويًا — استخدم <code>hermes checkpoints status</code> / <code>prune</code> / <code>clear</code> بدلًا من ذلك.</p>
 <p>ينسّق الملف المجاور <code>.checkpoints.lock</code> العمليات ويظل موجودًا بعد مسح المخزن. لا تحذفه أثناء تشغيل Hermes.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="migration-from-v1">الترحيل من v1</h3>
 <p>قبل إعادة الكتابة في v2، كان لكل مجلد عمل مستودع git ظلّي كامل خاص به تحت <code>~/.hermes/checkpoints/&lt;hash&gt;/</code> مباشرةً. لم يكن ذلك التنظيم قادرًا على إزالة تكرار الكائنات عبر المشاريع، وكانت أداة التقليم فيه لا تفعل شيئًا (وهو أمر موثّق) — فكان المخزن ينمو بلا حدود.</p>
 <p>عند أول تشغيل لـ v2، تُنقل أي مستودعات ظلّية سابقة لـ v2 إلى <code>~/.hermes/checkpoints/legacy-&lt;timestamp&gt;/</code> حتى يبدأ التنظيم الجديد ذو المخزن الواحد نظيفًا. ويظل سجل <code>/rollback</code> القديم متاحًا عبر فحص الأرشيف القديم يدويًا باستخدام <code>git</code>؛ وعندما تتأكد من أنك لم تعد بحاجة إليه، نفّذ:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="15"></x-keep></div></div>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="16"></x-keep></div></div>
 <p>لاستعادة المساحة. كما يُنظّف <code>auto_prune</code> الأرشيفات القديمة بعد انقضاء <code>retention_days</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="best-practices">أفضل الممارسات</h2>
 <ul>

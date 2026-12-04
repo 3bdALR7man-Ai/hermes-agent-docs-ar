@@ -16,7 +16,7 @@
 <li>عمل آلي متعدد الخطوات بمنطق بين الخطوات → <code>execute_code</code></li>
 <li>مهام تحتاج تفاعل المستخدم → لا يمكن للـ subagents استخدام <code>clarify</code></li>
 <li>تعديلات ملفات سريعة → نفّذها مباشرةً</li>
-<li>عمل دائم طويل الأمد يجب أن يبقى بعد إغلاق الجلسة أو إعادة تشغيل العملية → <code>cronjob_manage</code> أو <code>terminal(background=True, notify_on_complete=True)</code>. التفويض على المستوى الأعلى غير متزامن (asynchronous) لكنه يبقى محليًا للعملية نفسها.</li>
+<li>العمل الطويل الدائم الذي يجب أن يبقى بعد إغلاق الجلسة أو إعادة تشغيل العملية → <code>cronjob_manage</code> (يبقى في الحالتين)، أو <code>terminal(background=true, persist_on_release=true)</code> (يبقى بعد إغلاق الجلسة؛ أما إيقاف gateway أو المضيف فيُنهيه). التفويض على المستوى الأعلى غير متزامن (asynchronous) لكنه يبقى محليًا للعملية نفسها.</li>
 </ul>
 <hr>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="pattern-parallel-research">النمط: البحث المتوازي</h2>
@@ -54,17 +54,17 @@
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="constraints">القيود</h2>
 <ul>
 <li><strong>10 مهام متوازية افتراضيًا</strong>: تعمل الدفعات افتراضيًا بـ 10 subagents متزامنة (قابلة للضبط عبر <code>delegation.max_concurrent_children</code> في config.yaml، لا سقف أقصى، فقط حدّ أدنى قدره 1)</li>
-<li><strong>التفويض المتداخل اختياري بالانضمام (opt-in)</strong>: لا يمكن لـ subagents الورقية (leaf، الافتراضي) استدعاء <code>delegate_task</code> أو <code>clarify</code> أو <code>memory</code> أو <code>execute_code</code>. تحتفظ الـ subagents المنسّقة (orchestrator، عبر <code>role=&quot;orchestrator&quot;</code>) بـ <code>delegate_task</code> لمزيد من التفويض، لكن فقط عندما تُرفع <code>delegation.max_spawn_depth</code> فوق الافتراضي وهو 1 (حدّ أدنى 1، لا سقف)؛ تبقى الأدوات الثلاث الأخرى محظورة. عطّل هذا عالميًا عبر <code>delegation.orchestrator_enabled: false</code>.</li>
+<li><strong>التفويض المتداخل اختياري (opt-in)</strong>: لا يمكن لـ subagents الورقية (leaf، الافتراضي) استدعاء <code>delegate_task</code> أو <code>clarify</code> أو <code>memory</code> أو <code>send_message</code> أو <code>cronjob_manage</code>. عندما تُرفع <code>delegation.max_spawn_depth</code> فوق قيمتها الافتراضية وهي 1 (حدّ أدنى 1، بلا سقف)، تحتفظ الـ subagents الواقعة فوق عمق الورقة بـ <code>delegate_task</code> لمزيد من التفويض، بينما تبقى الأدوات الأربع الأخرى محظورة. عطّل ذلك عالميًا عبر <code>delegation.orchestrator_enabled: false</code>.</li>
 </ul>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="tuning-concurrency-and-depth">ضبط التزامن والعمق</h3>
 <table><thead><tr><th>الإعداد</th><th>القيمة الافتراضية</th><th>النطاق</th><th>الأثر</th></tr></thead><tbody><tr><td><code>max_concurrent_children</code></td><td>10</td><td>&gt;=1</td><td>حجم الدفعة المتوازية لكل استدعاء لـ <code>delegate_task</code></td></tr><tr><td><code>max_spawn_depth</code></td><td>1</td><td>&gt;=1</td><td>عدد مستويات التفويض التي يمكنها إنشاء المزيد</td></tr></tbody></table>
 <p>مثال: تشغيل 30 عاملًا متوازيًا مع subagents متداخلة:</p>
 <div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="7"></x-keep></div></div>
 <ul>
-<li><strong>أطراف منفصلة (terminals)</strong> — يحصل كل subagent على جلسة طرفية خاصة به بمجلد عمل وحالة منفصلين</li>
+<li><strong>طرفيات منفصلة</strong> — يحصل كل subagent على جلسة طرفية خاصة به تبدأ في مجلد عمل الوكيل الأب وتتتبّع أوامر <code>cd</code> الخاصة بها (يتطلب checkout منفصل استخدام <code>delegation.worktree_isolation</code>)</li>
 <li><strong>لا سجل محادثة</strong> — لا يرى الـ subagents سوى <code>goal</code> و<code>context</code> اللذين يمرّرهما الوكيل الأصل عند استدعاء <code>delegate_task</code></li>
 <li><strong>250 تكرارًا افتراضيًا</strong> — اضبط <code>delegation.max_iterations</code> على قيمة أقل في <code>config.yaml</code> لأساطيل من المهام البسيطة لتوفير التكلفة</li>
-<li><strong>غير دائم</strong> — يعمل التفويض على المستوى الأعلى في الخلفية وينشر نتيجته لاحقًا، لكنه يبقى مرتبطًا بالجلسة المالكة وعملية Hermes. يمكن لإغلاق الجلسة، أو <code>/stop</code>، أو <code>/new</code>، أو إعادة تشغيل العملية أن تُلغي العمل الجاري أو تتركه معلّقًا. استخدم <code>cronjob_manage</code> أو <code>terminal(background=True, notify_on_complete=True)</code> للعمل الذي يجب أن يبقى بعد هذه الحدود.</li>
+<li><strong>غير دائم</strong> — يعمل التفويض على المستوى الأعلى في الخلفية وينشر نتيجته لاحقًا، لكنه يبقى مرتبطًا بالجلسة المالكة وبعملية Hermes. يمكن لإغلاق الجلسة، أو <code>/stop</code>، أو <code>/new</code>، أو إعادة تشغيل العملية أن تُلغي العمل الجاري أو تتركه معلّقًا. استخدم <code>cronjob_manage</code> للعمل الذي يجب أن يبقى بعد هذه الحدود؛ أما <code>terminal(background=true, persist_on_release=true)</code> فيبقى بعد إغلاق الجلسة، لكن إيقاف gateway أو المضيف يُنهيه.</li>
 </ul>
 <hr>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="tips">نصائح</h2>

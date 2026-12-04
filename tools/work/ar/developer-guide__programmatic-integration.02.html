@@ -1,0 +1,80 @@
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="pi-style-rpc-mapping">تخطيط RPC على نمط Pi</h3>
+<p>لكل أمر في مواصفة Pi-mono RPC (<a href="https://github.com/NousResearch/hermes-agent/issues/360" data-ext>المشكلة #360</a>) مكافئ في TUI gateway:</p>
+<table><thead><tr><th>أمر Pi</th><th>المكافئ في Hermes</th></tr></thead><tbody><tr><td><code>prompt</code></td><td><code>prompt.submit</code> (أو <code>session/prompt</code> في ACP)</td></tr><tr><td><code>steer</code></td><td><code>session.steer</code></td></tr><tr><td><code>follow_up</code></td><td><code>prompt.submit</code> مُصفوف بعد الدور الحالي</td></tr><tr><td><code>abort</code></td><td><code>session.interrupt</code></td></tr><tr><td><code>set_model</code></td><td><code>command.dispatch</code> لأجل <code>/model &lt;provider:model&gt;</code> (في منتصف الجلسة، بشكل دائم)</td></tr><tr><td><code>compact</code></td><td><code>session.compress</code></td></tr><tr><td><code>get_state</code></td><td><code>session.status</code></td></tr><tr><td><code>get_messages</code></td><td><code>session.history</code></td></tr><tr><td><code>switch_session</code></td><td><code>session.resume</code></td></tr><tr><td><code>fork</code></td><td><code>session.branch</code></td></tr><tr><td><code>ui_request</code> / <code>ui_response</code></td><td>طلبات الخادم→العميل <code>clarify</code> / <code>sudo</code> / <code>secret</code> / <code>approval</code> يُجاب عنها بأُطر استجابة JSON-RPC</td></tr></tbody></table>
+<hr>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="openai-compatible-api-server">خادم API متوافق مع OpenAI</h2>
+<p><code>gateway/platforms/api_server.py</code> يتيح hermes عبر HTTP لأي عميل يتعامل بالفعل بصيغة OpenAI. مفيد إذا أردت واجهة ويب أمامية أو مشغّل CI يعمل بـ curl أو مستهلكًا غير Python.</p>
+<p>الـ endpoints:</p>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="4"></x-keep></div></div>
+<p>الإعداد، والترويسات (<code>X-Hermes-Session-Id</code>، <code>X-Hermes-Session-Key</code>)، وربط الواجهة الأمامية: <a href="/docs/user-guide/features/api-server">خادم API</a>.</p>
+<p>أُزيل بروتوكول المتحكّم عبر إضافة المتصفح؛ ولكي يتحكم Hermes في متصفح تشغّله بالفعل،
+استخدم <code>browser.cdp_url</code> أو <code>/browser connect</code> — انظر <a href="/docs/user-guide/features/api-server#browser-extension-control-removed">التحكّم عبر إضافة المتصفح (أُزيل)</a>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="model-catalog-surfaces">أسطح كتالوج النماذج</h3>
+<p>يُبقي API المتوافق مع OpenAI عمدًا <code>GET /v1/models</code> بسيطًا: إنه
+endpoint التوافق الذي تتوقّعه الواجهات الأمامية، لا كتالوج مزوّد/نموذج
+Hermes المنسَّق الكامل.</p>
+<p>إذا احتاجت خطة تحكّم خارجية إلى صفوف مزوّدي Hermes المنسَّقة، أو تسعير
+كل نموذج، أو تلميحات القدرات، فاستخدم أحد أسطح أداة الاختيار المصادَق عليها:</p>
+<ul>
+<li>REST خادم API: <code>GET /api/model/options</code> بمفتاح حامل خادم API</li>
+<li>REST خلفية لوحة التحكم: <code>GET /api/model/options</code> بـ <code>X-Hermes-Session-Token</code></li>
+<li>RPC الخاص بـ TUI gateway: <code>model.options</code></li>
+</ul>
+<p>تشترك تلك الأسطح في نفس بانٍ الحمولة (payload builder) ونفس سياسة
+فحص المزوّد المخصّص:</p>
+<ul>
+<li>الفتح العادي: يفحص المزوّد المخصّص الحالي فقط بحيث لا تُعطِّل
+endpoints محفوظة غير متصلة أداة الاختيار.</li>
+<li>التحديث الصريح (<code>refresh=1</code> أو <code>refresh: true</code>): يُبطل ذاكرة مزوّد النموذج
+المؤقتة ويفحص كل المزوّدين المخصّصين المحفوظين بحيث تُعاد تعبئة الكتالوجات الحيّة بالكامل.</li>
+</ul>
+<p>استخدم <code>/v1/models</code> للتوافق مع عملاء OpenAI. استخدم <code>/api/model/options</code> أو
+<code>model.options</code> عندما تبني أداة اختيار نموذج مدركة لـ Hermes.</p>
+<p><code>POST /v1/runs/{id}/steer</code> هو المكافئ عبر HTTP لأمر <code>/steer</code> في Hermes: فهو لا ينشئ دور مستخدم جديدًا ولا يعيد كتابة مخرجات المساعد الجارية فورًا. بل يُلحَق النص بالتشغيل الحيّ ويصبح مرئيًا للوكيل بعد حدّ الأداة التالي، بحيث يمكنه تصحيح مساره دون إسقاط حلقة استدعاء الأدوات الحالية.</p>
+<p><code>/v1/runs/{id}/steer</code> لا يُقبل إلا عندما تكون حالة التشغيل <code>running</code>. تُعيد عمليات التشغيل المُصفوفة أو المعلّقة للموافقة أو المتوقّفة أو المُلغاة أو الفاشلة والمكتملة الرمز <code>409 run_not_accepting_steer</code>، حتى إذا كان الخادم لا يزال يحتفظ بمراجع داخلية للوكيل أثناء الإيقاف التعاوني.</p>
+<p>رمز <code>200</code> (وحدث <code>run.steered</code>) يعني أن النص وُضع في <strong>قائمة انتظار</strong>، لا أن الوكيل استهلكه. إذا وصل توجيه (steer) بعد الاستجابة النهائية للوكيل — دون حدّ أداة لاحق لتسليمه عنده — يُعاد النص غير المُسلَّم كـ <code>pending_steer</code> في حدث <code>run.completed</code> أو <code>run.failed</code> أو <code>run.cancelled</code>) وحالة التشغيل، لكي يستطيع العميل إعادة إرساله كدور المستخدم التالي بدلًا من فقدانه.</p>
+<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="terminal-run-status">حالة التشغيل النهائية</h4>
+<p>تُشتق حالة التشغيل النهائية من الكيفية التي انتهى بها دور الوكيل فعليًا، ويطابقها اسم الحدث النهائي دائمًا (<code>run.&lt;status&gt;</code>):</p>
+<table><thead><tr><th>نتيجة الدور</th><th>الحالة</th><th>الحدث النهائي</th><th>العلامات في الحدث / الحالة</th></tr></thead><tbody><tr><td>أُنتجت إجابة نهائية</td><td><code>completed</code></td><td><code>run.completed</code></td><td><code>completed: true</code></td></tr><tr><td>قوطع (<code>/stop</code> أو مقاطعة داخل الوكيل)</td><td><code>cancelled</code></td><td><code>run.cancelled</code></td><td><code>completed: false</code> و <code>interrupted: true</code> و <code>turn_exit_reason</code> الذي يحدّد المُصدر — <code>interrupted_by_user</code> لإيقاف بشري، و <code>interrupted_by_system(&lt;issuer&gt;)</code> / <code>interrupted_during_api_call(&lt;issuer&gt;)</code> عندما ينهي مراقب (مثل <code>cron_inactivity_watchdog</code> أو <code>turn_liveness_watchdog</code> أو <code>gateway_inactivity_watchdog</code> أو <code>session_turn_lease_lost</code>) الدور</td></tr><tr><td>فشل المزوّد/الوكيل</td><td><code>failed</code></td><td><code>run.failed</code></td><td><code>completed: false</code>، <code>error</code></td></tr><tr><td>أُوقف الـ gateway بينما كان التشغيل نشطًا (<code>/v1/runs</code> فقط)</td><td><code>interrupted</code></td><td><code>run.interrupted</code></td><td><code>error: &quot;Gateway shutdown interrupted the run.&quot;</code> — يُسجَّل قبل مقاطعة الوكيل ولا تستبدله نتيجة الدور المتأخرة أبدًا؛ يظل <code>/stop</code> الذي يرسله العميل ينتهي إلى <code>cancelled</code></td></tr><tr><td>انتهى دون إكمال (ميزانية التكرارات أو رد مقتطع أو جزئي)</td><td><code>failed</code></td><td><code>run.failed</code></td><td><code>completed: false</code> و <code>partial</code> عند انطباقه و <code>turn_exit_reason</code> (مثل <code>max_iterations_reached(60/60)</code>) و <code>output</code> مع أي نص احتياطي</td></tr></tbody></table>
+<p>لا يُبلَّغ عن تشغيل باعتباره <code>completed</code> مع <code>completed: false</code> أو <code>partial: true</code> في الحمولة نفسها أبدًا. تنطبق القاعدة نفسها على <code>/api/sessions/{id}/chat/stream</code>، التي تحمل حمولة <code>assistant.completed</code> الخاصة بها علامات <code>completed</code> / <code>partial</code> / <code>interrupted</code> الفعلية، ويكون حدثها النهائي <code>run.completed</code> أو <code>run.failed</code> أو <code>run.cancelled</code>.</p>
+<p><code>POST /v1/runs/{id}/resolve-unknown</code> هو عملية استعادة تعتمد السلطة المرجعية (canonical authority)،
+وليس تعديلًا عامًا للحالة. أرسل بالضبط <code>admission_id</code> و
+<code>execution_generation</code> (عددًا صحيحًا) كما تعرضهما حالة التشغيل. يربط الخادم
+المالك المصادَق عليه، والـ profile المختار، والتشغيل في المسار، ومبدأ API (API principal)، والجلسة المستهدفة،
+وطلب القبول (admission)، والجيل (generation) قبل أن تجري السلطة المرجعية عملية compare-and-set.
+تحسم المعالجة الرأسَ المفقود على أنه مقاطَع (interrupted) وتحرّر عنصر FIFO التالي؛
+ولا تعيد الرأس إلى الطابور أبدًا. اكتشف الميزة عبر
+<code>features.run_unknown_resolution</code> لأن وضع التنفيذ القديم (legacy) لا
+يعلن عن نقطة النهاية هذه.</p>
+<p>تحتفظ طلبات القبول (admissions) الجديدة في API المرجعي بنطاق مالك معتم (opaque owner scope) في صف القبول،
+بحيث يمكن تفويض التشغيلات ذات المفاتيح وغير ذات المفاتيح بعد إعادة تشغيل المحوّل (adapter) ما
+دام ذلك القبول المرجعي متاحًا. ولا يغيّر هذا دلالات الطلبات غير ذات المفاتيح:
+فالطلبات المتطابقة ما زالت تنشئ تشغيلات مختلفة.
+أما طلبات القبول غير ذات المفاتيح السابقة للترقية فلا تحتوي على نطاق مالك وتبقى عمدًا
+غير قابلة للحسم بعد إعادة التشغيل؛ إذ لا توجد ملكية آمنة لبيانات الاعتماد يمكن ملؤها بأثر رجعي.
+وتحتفظ السجلات ذات المفاتيح الموجودة بمسار استعادتها عبر replay-ledger. ويؤدي
+إنهاء الجلسة صراحةً إلى إزالة الحمولة المرجعية، وبذلك ينتهي مسار استعادة المالك هذا.
+ولا يزال حجز الإعادة (replay) والقبول المرجعي يستخدمان قاعدتي بيانات منفصلتين،
+لذلك لا توفّر نقطة النهاية هذه ضمانًا عامًا بالتنفيذ مرة واحدة بالضبط (exactly-once).</p>
+<hr>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="which-one-should-i-use">أيّها ينبغي أن أستخدم؟</h2>
+<ul>
+<li><strong>تكتب إضافة IDE ويتحدّث IDE بالفعل ACP</strong> → ACP. لا عمل بروتوكول على جانب IDE.</li>
+<li><strong>تكتب مضيف سطح مكتب / ويب / TUI مخصّصًا وتريد كل ميزة في Hermes</strong> (slash commands، الموافقات، clarify، متعدد الوكلاء، تفريع الجلسات) → TUI gateway JSON-RPC.</li>
+<li><strong>تريد أي واجهة متوافقة مع OpenAI، أو عميل HTTP مستقلًا عن اللغة، أو أتمتة تعمل عبر curl</strong> → خادم API.</li>
+<li><strong>تريد تضمينًا داخل عملية Python بدون عملية فرعية</strong> → استورد <code>run_agent.AIAgent</code> مباشرةً. انظر <a href="/docs/developer-guide/agent-loop">Agent Loop</a>.</li>
+<li><strong>يحتاج عميلك إلى صورة الحافظة (clipboard) الخاصة بالمستخدم</strong> (لصق الصور) → نفّذ <code>hermes clipboard image --out PATH --json</code> على جهاز المستخدم. فهي محلية بالجهاز ولا تمرّ أبدًا عبر استدعاء إلى الـ gateway، لأن الـ gateway قد يكون بعيدًا. راجع <a href="/docs/reference/cli-commands#hermes-clipboard"><code>hermes clipboard</code></a>.</li>
+</ul>
+<hr>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="model-hot-swapping">التبديل الفوري للنموذج</h2>
+<p>يعمل تبديل النموذج في منتصف الجلسة على كل سطح — فهو في جوهره أمر <code>/model</code>.</p>
+<ul>
+<li><strong>CLI / TUI:</strong> <code>/model claude-sonnet-4</code> أو <code>/model openrouter:anthropic/claude-sonnet-4.6</code></li>
+<li><strong>RPC الخاص بـ TUI gateway:</strong> <code>command.dispatch</code> بـ <code>{&quot;command&quot;: &quot;/model claude-sonnet-4&quot;}</code></li>
+<li><strong>ACP:</strong> يرسل IDE الـ slash command كـ prompt؛ ويوزّعه الوكيل</li>
+<li><strong>خادم API:</strong> أدرج حقل <code>model</code> في جسم الطلب</li>
+</ul>
+<p>الحسم المُدرك للمزوّد (نفس اسم النموذج يختار الصيغة الصحيحة لأي مزوّد أنت عليه) مُضمَّن مسبقًا. انظر <code>hermes_cli/model_switch.py</code>.</p>
+<hr>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-note-on---mode-rpc">ملاحظة حول <code>--mode rpc</code></h2>
+<p>لا يملك Hermes علامة <code>--mode rpc</code>. تغطّي البروتوكولات الثلاثة أعلاه بالفعل حالات الاستخدام — ACP لعملاء بروتوكول IDE، وTUI gateway للمضيفين الذين يستخدمون JSON-RPC عبر stdio، وخادم API لـ HTTP. إذا وجدت فجوة حقيقية لا يسدّها أيّ منها، افتح مشكلة (issue) مع المستهلك الملموس الذي تبنيه.</p>

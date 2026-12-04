@@ -23,9 +23,23 @@
 هذه الميزة.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="relocating-the-directory">تغيير موقع المجلد</h3>
 <p>يمكن تغيير الموقع باستخدام متغير البيئة <code>HERMES_MANAGED_DIR</code>
-(للحاويات أو لعمليات النشر خارج <code>/etc</code>). وهو خيار لمسار النشر/التهيئة الأولية
+(للحاويات أو لعمليات النشر خارج <code>/etc</code>). وهو خيار لمسار النشر/التهيئة الأولية (bootstrap)
 — مثل <code>HERMES_HOME</code> — يضبطه المسؤول نفسه الذي يملك الملفات
-المُدارة. و<strong>لا يحفظه</strong> Hermes أبدًا في أي ملف <code>.env</code>.</p>
+المُدارة. يتجاهل Hermes هذا المتغير (بأي حالة أحرف) في كل ملف <code>.env</code> وكل مصدر أسرار
+وكل مفتاح من المستوى الأعلى في <code>config.yaml</code>، ويسجّل تحذيرًا عند تخطيه: اضبطه
+في بيئة التشغيل (<code>Environment=</code> في service unit، أو في صورة الحاوية)، لا
+في <code>~/.hermes/.env</code>. في NixOS تُكتب <code>services.hermes-agent.environment</code> إلى
+<code>$HERMES_HOME/.env</code>، فلا يمكنها حمل هذا المتغير: استخدم
+<code>systemd.services.hermes-agent.environment</code> (و
+<code>systemd.services.hermes-backend.environment</code> عند تشغيل الـ backend)،
+أو <code>environment.variables</code> للـ shells التفاعلية، أو في وضع الحاوية، أضف إدخال <code>--env</code>
+في <code>services.hermes-agent.container.extraOptions</code> مع تركيب المجلد
+عبر <code>container.extraVolumes</code>. تكتب وحدة Home Manager
+<code>services.hermes-agent.environment</code> إلى ملف <code>.env</code> نفسه: اضبط المتغير
+على وحدات المستخدم (user units) بدلًا من ذلك، عبر <code>systemd.user.services.hermes-agent.Service.Environment</code>
+(و <code>hermes-backend</code>) على Linux، أو
+<code>launchd.agents.hermes-agent.config.EnvironmentVariables</code> (و <code>hermes-backend</code>)
+على macOS.</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="1"></x-keep></div></div>
 <div class="theme-admonition theme-admonition-warning admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="7"></x-keep></span>تحذير</div><div class="admonitionContent_BuS1"><p>المستخدم القادر على ضبط <code>HERMES_MANAGED_DIR</code> يستطيع إعادة توجيه النطاق المُدار إلى مجلد
 يتحكم فيه، مما يُبطل مفعوله. في عمليات النشر الفعلية، ينبغي أن يثبّت المسؤول
@@ -45,7 +59,7 @@
 القاعدة المعتادة &quot;متغير البيئة يتجاوز config.yaml&quot;، ولا ينطبق ذلك إلا
 على المفاتيح المحددة التي تنص عليها الطبقة المُدارة.</p></div></div>
 <p>عندما يثبّت ملف <code>config.yaml</code> المُدار قيمة غير فارغة لـ <code>terminal.backend</code>، فإن ملف
-<code>.env</code> الخاص بالـ profile الموجود لكنه غير قابل للقراءة (أي أن مُشغّل sandbox يحجبه
+<code>.env</code> أو <code>.op.env</code> الخاص بالـ profile الموجود لكنه غير قابل للقراءة (أي أن مُشغّل sandbox يحجبه
 ويمرّر المفاتيح كمتغيرات بيئة) يُحمَّل كأنه غير موجود مع تحذير؛ أما دون هذا
 التثبيت فيظل خطأ القراءة يوقف Hermes.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="seeing-whats-managed">معرفة ما هو مُدار</h2>

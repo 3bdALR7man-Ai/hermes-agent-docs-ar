@@ -1,12 +1,51 @@
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="webhook-mode">وضع Webhook</h2>
+<p>افتراضيًا، يتصل Hermes بـ Telegram باستخدام <strong>long polling</strong> — إذ يرسل gateway طلبات صادرة إلى خوادم Telegram لجلب التحديثات الجديدة. ويعمل هذا جيدًا في عمليات النشر المحلية والعاملة دائمًا.</p>
+<p>أما في <strong>عمليات النشر السحابية</strong> (Fly.io و Railway و Render وغيرها)، فإن <strong>وضع webhook</strong> أوفر تكلفة. إذ يمكن لهذه المنصات إيقاظ الأجهزة المعلّقة تلقائيًا عند وصول حركة HTTP واردة، لكن ليس عند الاتصالات الصادرة. وبما أن الاستطلاع (polling) اتصال صادر، فإن البوت الذي يعتمد عليه لا يمكنه الدخول في وضع السكون أبدًا. أما وضع webhook فيعكس الاتجاه — إذ يدفع Telegram التحديثات إلى HTTPS URL الخاص ببوتك، مما يتيح عمليات نشر تنام عند الخمول.</p>
+<table><thead><tr><th></th><th>Polling (الافتراضي)</th><th>Webhook</th></tr></thead><tbody><tr><td>الاتجاه</td><td>Gateway → Telegram (صادر)</td><td>Telegram → Gateway (وارد)</td></tr><tr><td>الأنسب لـ</td><td>الخوادم المحلية والعاملة دائمًا</td><td>المنصات السحابية التي تدعم الإيقاظ التلقائي</td></tr><tr><td>الإعداد</td><td>لا حاجة إلى إعدادات إضافية</td><td>اضبط <code>TELEGRAM_WEBHOOK_URL</code></td></tr><tr><td>تكلفة الخمول</td><td>يجب أن يبقى الجهاز قيد التشغيل</td><td>يمكن للجهاز الدخول في وضع السكون بين الرسائل</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="configuration">الإعدادات</h3>
+<p>أضف ما يلي إلى <code>~/.hermes/.env</code>:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="14"></x-keep></div></div>
+<table><thead><tr><th>المتغير</th><th>مطلوب</th><th>الوصف</th></tr></thead><tbody><tr><td><code>TELEGRAM_WEBHOOK_URL</code></td><td>نعم</td><td>HTTPS URL عام يرسل إليه Telegram التحديثات. ويُستخرج مسار URL تلقائيًا (مثل <code>/telegram</code> من المثال أعلاه).</td></tr><tr><td><code>TELEGRAM_WEBHOOK_SECRET</code></td><td><strong>نعم</strong> (عند ضبط <code>TELEGRAM_WEBHOOK_URL</code>)</td><td>token سري يعيده Telegram في كل طلب webhook للتحقق. ويرفض gateway البدء من دونه — راجع <a href="https://github.com/NousResearch/hermes-agent/security/advisories/GHSA-3vpc-7q5r-276h" data-ext>GHSA-3vpc-7q5r-276h</a>. أنشئه باستخدام <code>openssl rand -hex 32</code>.</td></tr><tr><td><code>TELEGRAM_WEBHOOK_PORT</code></td><td>لا</td><td>المنفذ المحلي الذي يستمع عليه خادم webhook (الافتراضي: <code>8443</code>).</td></tr><tr><td><code>TELEGRAM_WEBHOOK_HOST</code></td><td>لا</td><td>عنوان المضيف المحلي (bind host) لخادم webhook. الافتراضي: غير مضبوط ← ربط مزدوج (dual-stack) على كل الواجهات (IPv4 و IPv6). اضبطه في عمليات النشر التي تعمل على IPv6 فقط (مثل Fly.io 6PN) أو لتثبيت المستمع (listener) على واجهة محددة. ويمكن ضبطه أيضًا عبر <code>platforms.telegram.extra.webhook_host</code> في <code>config.yaml</code>.</td></tr></tbody></table>
+<p>عند ضبط <code>TELEGRAM_WEBHOOK_URL</code>، يشغّل gateway خادم HTTP webhook بدلًا من الاستطلاع. وعند عدم ضبطه، يُستخدم وضع الاستطلاع — دون أي تغيير في السلوك عن الإصدارات السابقة.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="cloud-deployment-example-flyio">مثال على النشر السحابي (Fly.io)</h3>
+<ol>
+<li>أضف متغيرات البيئة إلى أسرار (secrets) تطبيقك على Fly.io:</li>
+</ol>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="15"></x-keep></div></div>
+<ol start="2">
+<li>اكشف منفذ webhook في ملف <code>fly.toml</code> لديك:</li>
+</ol>
+<div class="language-toml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="16"></x-keep></div></div>
+<ol start="3">
+<li>انشر التطبيق:</li>
+</ol>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="17"></x-keep></div></div>
+<p>من المفترض أن يعرض سجل gateway ما يلي: <code>[telegram] Connected to Telegram (webhook mode)</code>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="proxy-support">دعم Proxy</h2>
+<p>إذا كانت API الخاصة بـ Telegram محجوبة أو كنت بحاجة إلى توجيه حركة المرور عبر proxy، فاضبط proxy URL خاصًا بـ Telegram. وتكون له الأولوية على متغيرات البيئة العامة <code>HTTPS_PROXY</code> / <code>HTTP_PROXY</code>.</p>
+<p><strong>الخيار 1: config.yaml (موصى به)</strong></p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="18"></x-keep></div></div>
+<p><strong>الخيار 2: متغير البيئة</strong></p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="19"></x-keep></div></div>
+<p>المخططات (schemes) المدعومة: <code>http://</code>، <code>https://</code>، <code>socks5://</code>.</p>
+<p>ينطبق الـ proxy على كلٍّ من اتصال Telegram الرئيسي ونقل عناوين IP الاحتياطية (fallback). وإذا لم يُضبط proxy خاص بـ Telegram، فيعود gateway إلى <code>HTTPS_PROXY</code> / <code>HTTP_PROXY</code> / <code>ALL_PROXY</code> (أو الاكتشاف التلقائي لـ proxy النظام في macOS).</p>
+<p>إذا كان مسار اكتشاف عناوين IP الاحتياطية متعثرًا على جهازك المضيف، فاضبط <code>HERMES_TELEGRAM_DISABLE_FALLBACK_IPS=true</code> لإبقاء الاتصال الأولي على مسار <code>api.telegram.org</code> العادي. ويمكنك أيضًا تحديد مهلة للاكتشاف الاحتياطي عبر DNS-over-HTTPS باستخدام <code>HERMES_TELEGRAM_FALLBACK_DISCOVERY_TIMEOUT</code> بالثواني؛ والقيمة الافتراضية <code>5</code>.</p>
+
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="home-channel">القناة الرئيسية (Home Channel)</h2>
 <p>استخدم الأمر <code>/sethome</code> في أي محادثة على Telegram (رسائل مباشرة أو مجموعة) لتعيينها <strong>قناةً رئيسية</strong>. وتسلّم المهام المجدولة (مهام cron) نتائجها إلى هذه القناة.</p>
 <p>يمكنك أيضًا ضبطها يدويًا في <code>~/.hermes/.env</code>:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="19"></x-keep></div></div>
-<div class="theme-admonition theme-admonition-tip admonition_xJq3 alert alert--success"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="66"></x-keep></span>نصيحة</div><div class="admonitionContent_BuS1"><p>معرّفات المحادثات الجماعية أرقام سالبة (مثل <code>-1001234567890</code>). أما معرّف محادثة الرسائل المباشرة الشخصية فهو نفسه معرّف المستخدم الخاص بك.</p></div></div>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="20"></x-keep></div></div>
+<div class="theme-admonition theme-admonition-tip admonition_xJq3 alert alert--success"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="74"></x-keep></span>نصيحة</div><div class="admonitionContent_BuS1"><p>معرّفات المحادثات الجماعية أرقام سالبة (مثل <code>-1001234567890</code>). أما معرّف محادثتك المباشرة الشخصية فهو نفسه معرّف المستخدم الخاص بك.
+لا يعمل <code>@username</code> إلا مع قناة عامة أو مجموعة كبرى: فيرد Telegram بـ &quot;Chat not found&quot; على معرّف شخص، لذا استخدم المعرّف الرقمي للمحادثة المباشرة الرئيسية (DM home).</p></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="cron-deliveries-in-topic-mode">تسليمات Cron في وضع المواضيع</h3>
 <p>إذا كان وضع المواضيع (topic mode) مفعّلًا في الرسائل المباشرة مع بوتك، فإن رسائل cron المُسلَّمة إلى المحادثة الجذرية تصل إلى الردهة المخصصة للنظام فقط — والرد هناك لا يفتح أي جلسة، وسترى إشعار &quot;main chat is reserved for system commands&quot;. أنشئ موضوع منتدى مخصصًا (مثل <code>Cron</code>) واضبط:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="20"></x-keep></div></div>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="21"></x-keep></div></div>
 <p>يتجاوز <code>TELEGRAM_CRON_THREAD_ID</code> قيمة <code>TELEGRAM_HOME_CHANNEL_THREAD_ID</code> في تسليمات cron فقط. والردود في ذلك الموضوع تواصل الجلسة الحالية للموضوع.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="shared-contacts-and-locations">جهات الاتصال والمواقع المشتركة</h2>
+<p>تصل بطاقة جهة الاتصال أو دبوس الموقع الذي تشاركه مع الـ bot إلى الوكيل على هيئة كتلة نصية قصيرة (الاسم ورقم الهاتف و vCard لجهة الاتصال؛ والإحداثيات والمكان للموقع)، ليتمكن الوكيل من التصرف بناءً عليها.</p>
+<p>يصل <strong>الموقع المباشر (live location)</strong> إلى الوكيل مرة واحدة، عند بدء مشاركته. ثم يحدّث Telegram الموضع كل بضع ثوانٍ إلى دقيقة، ما دامت المشاركة قائمة. ولا يصبح التحديث رسالة جديدة إلى الوكيل إلا بعد أن تتحرك نحو 75 م عن آخر موضع أُبلغ به، أو بعد 15 دقيقة في المكان نفسه. أما تذبذب GPS وأنت ثابت فلا يبدأ دورًا أبدًا. ودبوس الموقع الثابت (أو المكان venue) يصل إلى الوكيل دائمًا، حتى لو أرسلت الموضع نفسه مرتين.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="stickers">الملصقات (Stickers)</h2>
+<p>يصل الملصق الثابت إلى الوكيل على هيئة ملاحظة نصية قصيرة: الإيموجي الخاص به، واسم حزمته، ووصف من جملة إلى جملتين يكتبه نموذج الرؤية لديك (<code>auxiliary.vision</code>، الذي يكون افتراضيًا النموذج الرئيسي). ويُخزَّن الوصف مؤقتًا لكل ملصق (بحسب <code>file_unique_id</code> في Telegram) في <code>sticker_cache.json</code> ضمن Hermes home الخاص بالـ profile، فلا يكلّف إرسال الملصق نفسه مرة أخرى استدعاء رؤية. وإذا فشل استدعاء الرؤية، تعود الملاحظة إلى الإيموجي وحده. أما الملصقات المتحركة وملصقات الفيديو فلا تُحلَّل: ويتلقى الوكيل ملاحظة تحوي الإيموجي الخاص بها فقط.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="voice-messages">الرسائل الصوتية</h2>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="incoming-voice-speech-to-text">الصوت الوارد (تحويل الكلام إلى نص)</h3>
 <p>تُفرَّغ الرسائل الصوتية التي ترسلها على Telegram نصيًا تلقائيًا بواسطة مزوّد STT المضبوط في Hermes، ثم تُدرج كنص في المحادثة.</p>
@@ -17,9 +56,9 @@
 </ul>
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="skipping-stt-pass-the-raw-audio-file-to-the-agent">تخطي STT: تمرير الملف الصوتي الخام إلى الوكيل</h4>
 <p>إذا كنت تفضّل أن يتولى <strong>الوكيل نفسه</strong> معالجة الصوت — لتمييز المتحدثين (diarization)، أو لاستخدام أداة تفريغ نصي مخصصة، أو لمجرد أرشفة التسجيل — فاضبط <code>stt.enabled: false</code> في <code>~/.hermes/config.yaml</code>:</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="21"></x-keep></div></div>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="22"></x-keep></div></div>
 <p>عند تعطيل STT، يظل gateway ينزّل المرفق الصوتي إلى ذاكرة التخزين المؤقت للصوت في Hermes، لكنه <strong>لا يفرّغه نصيًا</strong>. ويتلقى الوكيل الرسالة مع علامة مثل:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="22"></x-keep></div></div>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="23"></x-keep></div></div>
 <p>يمكن لأدواتك أو مهاراتك بعد ذلك قراءة هذا المسار مباشرةً (مثلًا تسليمه إلى pipeline محلي لتمييز المتحدثين، أو إلى نموذج تفريغ نصي أغنى، أو رفعه إلى مساحة تخزين طويلة الأمد). ويعكس امتداد الملف التنسيق الأصلي الذي سلّمه Telegram (<code>.ogg</code> للملاحظات الصوتية، و<code>.mp3</code>/<code>.m4a</code>/إلخ للمرفقات الصوتية).</p>
 <p>ويتكامل هذا بشكل طبيعي مع قسم <a href="#large-files-20mb-via-local-bot-api-server">خادم Bot API المحلي</a> أدناه، الذي يرفع سقف getFile في Telegram من 20MB إلى 2GB — وهذا مفيد عندما تكون التسجيلات التي تريد معالجتها أطول من بضع دقائق.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="outgoing-voice-text-to-speech">الصوت الصادر (تحويل النص إلى كلام)</h3>
@@ -28,8 +67,9 @@
 <li><strong>OpenAI و ElevenLabs</strong> تُنتجان Opus أصليًا — دون الحاجة إلى إعداد إضافي</li>
 <li><strong>Edge TTS</strong> (المزوّد المجاني الافتراضي) يُخرج MP3 ويتطلب <strong>ffmpeg</strong> للتحويل إلى Opus:</li>
 </ul>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="23"></x-keep></div></div>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="24"></x-keep></div></div>
 <p>من دون ffmpeg، يُرسل صوت Edge TTS كملف صوتي عادي (يظل قابلًا للتشغيل، لكنه يستخدم المشغّل المستطيل بدلًا من الفقاعة الصوتية).</p>
+<p>تُرسل ملفات MP3 و M4A على هيئة مقاطع صوتية (audio tracks) في Telegram. وتحصل تعليقاتها التوضيحية على تنسيق markdown نفسه الذي تحصل عليه الرسائل الصوتية. ومع تثبيت ffmpeg، تملأ أيضًا وسوم الفنان والعنوان في الملف نفسه وغلاف الألبوم المضمَّن فيه حقول المؤدّي واسم المقطع وصورة الألبوم في مشغّل الموسيقى في Telegram.</p>
 <p>اضبط مزوّد TTS في ملف <code>config.yaml</code> لديك تحت المفتاح <code>tts.provider</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="large-files-20mb-via-local-bot-api-server">الملفات الكبيرة (&gt;20MB) عبر خادم Bot API محلي</h2>
 <p>تحدّ Bot API <strong>العامة</strong> في Telegram عمليات تنزيل <code>getFile</code> بـ <strong>20 MB</strong>، لذا فإن أي ملاحظة صوتية أو ملف صوتي أو فيديو أو مستند أكبر من ذلك يرفضه Hermes بصمت مع رد &quot;too large&quot;. والطريقة الموثّقة لتجاوز ذلك هي تشغيل daemon <strong>محلي</strong> لـ <a href="https://github.com/tdlib/telegram-bot-api" data-ext>telegram-bot-api</a> — وهو برنامج الخادم نفسه الذي يستخدمه Telegram، لكنه يعمل على شبكتك. ويرفع الخادم المحلي سقف حجم الملفات إلى <strong>2 GB</strong>، ويرفع Hermes حده الداخلي تلقائيًا عندما يرى <code>base_url</code> مخصصًا مضبوطًا.</p>
@@ -48,28 +88,29 @@
 </ol>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="step-2-run-the-telegram-bot-api-server">الخطوة 2: تشغيل خادم telegram-bot-api</h3>
 <p>تُعد صورة Docker <a href="https://hub.docker.com/r/aiogram/telegram-bot-api" data-ext><code>aiogram/telegram-bot-api</code></a> التي يصونها المجتمع أسهل طريق. وإليك ملف <code>docker-compose.yaml</code> بسيطًا (استخدم الوضع <code>--local</code> لتفعيل الحدود الأعلى):</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="24"></x-keep></div></div>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="25"></x-keep></div></div>
 <p>شغّله:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="25"></x-keep></div></div>
-<div class="theme-admonition theme-admonition-warning admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="67"></x-keep></span>الأمان</div><div class="admonitionContent_BuS1"><p>يتلقى خادم Bot API المحلي token البوت في مسار URL (مثل <code>/bot&lt;TOKEN&gt;/getMe</code>) <strong>دون أي مصادقة إضافية</strong>. فأي شخص يستطيع الوصول إلى المنفذ يمكنه التحكم الكامل في بوتك — قراءة كل رسالة يستطيع البوت رؤيتها، وإرسال رسائل باسمه، وما إلى ذلك. اربط الحاوية بـ <code>127.0.0.1</code> و/أو ضع أمامها reverse proxy على شبكة خاصة. <strong>لا تكشف المنفذ 8081 للإنترنت العام أبدًا.</strong></p></div></div>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="26"></x-keep></div></div>
+<div class="theme-admonition theme-admonition-warning admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="75"></x-keep></span>الأمان</div><div class="admonitionContent_BuS1"><p>يتلقى خادم Bot API المحلي token البوت في مسار URL (مثل <code>/bot&lt;TOKEN&gt;/getMe</code>) <strong>دون أي مصادقة إضافية</strong>. فأي شخص يستطيع الوصول إلى المنفذ يمكنه التحكم الكامل في بوتك — قراءة كل رسالة يستطيع البوت رؤيتها، وإرسال رسائل باسمه، وما إلى ذلك. اربط الحاوية بـ <code>127.0.0.1</code> و/أو ضع أمامها reverse proxy على شبكة خاصة. <strong>لا تكشف المنفذ 8081 للإنترنت العام أبدًا.</strong></p></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="step-3-log-the-bot-out-of-the-public-api-one-time">الخطوة 3: تسجيل خروج البوت من API العامة (لمرة واحدة)</h3>
 <p>لا يمكن للبوت أن يكون نشطًا إلا على خادم Bot API <strong>واحد</strong> في كل مرة. فإذا كان بوتك يعمل مسبقًا مع <code>api.telegram.org</code> (وهو ما يكاد يكون مؤكدًا)، فيجب أن تسجّل خروجه من هناك صراحةً قبل أن يقبله الخادم المحلي:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="26"></x-keep></div></div>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="27"></x-keep></div></div>
 <p>هذه خطوة ترحيل تُنفَّذ مرة واحدة — فلا تكررها عند كل إعادة تشغيل. وبعد <code>logOut</code>، يسلّم Telegram أي رسائل مستلمة عبر الخادم الجديد بدلًا من ذلك.</p>
 <p>تحقق من أن الخادم المحلي يستطيع التواصل مع Telegram نيابةً عن البوت:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="27"></x-keep></div></div>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="28"></x-keep></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="step-4-point-hermes-at-the-local-server">الخطوة 4: توجيه Hermes إلى الخادم المحلي</h3>
 <p>أضف عناوين URL تحت <code>platforms.telegram.extra</code> في <code>~/.hermes/config.yaml</code>:</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="28"></x-keep></div></div>
-<div class="theme-admonition theme-admonition-caution admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="68"></x-keep></span>استخدم <code>platforms.telegram.extra</code> وليس <code>telegram.extra</code></div><div class="admonitionContent_BuS1"><p>في الوقت الحالي، لا تُدمج في إعدادات المنصة دمجًا عميقًا إلا الصيغة <code>platforms.&lt;name&gt;.extra</code>. أما المفاتيح الموضوعة مباشرةً تحت كتلة <code>telegram.extra</code> في المستوى الأعلى فتُهمل بصمت.</p></div></div>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="29"></x-keep></div></div>
+<div class="theme-admonition theme-admonition-caution admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="76"></x-keep></span>استخدم <code>platforms.telegram.extra</code> وليس <code>telegram.extra</code></div><div class="admonitionContent_BuS1"><p>في الوقت الحالي، لا تُدمج في إعدادات المنصة دمجًا عميقًا إلا الصيغة <code>platforms.&lt;name&gt;.extra</code>. أما المفاتيح الموضوعة مباشرةً تحت كتلة <code>telegram.extra</code> في المستوى الأعلى فتُهمل بصمت.</p></div></div>
 <p>عند ضبط <code>base_url</code>، يقوم Hermes بما يلي:</p>
 <ul>
-<li>يبني عميل python-telegram-bot بحيث يتصل بالخادم المحلي</li>
+<li>يبني عميل python-telegram-bot مقابل الخادم المحلي. فعنوان الخادم المجرد (<code>http://127.0.0.1:8081</code>) يُلحَق به مسار Bot API <code>/bot</code> (و <code>/file/bot</code> للقيمة <code>base_file_url</code>)؛ أما العنوان الذي يحمل مسارًا خاصًا به (<code>…/bot</code>، أو <code>/telegram/</code> الخاص بـ reverse proxy) فيُستخدم كما كُتب</li>
 <li>يرفع تلقائيًا حده الداخلي لحجم المستندات/الملفات الصوتية من 20 MB → 2 GB</li>
 <li>يعرض الحد الفعّال في رسالة خطأ &quot;too large&quot; (<code>Maximum: 2048 MB.</code>) ليتضح لك الوضع الذي تعمل فيه</li>
+<li>ويرسل عبر الخادم نفسه خارج الـ gateway أيضًا: <code>hermes send</code>، وأداة <code>send_message</code>، وعمليات تسليم cron التي تعود إلى المرسِل المستقل (standalone sender)</li>
 </ul>
 <p>أعد تشغيل gateway وابحث عن سطر سجل يؤكد ذلك:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="29"></x-keep></div></div>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="30"></x-keep></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="step-5-local_mode--file-access-on-disk">الخطوة 5: <code>local_mode</code> — الوصول إلى الملفات على القرص</h3>
 <p>لدى الخادم المحلي <strong>طريقتان</strong> لتسليم الملفات:</p>
 <ol>
@@ -82,82 +123,12 @@
 <li><strong>أجهزة مختلفة</strong> — يعمل خادم البوت على جهاز مضيف (مثل NAS أو جهاز افتراضي منفصل) و Hermes على جهاز آخر. ويجب مشاركة مجلد بيانات الخادم مع جهاز Hermes على <strong>المسار المطلق نفسه</strong> الذي يُبلغ عنه الخادم (عادةً <code>/var/lib/telegram-bot-api</code>). ويعمل NFS جيدًا لهذا الغرض؛ أما CIFS/SMB مع إعادة تعيين الربط عبر <code>uid=</code> فهو أيسر إذا كنت لا تريد التعامل مع عدم تطابق uid على مستوى نظام الملفات.</li>
 </ul>
 <p>إذا ضُبط <code>local_mode: true</code> لكن Hermes لم يتمكن من تنفيذ <code>stat</code> على مسار الملف المُعاد (بسبب الصلاحيات أو ربط خاطئ)، فإن python-telegram-bot يعود بصمت إلى طلب <code>getFile</code> عبر HTTP إلى الخادم المحلي — والذي يرد في الوضع <code>--local</code> بـ <code>404 Not Found</code>. ويظهر العَرَض في <code>gateway.log</code> على النحو التالي:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="30"></x-keep></div></div>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="31"></x-keep></div></div>
 <p>إذا رأيت ذلك، فرفع الحد يعمل لكن مشاركة الملفات لا تعمل. تحقق بتنفيذ <code>ls -la /var/lib/telegram-bot-api/&lt;TOKEN&gt;/voice/</code> من الجهاز المضيف لـ Hermes بالمستخدم الذي يعمل به gateway، وتأكد من إمكانية قراءة ملف واحد بـ <code>cat</code> دون خطأ في الصلاحيات.</p>
+<p><strong>تخزين مركَّب على مسار مختلف.</strong> عندما يعمل Hermes في حاوية أخرى أو على مضيف آخر ويكون مجلد بيانات الخادم مركَّبًا في مكان مختلف (مثل <code>./tg-bot-api-data</code> في ملف compose)، فأخبر Hermes بمكانه:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="32"></x-keep></div></div>
+<p>يُبلغ الخادم عن مساره الخاص (<code>/var/lib/telegram-bot-api/&lt;TOKEN&gt;/videos/file_7.MOV</code>، وأحيانًا خلف <code>base_file_url</code>). يأخذ Hermes الجزء الذي يلي مجلد token ويقرأ <code>&lt;local_bot_api_root&gt;/&lt;TOKEN&gt;/videos/file_7.MOV</code>، أو <code>&lt;local_bot_api_root&gt;/videos/file_7.MOV</code> عندما تركّب مجلد token نفسه. وهذا فحصان للملفات دون مسح للمجلدات، ولا يُتبع أبدًا مسار يحوي <code>..</code>. وإذا لم يوجد أي من الملفين، يجري التنزيل العادي كما كان.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="step-6-test-it">الخطوة 6: الاختبار</h3>
 <p>أرسل إلى البوت ملاحظة صوتية أو ملفًا صوتيًا يزيد حجمه على 20 MB. وتابع ذيل سجل gateway:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="31"></x-keep></div></div>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="33"></x-keep></div></div>
 <p>من المفترض أن ترى سطر <code>[Telegram] Cached user voice at /home/&lt;user&gt;/.hermes/cache/audio/...</code> <strong>دون</strong> أي رفض بسبب &quot;too large&quot;. ومع <code>stt.enabled: false</code> (أعلاه)، يصل مسار الملف الصوتي الأصلي بعد ذلك ضمن الرسالة الواردة إلى الوكيل لمعالجته لاحقًا.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="group-chat-usage">الاستخدام في المحادثات الجماعية</h2>
-<p>يعمل Hermes Agent في المحادثات الجماعية على Telegram مع مراعاة بعض الاعتبارات:</p>
-<ul>
-<li><strong>وضع الخصوصية</strong> يحدد الرسائل التي يستطيع البوت رؤيتها (انظر <a href="#step-3-privacy-mode-critical-for-groups">الخطوة 3</a>)</li>
-<li>يظل <code>TELEGRAM_ALLOWED_USERS</code> ساريًا — فلا يستطيع استدعاء البوت إلا المستخدمون المصرّح لهم، حتى في المجموعات</li>
-<li>يمكنك منع البوت من الرد على أحاديث المجموعة العادية باستخدام <code>telegram.require_mention: true</code></li>
-<li>مع <code>telegram.require_mention: true</code>، تُقبل رسائل المجموعة عندما تكون:
-<ul>
-<li>ردودًا على إحدى رسائل البوت</li>
-<li>إشارات <code>@botusername</code></li>
-<li><code>/command@botusername</code> (صيغة أوامر قائمة البوت في Telegram التي تتضمن اسم البوت)</li>
-<li>مطابقة لإحدى كلمات الإيقاظ (wake words) المضبوطة كتعبيرات regex في <code>telegram.mention_patterns</code></li>
-</ul>
-</li>
-<li>في المجموعات التي تضم عدة بوتات Hermes، يُبقي <code>telegram.exclusive_bot_mentions</code> التوجيه حتميًا. فعندما تشير رسالة صراحةً إلى اسم مستخدم واحد أو أكثر لبوتات Telegram، لا يعالجها إلا الـ profiles الخاصة بالبوتات المُشار إليها؛ بينما تتجاهلها بوتات Hermes الأخرى قبل تنفيذ آليات الرد وكلمات الإيقاظ الاحتياطية. وهذا الخيار مفعّل افتراضيًا.</li>
-<li>يُلتقط تغيير <code>@username</code> الخاص بالبوت في BotFather تلقائيًا — إذ يتبع Hermes الاسم الجديد في توجيه الإشارات دون إعادة تشغيل gateway. كما أن أسماء المستخدمين القابلة للتجميع (Fragment) التي لا تنتهي بـ <code>bot</code> مدعومة أيضًا.</li>
-<li>استخدم <code>telegram.ignored_threads</code> لإبقاء Hermes صامتًا في مواضيع منتدى Telegram محددة، حتى لو كانت المجموعة تسمح في غير ذلك بالردود الحرة أو الردود المُستدعاة بالإشارة</li>
-<li>إذا تُرك <code>telegram.require_mention</code> دون ضبط أو كانت قيمته false، فيحافظ Hermes على السلوك السابق للمجموعات المفتوحة ويرد على رسائل المجموعة العادية التي يستطيع رؤيتها</li>
-</ul>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="letting-the-bot-stay-silent-in-a-group">السماح للبوت بالصمت في مجموعة</h3>
-<p>يمكن للبوت الذي يقرأ كل رسائل المجموعة أن يردّ بالضبط بـ <code>[SILENT]</code> (أو <a href="/docs/user-guide/messaging/#intentional-silence-tokens">رمز صمت</a> آخر) حين لا تحتاج رسالة ما إلى ردّ. ويعتمد بقاء هذا الصمت على من توجَّه إليه الرسالة:</p>
-<table><thead><tr><th>رسالة المجموعة</th><th>رمز الصمت المجرّد</th></tr></thead><tbody><tr><td>تذكر البوت، أو ترد عليه، أو تطابق <code>mention_patterns</code>، أو هي <code>/command</code></td><td>يُستبدل بإشعار قصير، فلا يختفي سؤال موجَّه إلى البوت</td></tr><tr><td>ترد على عضو آخر، أو تبدأ بذكر (@mention) شخص آخر</td><td>يبقى صامتًا</td></tr><tr><td>أي رسالة أخرى بلا <code>?</code></td><td>يبقى صامتًا</td></tr><tr><td>أي رسالة أخرى فيها <code>?</code> (فقد تكون سؤالًا للبوت)</td><td>يُستبدل بالإشعار</td></tr></tbody></table>
-<p>تحصل الرسالة على الإشعار أيضًا ما دامت هوية البوت نفسه غير معروفة، أو حين ترد على رسالة مؤلفها غير معروف أو نُشرت بوصفها محادثة (منشور قناة مرتبطة، أو مشرف مجهول الهوية). وتحصل الملاحظة الصوتية أو ملاحظة الفيديو أو الملف الصوتي بلا تعليق توضيحي على الإشعار كذلك، لأن كلماتها ليست في نص الرسالة. والرسالة الجذر لموضوع في منتدى ليست ردًّا على عضو آخر.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="multiple-hermes-bots-in-one-group">عدة بوتات Hermes في مجموعة واحدة</h3>
-<p>إذا كنت تشغّل عدة profiles من Hermes في مجموعة Telegram نفسها، فأنشئ token بوت Telegram واحدًا لكل profile وشغّل gateway واحدًا لكل profile. ولا تُعِد استخدام token البوت نفسه في عدة gateways قيد التشغيل؛ فسيرفض Telegram عمليات الاستطلاع المتزامنة للـ token نفسه.</p>
-<p>إعدادات المجموعة الموصى بها:</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="32"></x-keep></div></div>
-<p>مع هذا الإعداد، فإن رسالة جماعية مثل <code>@research_bot @ops_bot summarize this</code> لا يعالجها إلا <code>research_bot</code> و <code>ops_bot</code>. وتبقى بوتات Hermes الأخرى في المجموعة صامتة، حتى لو كانت الرسالة ردًا على إحدى رسائلها السابقة أو كانت ستطابق في غير ذلك كلمة إيقاظ مشتركة.</p>
-<p>لا يزال بإمكان بوتين من Hermes يرد كلٌّ منهما على الردود المقتبسة من الآخر أن يدخلا في حلقة لا نهائية مع <code>TELEGRAM_ALLOW_BOTS=all</code>، لأن الرد على البوت يجتاز بوابة <code>require_mention</code> دائمًا. ويؤدي ضبط <code>telegram.bots_require_mention: true</code> (متغير البيئة <code>TELEGRAM_BOTS_REQUIRE_MENTION</code>) إلى إغلاق هذا المسار: فالرسالة الواردة من بوت آخر لا تستدعي ردًا إلا عندما تذكر هذا البوت صراحةً عبر <code>@mentions</code>، بينما تستمر ردود البشر في العمل دون تغيير.</p>
-<p>كما تراقب آلية حماية من الحلقات بين البوتات كل محادثة يُسمح فيها بالرسائل التي تكتبها البوتات (عند ضبط <code>TELEGRAM_ALLOW_BOTS</code> على <code>mentions</code> أو <code>all</code>). فبمجرد وصول 20 رسالة من البوتات إلى محادثة واحدة خلال 5 دقائق، تُهمل رسائل البوتات الإضافية في تلك المحادثة لمدة 10 دقائق ويُسجَّل تحذير واحد؛ أما رسائل البشر فلا تُحتسب ولا تُهمل أبدًا. وتوجد الإعدادات في <code>config.yaml</code>:</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="33"></x-keep></div></div>
-<p>البوت المشروع ذو الحجم الكبير الذي ينشر أكثر من 20 رسالة في محادثة واحدة خلال 5 دقائق يُفعّل آلية الحماية أيضًا؛ لذا ارفع قيمة <code>max_events</code> لذلك الـ gateway.</p>
-<p>يحتفظ نص المحادثة الجماعية وتعليقات الوسائط بكل الإشارات عندما تذكر الرسالة مشاركين آخرين أيضًا (فالرسالة <code>@research_bot , @ops_bot are you both listening?</code> تصل إلى <code>research_bot</code> حرفيًا)؛ أما عندما يكون هذا البوت هو المخاطَب الوحيد، فيُحذف اسمه منها كي تظل الإجابات القصيرة مثل <code>@hermes_bot 2</code> تعمل. كما تحمل أدوار المجموعة اسم مستخدم Telegram الخاص بالبوت ضمن السياق الخاص بكل قناة، ليتمكن النموذج من معرفة أي الإشارات المُبقاة موجّهة إليه. وتظل slash commands تخضع لعملية التنظيف المعتادة الخاصة باستدعاء الأوامر.</p>
-<p>لا تضبط <code>exclusive_bot_mentions: false</code> إلا للمجموعات القديمة التي لا ينبغي فيها للإشارات الصريحة أن تتجاوز محفزات الرد وكلمات الإيقاظ.</p>
-<p>لتشغيل عدة profiles، نفّذ أمر gateway مرة لكل profile. على سبيل المثال:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="34"></x-keep></div></div>
-<p>لمجموعة صغيرة وثابتة من البوتات، استخدم حلقة shell أو سكربتًا يستدعي <code>hermes gateway &lt;action&gt;</code> للـ profile الافتراضي و <code>hermes -p &lt;profile&gt; gateway &lt;action&gt;</code> لكل profile مسمّى. فهذا أكثر موثوقية من افتراض أن أمرًا واحدًا على مستوى العملية يتحكم في كل profile مسمّى على كل مدير خدمات.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="troubleshooting-works-in-dms-but-not-groups">استكشاف الأخطاء وإصلاحها: يعمل في الرسائل المباشرة لكن ليس في المجموعات</h3>
-<p>إذا كان البوت يرد في محادثة خاصة لكنه يبقى صامتًا في مجموعة، فتحقق من هذه
-البوابات بالترتيب:</p>
-<ol>
-<li><strong>التسليم من Telegram:</strong> عطّل وضع الخصوصية في BotFather، أو رقِّ البوت إلى
-مشرف، أو أشِر إلى البوت مباشرةً. فلا يستطيع Hermes الرد على رسائل المجموعة
-التي لا يسلّمها Telegram إلى البوت أصلًا.</li>
-<li><strong>إعادة الانضمام بعد تغيير الخصوصية:</strong> أزل البوت من المجموعة ثم أضفه
-مجددًا بعد تغيير إعدادات الخصوصية في BotFather. فقد يُبقي Telegram على سلوك
-التسليم القديم للعضويات القائمة.</li>
-<li><strong>التفويض في Hermes:</strong> تأكد من أن المرسل مُدرج في
-<code>TELEGRAM_ALLOWED_USERS</code> أو <code>TELEGRAM_GROUP_ALLOWED_USERS</code>، أو اسمح
-بالمحادثة الجماعية عبر <code>TELEGRAM_GROUP_ALLOWED_CHATS</code>.</li>
-<li><strong>مرشّحات الإشارة:</strong> إذا كان <code>telegram.require_mention: true</code> مضبوطًا، فتُتجاهل أحاديث
-المجموعة العادية ما لم تكن الرسالة slash command، أو ردًا على
-البوت، أو إشارة <code>@botusername</code>، أو مطابقة لـ <code>mention_patterns</code> المضبوطة.</li>
-<li><strong>التوجيه بين عدة بوتات:</strong> إذا كانت المجموعة تضم عدة بوتات، فتأكد من أن كل
-profile من Hermes يستخدم token بوت فريدًا، وأبقِ <code>exclusive_bot_mentions</code>
-مفعّلًا ما لم تكن تريد عمدًا سلوك المحفزات المشتركة القديم.</li>
-</ol>
-<p>معرّفات المحادثات السالبة أمر طبيعي في مجموعات Telegram والمجموعات الكبرى (supergroups). وإذا كنت تستخدم
-التفويض على مستوى المحادثة، فضع تلك المعرّفات في <code>TELEGRAM_GROUP_ALLOWED_CHATS</code>، لا في
-قائمة السماح الخاصة بالمستخدمين المرسلين.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="example-group-trigger-configuration">مثال على إعدادات محفزات المجموعة</h3>
-<p>أضف ما يلي إلى <code>~/.hermes/config.yaml</code>:</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="35"></x-keep></div></div>
-<p>يسمح هذا المثال بجميع المحفزات المباشرة المعتادة، إضافةً إلى الرسائل التي تبدأ بـ <code>chompy</code>، حتى لو لم تستخدم <code>@mention</code>.
-أما الرسائل في موضوعَي Telegram <code>31</code> و <code>42</code> فتُتجاهل دائمًا قبل تنفيذ فحوص الإشارة والردود الحرة.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="notes-on-mention_patterns">ملاحظات حول <code>mention_patterns</code></h3>
-<ul>
-<li>تستخدم الأنماط التعبيرات النمطية (regular expressions) في Python</li>
-<li>المطابقة غير حساسة لحالة الأحرف</li>
-<li>تُفحص الأنماط مقابل الرسائل النصية وتعليقات الوسائط معًا</li>
-<li>تُتجاهل أنماط regex غير الصالحة مع تحذير في سجلات gateway بدلًا من تعطّل البوت</li>
-<li>إذا أردت أن يطابق النمط بداية الرسالة فقط، فثبّته باستخدام <code>^</code></li>
-</ul>

@@ -1,8 +1,38 @@
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="locking-a-skill">قفل مهارة</h2>
+<p>يمنع التثبيت الأرشفة. أما القفل فيمنع <strong>الوكيل من تغيير المهارة إطلاقًا</strong>، مع بقائها مقروءة ومدرجة في فهرس المهارات وقابلة للتحميل التلقائي والاستخدام تمامًا كما كانت.</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="14"></x-keep></div></div>
+<p>في Desktop، افتح <strong>Capabilities → Skills</strong>، ثم اختر المهارة واستخدم مفتاح القفل الخاص بها.</p>
+<p>متى قُفلت المهارة، ترفضها كل طرق الكتابة المتاحة للوكيل: في الأدوار العادية، ومهام cron، و subagents، ومراجعة التحسين الذاتي في الخلفية، ومرور Curator، وحتى مع <code>--yolo</code>:</p>
+<ul>
+<li><strong><code>skill_manage</code></strong> يرفض <code>patch</code> و <code>edit</code> و <code>write_file</code> و <code>remove_file</code> و <code>delete</code>، في الصيغة المفردة وصيغة الدفعة.</li>
+<li><strong><code>write_file</code> و <code>patch</code></strong> يرفضان أي مسار داخل مجلد المهارة (<code>SKILL.md</code> و <code>references/</code> و <code>scripts/</code> وغيرها).</li>
+<li><strong><code>terminal</code></strong> يرفض الأوامر التي تكتب هناك: إعادة التوجيه (redirections) و <code>tee</code> و <code>cp</code>/<code>mv</code>/<code>rm</code>/<code>touch</code>/<code>mkdir</code>/<code>chmod</code> و <code>sed -i</code>/<code>perl -i</code>، وتغييرات <code>git</code> في شجرة المهارة، واستخراج الأرشيفات داخلها، والشيفرة المضمّنة <code>python -c</code>/<code>bash -c</code> التي تذكرها، بما في ذلك بعد <code>cd</code> إلى مجلد المهارة. أما قراءة المهارة وتشغيل سكربتاتها فيبقيان يعملان.</li>
+<li>لا يؤرشف Curator أي مهارة مقفلة أبدًا.</li>
+<li>لا يستطيع الوكيل فك القفل: فـ <code>terminal</code> يرفض <code>hermes curator unlock</code>، ويُحمى سجل القفل (<code>skills/.usage.json</code>) بالطريقة نفسها ما دامت أي مهارة مقفلة. ويطلب الرفض من الوكيل أن يصف التغيير الذي أراده لتقرّر أنت.</li>
+</ul>
+<p>تعديلاتك أنت غير خاضعة للحجب: تحرير الملفات في محررك أو في محرر المهارات في Desktop يعمل دائمًا. ولإتاحة التغيير للوكيل من جديد، نفّذ <code>hermes curator unlock &lt;skill&gt;</code> أو بدّل المفتاح.</p>
+<p>يُخزَّن الخيار على هيئة <code>&quot;locked&quot;: true</code> في إدخال المهارة داخل <code>~/.hermes/skills/.usage.json</code>، وهو الملف الجانبي نفسه الذي يحوي <code>pinned</code>، ولذلك فهو <strong>خاص بكل profile</strong>: فالأمر <code>hermes -p work curator lock deploy-runbook</code> يقفل نسخة ذلك الـ profile فقط. ويمكن قفل أي مهارة تُحلّ ضمن الـ profile (المكتوبة يدويًا أو التي أنشأها الوكيل أو المضمّنة أو المثبّتة من hub)؛ ويرفض <code>lock</code> أي اسم لا يستطيع حلّه.</p>
+<p>ما ليس عليه القفل:</p>
+<ul>
+<li>هو <strong>فحص سياسة، لا sandbox.</strong> يقرأ فحص terminal أهداف الكتابة في الأمر؛ أما السكربت الذي يكتب في المهارة عبر منطقه الداخلي، أو <code>execute_code</code>، فلا يُفحص. اقرنه بصلاحيات نظام الملفات إذا احتجت إلى حدّ صارم.</li>
+<li>إذا تلف <code>.usage.json</code> (تعذّر تحليله، أو لم يكن كائن JSON)، فلا يستطيع الوكيل معرفة المهارات المقفلة: فترفض <code>write_file</code> و <code>patch</code> و <code>terminal</code> الكتابة في كل مهارة وفي السجل نفسه، وترفض المرورات الخلفية كل تغيير عبر <code>skill_manage</code>، بينما يستمر <code>skill_manage</code> في الدور العادي حتى لا يعطّل ملف واحد معطوب كل تعديلات المهارات. ويرفض كذلك <code>hermes curator lock</code>/<code>unlock</code> ومفتاح Desktop إعادة كتابته، كي لا تضيع الأقفال التي قد يحويها: أصلح JSON، أو انقل الملف جانبًا (وهذا يُسقط كل الأقفال وعمليات التثبيت وعدّادات الاستخدام في الـ profile).</li>
+<li>وهو <strong>لا</strong> يمنع <code>hermes update</code> / <code>hermes skills update</code> من تحديث مهارة مضمّنة أو من hub لم تعدّلها؛ فهذه أوامرك أنت، لا كتابات من الوكيل.</li>
+</ul>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="usage-telemetry">بيانات قياس الاستخدام (Telemetry)</h2>
+<p>يحتفظ Curator بملف مرافق (sidecar) في <code>~/.hermes/skills/.usage.json</code> يضم إدخالًا واحدًا لكل مهارة:</p>
+<div class="language-json codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="15"></x-keep></div></div>
+<p>تزداد العدّادات عندما:</p>
+<ul>
+<li><code>view_count</code>: يستدعي الوكيل <code>skill_view</code> على المهارة.</li>
+<li><code>use_count</code>: تُحمَّل المهارة في الـ prompt الخاص بمحادثة ما.</li>
+<li><code>patch_count</code>: يُنفَّذ <code>skill_manage patch/edit/write_file/remove_file</code> على المهارة.</li>
+</ul>
+<p>تُستثنى المهارات المضمّنة والمثبّتة من Hub صراحةً من كتابة بيانات القياس.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="per-run-reports">تقارير كل تشغيل</h2>
 <p>يكتب كل تشغيل لـ Curator مجلدًا يحمل طابعًا زمنيًا تحت <code>~/.hermes/logs/curator/</code>:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="15"></x-keep></div></div>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="16"></x-keep></div></div>
 <p>يُعد <code>REPORT.md</code> طريقة سريعة لمعرفة ما فعله تشغيل معيّن — أي المهارات انتقلت بين الحالات، وماذا قال المراجِع (LLM)، وأي المهارات عدّلها. وهو مفيد للتدقيق دون الحاجة إلى البحث بـ grep في <code>agent.log</code>.</p>
-<div class="theme-admonition theme-admonition-note admonition_xJq3 alert alert--secondary"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="23"></x-keep></span>لا توجد مرشّحات؟ سيعرض التقرير <code>(not resolved)</code></div><div class="admonitionContent_BuS1"><p>عندما لا تكون لدى Curator <strong>أي مهارات أنشأها الوكيل</strong> لمراجعتها، تُتخطّى دورة المراجعة بواسطة LLM
+<div class="theme-admonition theme-admonition-note admonition_xJq3 alert alert--secondary"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="24"></x-keep></span>لا توجد مرشّحات؟ سيعرض التقرير <code>(not resolved)</code></div><div class="admonitionContent_BuS1"><p>عندما لا تكون لدى Curator <strong>أي مهارات أنشأها الوكيل</strong> لمراجعتها، تُتخطّى دورة المراجعة بواسطة LLM
 كليًا. وسيعرض رأس التقرير
  <code>Model: (not resolved) via (not resolved)</code> مع <code>Duration: 0s</code> — وهذا <strong>لا</strong>
 يدل على خطأ في الإعدادات أو فشل في تحديد النموذج، بل يعني ببساطة أنه لم تكن
@@ -12,7 +42,7 @@
 <p>إذا دمج تشغيلٌ ما عدة مهارات تحت مهارة مظلّية (أو دمج مهارات شبه مكررة)، فإن الملخّص الذي يُطبع للمستخدم في نهاية التشغيل يتضمن خريطة صريحة لإعادة التسمية تعرض كل زوج <code>old-name → new-name</code> طبّقه Curator. ويأتي ذلك إضافةً إلى أسطر الانتقال الخاصة بكل مهارة، بحيث يمكنك عند حدوث موجة من إعادات التسمية ملاحظتها بنظرة سريعة دون مقارنة تقرير JSON. كما يظهر هذا التلميح أيضًا تحت <code>hermes curator pin</code> لتتمكن من تثبيت اسم المهارة المظلّية فورًا إذا أردت اعتماد التسمية الجديدة.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="restoring-an-archived-skill">استعادة مهارة مؤرشفة</h2>
 <p>إذا أرشف Curator شيئًا لا تزال تحتاج إليه:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="16"></x-keep></div></div>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="17"></x-keep></div></div>
 <p>ينقل هذا الأمر المهارة من <code>~/.hermes/skills/.archive/</code> إلى الشجرة النشطة ويعيد ضبط حالتها إلى <code>active</code>. وترفض عملية الاستعادة التنفيذ إذا ثُبّتت منذ ذلك الحين مهارة مضمّنة أو مهارة من Hub بالاسم نفسه (لأنها ستحجب النسخة الأصلية upstream).</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="disabling-per-environment">التعطيل حسب البيئة</h2>
 <p>Curator مفعّل افتراضيًا. لإيقافه:</p>

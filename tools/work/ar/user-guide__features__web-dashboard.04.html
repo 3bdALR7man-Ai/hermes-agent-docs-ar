@@ -1,128 +1,186 @@
-<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="worked-example-keycloak">مثال تطبيقي: Keycloak</h4>
-<p>يُعد <a href="https://www.keycloak.org/" data-ext>Keycloak</a> من أسهل خوادم OIDC المستضافة ذاتيًا في التشغيل لاختبار محلي — إذ يعمل كحاوية واحدة في وضع التطوير (مع قاعدة بيانات في الذاكرة) ويوفّر اكتشاف OIDC نموذجيًا. يأخذك هذا الشرح من الصفر إلى تسجيل دخول يعمل في لوحة التحكم خلال دقائق.</p>
-<p><strong>1. شغّل Keycloak مع realm مُعدّ مسبقًا.</strong> احفظ ملف تصدير الـ realm هذا باسم <code>realm-hermes.json</code> — فهو يعرّف realm باسم <code>hermes</code>، و<strong>عميل PKCE عامًا</strong> (<code>hermes-dashboard</code>)، ومستخدمًا تجريبيًا، ويُستورد كل ذلك عند الإقلاع فلا حاجة إلى النقر على أي شيء في واجهة الإدارة:</p>
-<div class="language-json codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="20"></x-keep></div></div>
-<p>شغّله (Keycloak 26 أو أحدث)، مع ربط ذلك الملف بمجلد الاستيراد:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="21"></x-keep></div></div>
-<p>بعد تشغيله، يعلن الـ realm اكتشاف OIDC القياسي عند
-<code>http://localhost:8080/realms/hermes/.well-known/openid-configuration</code> (issuer
-<code>http://localhost:8080/realms/hermes</code>). وتوجد لوحة المسؤول عند
-<code>http://localhost:8080/</code> (<code>admin</code> / <code>admin</code>).</p>
-<p><strong>2. وجّه لوحة التحكم إليه.</strong> تسمح الإضافة المستضافة ذاتيًا بـ issuer يستخدم <code>http://</code> على loopback (بينما يُشترط HTTPS لأي issuer غير loopback)، لذا يعمل Keycloak المحلي كما هو:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="22"></x-keep></div></div>
-<p><code>HERMES_DASHBOARD_PUBLIC_URL</code> يُخبر لوحة التحكم بأن OAuth callback لديها هو
-<code>http://localhost:9119/auth/callback</code> — وهو redirect URI الذي سجّله الـ realm أعلاه. والربط بـ <code>0.0.0.0</code> (عنوان غير loopback) هو ما يفعّل بوابة مصادقة OAuth.</p>
-<p><strong>3. سجّل الدخول.</strong> افتح <code>http://localhost:9119/</code>، وسيُعاد توجيهك إلى <code>/login</code>. انقر <strong>Sign in with Self-Hosted OIDC</strong> → صادِق في Keycloak باسم <code>testuser</code> / <code>testpassword</code> → ستعود إلى لوحة التحكم بعد المصادقة. يعرض الشريط الجانبي <code>Logged in as Test User via self-hosted</code>، ويُعيد <code>GET /api/auth/me</code> الجلسة المُتحقَّق منها (<code>provider: self-hosted</code>، <code>email: testuser@example.com</code>).</p>
-<blockquote>
-<p>إذا ربطت أو تصفحت على مضيف/منفذ مختلف، فأضف
-<code>…/auth/callback</code> التابع لذلك الأصل إلى <strong>Valid redirect URIs</strong> للعميل في لوحة مسؤول Keycloak (Clients → hermes-dashboard → Settings). ويعمل النمط نفسه مع Authentik و Zitadel و Authelia وخوادم OIDC الأخرى — ولا يختلف إلا URL الخاص بـ issuer وواجهة تسجيل العميل.</p>
-</blockquote>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="public-url-override">تجاوز Public URL</h3>
-<p>افتراضيًا، تعيد لوحة التحكم بناء URL رد اتصال OAuth من الطلب — <code>X-Forwarded-Host</code> + <code>X-Forwarded-Proto</code> + <code>X-Forwarded-Prefix</code> (عندما يكون uvicorn مُعدًّا باستخدام <code>proxy_headers=True</code>، وهو ما يفعّله <code>start_server</code> عند تفعيل بوابة المصادقة). ويعمل هذا مباشرةً دون إعداد إضافي خلف reverse proxy يضبط الترويسات الثلاث جميعها بشكل صحيح.</p>
-<p>لعمليات النشر خلف reverse proxies لا تمرّر تلك الترويسات بشكل موثوق (إعدادات nginx اليدوية، و ingresses داخل مقر المؤسسة، وعمليات النشر على نطاقات مخصّصة مع سلاسل proxy جزئية)، اضبط <code>dashboard.public_url</code> (أو <code>HERMES_DASHBOARD_PUBLIC_URL</code>) على <strong>URL العام الكامل</strong> الذي يُوصَل من خلاله إلى لوحة التحكم:</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="23"></x-keep></div></div>
-<p>عند ضبطه، يصبح URL رد اتصال OAuth هو <code>&lt;public_url&gt;/auth/callback</code> حرفيًا — ويُتجاهَل <code>X-Forwarded-Prefix</code> في ذلك المسار البرمجي لأن المشغّل صرّح بالـ URL العام صراحةً. وهذا مقصود: فإضافة البادئة فوقه ستُكرّر البادئة في الحالة الشائعة التي تكون فيها البادئة مُضمّنة أصلًا في <code>public_url</code>.</p>
-<p>يُقبل اسم المضيف في <code>public_url</code> أيضًا كقيمة <strong>مطابقة تمامًا</strong> لترويسة HTTP <code>Host</code> ولـ WebSocket <code>Origin</code> . ويدعم ذلك reverse proxy يحتفظ باسم المضيف الظاهر للمتصفح أثناء التمرير إلى لوحة تحكم مربوطة بـ
-<code>127.0.0.1</code>. ولا تُسمح المطابقة بالأحرف البديلة أو باللواحق، لذا يظل مضيف مهاجم مثل <code>dashboard.example.com.evil.test</code> مرفوضًا من حارس DNS rebinding.</p>
-<p>يؤدي تحديد <code>public_url</code> غير loopback دائمًا إلى تفعيل بوابة مصادقة لوحة التحكم، حتى عندما يُربط backend بـ loopback. اضبط مزوّد كلمة مرور أو OAuth أولًا؛ فدونه يتوقف Hermes بأمان عند بدء التشغيل. ويمنع ذلك token جلسة SPA المحلية من التحول إلى آلية مصادقة بعيدة عبر proxy. ويفعّل Uvicorn أيضًا معالجة ترويسات proxy في هذا الوضع. وتُوثَق proxies على loopback تلقائيًا. إذا اتصل مُنهي TLS من حاوية أو مضيف آخر، فأضف عنوان IP الدقيق له إلى <code>dashboard.trusted_proxies</code>، أو أضف CIDR محدودًا لشبكة proxy مخصصة حين يكون العنوان ديناميكيًا:</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="24"></x-keep></div></div>
-<p>لا يجوز تقديم <code>X-Forwarded-Proto</code> و <code>X-Forwarded-For</code>إلا للنظراء المدرجين. ويحتفظ Hermes دائمًا بالثقة في loopback ويرفض <code>*</code>, <code>0.0.0.0/0</code>، و
-<code>::/0</code>. والثقة في شبكة تعني أن كل حاوية أو جهاز عليها يمكنه تقديم بيانات التمرير الوصفية، لذا فضّل IP دقيقًا للـ proxy أو شبكة مخصصة للـ proxy وحده. ودون عنصر proxy موثوق، يشترك العملاء خلفه في حد معدل تسجيل الدخول بكلمة المرور وسقف تسجيل الدخول الأصلي الخاصَين به، وتسجّل أحداث تدقيق المصادقة عنوان الـ proxy.</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="25"></x-keep></div></div>
-<p>وجّه TLS reverse proxy إلى <code>http://127.0.0.1:9119</code> واستخدم الأصل الخارجي نفسه في <code>dashboard.public_url</code>.</p>
-<p>Tailscale Serve مثال على شكل النشر هذا: يمكنه إنهاء HTTPS المقصور على tailnet على اسم مضيف <code>https://&lt;machine&gt;.&lt;tailnet&gt;.ts.net</code> مع تمرير الطلبات إلى لوحة التحكم على loopback. استخدم أصل HTTPS الدقيق هذا كقيمة
-<code>dashboard.public_url</code>. ويظل يُعامَل كأصل ظاهر للمتصفح غير loopback، لذا يتطلب مزوّد مصادقة للوحة التحكم؛ ولا يتطلب ذلك إتاحة الخدمة عبر الإنترنت العام.</p>
-<p>ترتيب الأولوية نفسه المتّبع في إعدادات لوحة التحكم الأخرى — تتقدّم env على <code>config.yaml</code>:</p>
-<table><thead><tr><th>المصدر</th><th>مسار التجاوز</th><th>متى تستخدمه</th></tr></thead><tbody><tr><td><code>dashboard.public_url</code> في <code>config.yaml</code></td><td><code>HERMES_DASHBOARD_PUBLIC_URL</code></td><td>التطوير المحلي / on-prem (المصدر المعتمد)</td></tr><tr><td>متغير البيئة <code>HERMES_DASHBOARD_PUBLIC_URL</code></td><td>—</td><td>أسرار منصة الاستضافة / CI</td></tr><tr><td>(غير مضبوط)</td><td>—</td><td>الافتراضي — إعادة البناء من ترويسات <code>X-Forwarded-*</code></td></tr></tbody></table>
-<p>يرفض التحقق القيم التي لا تحتوي على المخطط <code>http://</code> / <code>https://</code>، أو لا تحتوي على مضيف، أو تحتوي على علامات اقتباس / أقواس زاوية / مسافات بيضاء / أحرف تحكم. وتنتقل القيمة غير الصالحة بصمت إلى إعادة البناء من الترويسات، كي يستمر مسار تسجيل الدخول في العمل بدلًا من إرسال المستخدم إلى URL معادٍ.</p>
-<blockquote>
-<p><strong>ملاحظة:</strong> لا يتجاوز <code>public_url</code> إلا URL رد اتصال OAuth. أما علامة ملف تعريف الارتباط <code>Secure</code> فلا يزال يتحكم فيها <code>request.url.scheme</code>، مع استخدام <code>X-Forwarded-Proto</code> فقط عندما يكون الطرف المتصل على loopback أو مُدرجًا في <code>trusted_proxies</code>. اقرن <code>public_url</code> ذا HTTPS بإنهاء TLS وإدخال محدود للـ proxy الموثوق عندما لا يكون الـ proxy على loopback.</p>
-</blockquote>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="oauth-flow">تدفّق OAuth</h3>
-<p>يطبّق المزوّد <a href="https://github.com/NousResearch/nous-account-service/blob/main/docs/agent-dashboard-oauth-contract.md" data-ext>عقد OAuth الخاص بـ Nous Portal، الإصدار v1</a> — منح authorization-code مع PKCE (S256):</p>
-<ol>
-<li>يطلب المستخدم <code>/</code> دون cookie للجلسة → تعيد بوابة المصادقة توجيهه إلى <code>/login</code>.</li>
-<li>تعرض صفحة تسجيل الدخول زر &quot;Continue with Nous Research&quot; → <code>/auth/login?provider=nous</code>.</li>
-<li>يخزّن الخادم حالة PKCE في cookie قصير العمر، ويعيد توجيه المستخدم إلى <code>https://portal.nousresearch.com/oauth/authorize?…</code>.</li>
-<li>يصادق المستخدم لدى Portal، ثم يصل إلى <code>/auth/callback?code=…&amp;state=…</code>.</li>
-<li>يستبدل الخادم الرمز (code) بـ access token عبر <code>POST /api/oauth/token</code>، ويتحقق من توقيع JWT مقابل JWKS الخاص بـ Portal (<code>/.well-known/jwks.json</code>)، ويضبط ملف تعريف الارتباط <code>hermes_session_at</code>.</li>
-<li>يُعاد توجيه المستخدم إلى <code>/</code> (أو إلى مسار الرابط العميق الأصلي عبر معامل الاستعلام <code>next=</code>).</li>
-</ol>
-<p>مدة صلاحية access tokens هي 15 دقيقة. <strong>لا يوجد refresh token في الإصدار v1 من العقد</strong> — فعند انتهاء صلاحية الـ token، يكتشف غلاف fetch في الـ SPA استجابة 401 وينتقل بتحميل صفحة كامل عائدًا إلى <code>/login</code> لإعادة تشغيل التدفّق.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="cookies-set">ملفات تعريف الارتباط (Cookies) التي تُضبط</h3>
-<table><thead><tr><th>الاسم</th><th>مدة الصلاحية</th><th>ملاحظات</th></tr></thead><tbody><tr><td><code>hermes_session_at</code></td><td>مدة صلاحية الـ token (15 دقيقة)</td><td>HttpOnly، و SameSite=Lax، و Secure عند استخدام HTTPS</td></tr><tr><td><code>hermes_session_pkce</code></td><td>10 دقائق</td><td>HttpOnly؛ يحتفظ بـ PKCE verifier + تلميح المزوّد أثناء رحلة الذهاب والعودة. SameSite=None + Secure عبر HTTPS (يجب أن يصمد أمام سلسلة إعادة التوجيه عبر المواقع إلى الـ IDP — إذ يُسقط Chromium ملفات تعريف الارتباط SameSite=Lax المضبوطة في استجابة 302 ضمن سلسلة عبر المواقع)؛ و SameSite=Lax على HTTP عبر loopback</td></tr><tr><td><code>hermes_session_rt</code></td><td>غير مستخدم في v1</td><td>محجوز للتوافق المستقبلي؛ ولا يُكتب عندما يكون <code>refresh_token</code> فارغًا</td></tr></tbody></table>
-<p>الثلاثة جميعها بقيمة <code>Path=/</code>. ملفات تعريف ارتباط الجلسة بقيمة <code>SameSite=Lax</code>؛ وملف تعريف ارتباط PKCE بقيمة <code>SameSite=None</code> عند ضبطه عبر HTTPS (راجع الجدول). وتُضبط العلامة <code>Secure</code> عند الوصول إلى لوحة التحكم عبر HTTPS (يُكتشف ذلك عبر مخطط URL الطلب — مع احترام <code>X-Forwarded-Proto</code> القادم من منهي TLS في المرحلة السابقة عند استخدام <code>proxy_headers=True</code>).</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="logout">تسجيل الخروج</h3>
-<p>يعرض عنصر الشريط الجانبي <code>Logged in as &lt;user_id…&gt; via nous</code> مع أيقونة تسجيل الخروج. والنقر عليها يرسل طلب POST إلى <code>/auth/logout</code>، الذي يمسح جميع ملفات تعريف الارتباط الخاصة بمصادقة لوحة التحكم ويعيد التوجيه إلى <code>/login</code>.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="audit-log">سجل التدقيق</h3>
-<p>تُكتب كل بداية تسجيل دخول، وكل نجاح، وكل فشل، وكل فشل في التحقق من الجلسة كسطر JSON في <code>$HERMES_HOME/logs/dashboard-auth.log</code>. وتُحجَب الحقول الحساسة (<code>access_token</code>، و <code>refresh_token</code>، و <code>code</code>، و <code>code_verifier</code>، و <code>state</code>، وترويسة <code>Authorization</code>) قبل التسجيل.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="custom-providers">المزوّدون المخصّصون</h3>
-<p>لربط مزوّد OAuth غير Nous (مثل Google أو GitHub أو OIDC مخصّص)، أنشئ إضافة تسجّل <code>DashboardAuthProvider</code>:</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="26"></x-keep></div></div>
-<p>تعرض صفحة تسجيل الدخول جميع المزوّدين المسجّلين؛ ويمكن الجمع بين عدة مزوّدين، ويختار المستخدم أحدهم في <code>/login</code>.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="non-interactive-bearer-token-auth">المصادقة غير التفاعلية (bearer token)</h3>
-<p>إلى جانب تسجيل الدخول التفاعلي للبشر (ملفات تعريف ارتباط الجلسة + التحديث)، يدعم الصنف المجرّد (ABC) <code>DashboardAuthProvider</code> قدرةً <strong>غير تفاعلية، من خدمة إلى خدمة</strong> عبر <code>supports_token = True</code> + <code>verify_token(token=...)</code>. وعندما يختار مزوّدٌ تفعيلها، يُتحقَّق من ترويسة <code>Authorization: Bearer &lt;token&gt;</code> الواردة، وعند النجاح يُرفَق <code>TokenPrincipal</code> بالطلب (<code>request.state.token_principal</code>) للـ endpoints التي يحدّدها ذلك المزوّد على أنها قابلة للمصادقة بالـ token — دون cookie، ودون إعادة توجيه، ودون تحديث.</p>
-<p>أول مستهلك مضمّن لهذه القدرة هو المزوّد <strong>drain</strong> (<code>plugins/dashboard_auth/drain</code>): إذ يوفّر <code>nous-account-service</code> سرًا خاصًا بكل وكيل عبر <code>HERMES_DASHBOARD_DRAIN_SECRET</code>، ويتحقق المزوّد من bearer tokens الواردة مقابله بمقارنة ثابتة الزمن، ويسجّل <code>/api/gateway/drain</code> على أنه قابل للمصادقة بالـ token. وهو <strong>يُغلق عند الفشل</strong> — فالسر الضعيف/القصير (&lt; 256 بت) يُرفض عند التسجيل ويبقى الـ endpoint معطّلًا؛ ولا تأثير له عندما لا يكون متغير البيئة مضبوطًا. وتوجد خيارات ضبط السلوك (<code>scope</code>، <code>min_secret_chars</code>) تحت <code>dashboard.drain_auth</code> في <code>config.yaml</code>.</p>
-<p>يمكن للمزوّدين المخصّصين تنفيذ <code>supports_token</code>/<code>verify_token</code> بالطريقة نفسها لإتاحة endpoints خاصة بهم قابلة للمصادقة الآلية.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="verifying-the-gate-is-on">التحقق من تفعيل بوابة المصادقة</h3>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="27"></x-keep></div></div>
-<p>تعرض صفحة StatusPage المبنية بـ React في لوحة التحكم الحقول نفسها تحت &quot;Web server&quot;. ويُظهر عنصر AuthWidget في الشريط الجانبي الهوية الحالية بعد تسجيل دخولك.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="connecting-hermes-desktop-to-a-remote-backend-1">ربط Hermes Desktop بـ backend بعيد</h2>
-<p>يستطيع Hermes Desktop تشغيل backend لـ Hermes يعمل على جهاز آخر (VPS، أو خادم منزلي، أو جهاز Mini خلف Tailscale). وفي التطبيق يوجد هذا الإعداد تحت <strong>Settings → Gateways → Remote gateway</strong>، الذي يطلب <strong>Remote URL</strong> وطريقةً لـ <strong>Sign in</strong>. (أما عن تطبيق سطح المكتب نفسه — التثبيت، والإعدادات، والمحادثة — فراجع صفحة <a href="/docs/user-guide/desktop">Hermes Desktop</a>.)</p>
-<p>تحمي لوحة التحكم البعيدة بأحد مزوّدي المصادقة المضمّنين، ويسجّل تطبيق سطح المكتب الدخول عبر المزوّد الذي يُعلن عنه الـ backend. وبالنسبة إلى backend يمكن الوصول إليه من خارج جهازك — VPS، أو مضيف عام، أو أي شيء مُتاح على الإنترنت — فالمزوّد الموصى به هو <strong>OAuth (Nous Portal)</strong> (سجّله باستخدام <a href="#registering-a-dashboard"><code>hermes dashboard register</code></a> وسجّل الدخول عبر <em>Sign in with Nous Research</em>). أما <a href="#usernamepassword-provider-no-oauth-idp">مزوّد اسم المستخدم/كلمة المرور</a> المضمّن فهو الخيار الأسرع عندما يكون الـ backend على شبكة LAN موثوقة أو لا يمكن الوصول إليه إلا عبر VPN، لكنه <strong>غير مناسب للإتاحة المباشرة على الإنترنت العام</strong>. ربط لوحة التحكم على عنوان غير loopback يُفعّل بوابة المصادقة الخاصة بها؛ وبعد تسجيل الدخول، يُعيد Desktop استخدام الجلسة لاتصال WebSocket الخاص بالمحادثة تلقائيًا — فلا يوجد token لنسخه أو لصقه.</p>
-<p>تستخدم الوصفة أدناه مسار اسم المستخدم/كلمة المرور لأنه الأسرع في الإعداد على شبكة موثوقة؛ ولمسار OAuth راجع <a href="#default-provider-nous-research">المزوّد الافتراضي: Nous Research</a>.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="on-the-backend-the-remote-machine">على الـ backend (الجهاز البعيد)</h3>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="28"></x-keep></div></div>
-<p>كانت نسخة سابقة من هذه الوصفة تكتب سطر السر داخل heredoc المقتبس، فيُخزَّن النص <code>$(openssl rand -base64 32)</code> بدلًا من قيمة عشوائية. إذا ظهر هذا النص في ناتج <code>grep BASIC_AUTH_SECRET ~/.hermes/.env</code>، فاستبدل السطر بسر جديد مولَّد حديثًا وأعد تشغيل لوحة التحكم.</p>
-<p>تفضّل عدم تخزين كلمة المرور كنص صريح؟ استخدم بدلًا من ذلك <code>HERMES_DASHBOARD_BASIC_AUTH_PASSWORD_HASH</code> مع تجزئة scrypt — راجع <a href="#usernamepassword-provider-no-oauth-idp">مزوّد اسم المستخدم/كلمة المرور</a> للاطلاع على جميع الخيارات.</p>
-<p>إذا كنت تشغّل لوحة التحكم كخدمة systemd، فإن <code>~/.hermes/.env</code> يُحمَّل تلقائيًا عندما تحتوي الوحدة على <code>EnvironmentFile=%h/.hermes/.env</code>، فتكون بيانات الاعتماد موجودة في البيئة عند الإقلاع.</p>
-<div class="theme-admonition theme-admonition-warning admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="40"></x-keep></span>تحذير</div><div class="admonitionContent_BuS1"><p>تقرأ لوحة التحكم ملف <code>.env</code> (مفاتيح API، والأسرار) وتكتب فيه ويمكنها تشغيل أوامر الوكيل. إعداد <strong>اسم المستخدم/كلمة المرور</strong> المعروض هنا مخصص لشبكة موثوقة — لا تعرّض لوحة تحكم محمية بكلمة مرور مباشرة للإنترنت المفتوح مطلقًا. ضعها خلف VPN. <a href="https://tailscale.com/" data-ext>Tailscale</a> هو الخيار المباشر: اربطها بعنوان Tailscale للجهاز (<code>--host &lt;tailscale-ip&gt;</code>) واستخدم <code>http://&lt;tailscale-ip&gt;:9119</code> كـ Remote URL. ولا يمكن الوصول إليها إلا من الأجهزة على tailnet لديك. وللوصول إلى backend عبر الإنترنت العام، استخدم مزوّد <strong>OAuth (Nous Portal)</strong> بدلًا من ذلك.</p></div></div>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="in-hermes-desktop">في Hermes Desktop</h3>
-<p><strong>Settings → Gateways → Remote gateway:</strong></p>
+<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="keeping-or-restoring-the-dashboard">إبقاء لوحة التحكم أو استعادتها</h4>
 <ul>
-<li><strong>Remote URL</strong> — <code>http://&lt;backend-host&gt;:9119</code> (البادئات في المسار مثل <code>/hermes</code> مدعومة إذا وضعت أمامه reverse proxy)</li>
-<li><strong>Sign in</strong> — يكتشف التطبيق gateway اسم المستخدم/كلمة المرور ويعرض زر <strong>Sign in</strong>؛ انقره وأدخل بيانات الاعتماد من الخطوة 1</li>
-<li><strong>Save and reconnect</strong> — ينقل واجهة تطبيق سطح المكتب إلى الـ backend البعيد</li>
+<li><strong>لإبقاء Web Dashboard على عنوانه، لا تنقله.</strong> لا شيء يُنقل من تلقاء نفسه: فالنقل لا يجري
+إلا عند تشغيل <code>--apply</code> أو تأكيد بطاقة <strong>Move</strong>، ولا يطبع <code>hermes update</code> سوى إشعار.</li>
+<li><strong>للتراجع عن نقل مكتمل</strong>، شغّل <code>hermes gateway migrate --backends --restore</code>. فهو يعيد
+<code>config.yaml</code> و<code>.env</code> من النسخ الاحتياطية، وخدمة الـ gateway كما كانت، والـ backend القديم على
+عنوانه بحالة التفعيل التي كانت له. ويرفض ذلك إذا تغيّر أحد هذين الملفين بعد النقل (انظر
+أدناه). يتراجع <code>--restore</code> عن نقل نفّذه الأمر نفسه: أما النقل اليدوي (الخطوات التي تطبعها الخطة
+حيث يتعذّر على الأمر تنفيذ النقل بنفسه) فلا يوجد له سجل يُستعاد منه.</li>
+<li><strong>بعد النقل، لا يستطيع <code>hermes dashboard</code> البدء على منفذ الـ gateway</strong>: فهو يسمّي الـ gateway ويخرج
+برمز 78. وتقترح رسالته الخيار <code>--port &lt;other&gt;</code> لتشغيله بجانب الـ gateway. ولوحة التحكم التي تبدأ بهذه الطريقة
+خادم قائم بذاته: أي نسخة ثانية من Hermes تشغّل محادثاتها الخاصة بمعزل عن الـ gateway،
+ويسمّي <code>hermes update</code> النسخة العاملة منها backend قديمًا من جديد. تبقى الوحدة القديمة متوقفة ومعطّلة،
+ولذلك تحتاج لوحة التحكم هذه إلى مشغّل (launcher) خاص بها.</li>
+<li><strong><code>--keep-webapp-address</code></strong> ووجود Webapp مفعّل أصلًا على عنوان آخر يحدّدان أين يخدم <em>Webapp</em>،
+لا ما إذا كانت لوحة التحكم ستواصل العمل. فإذا كان Webapp مفعّلًا أصلًا على عنوان غير عنوان
+الـ backend القديم، تتوقف الخطة وتذكر <code>--keep-webapp-address</code>؛ ومع هذا الخيار يبقى Webapp
+حيث هو ويتوقف عنوان الـ backend القديم عن الاستجابة. وإذا كان العنوانان واحدًا،
+يبقى Webapp على ذلك العنوان ولا تُخدَّم صفحات Web Dashboard هناك. وفي الحالتين
+يوقف النقل الـ backend القديم.</li>
 </ul>
-<p>تُحدَّث الجلسة تلقائيًا وتصمد أمام إعادة التشغيل عندما يكون <code>HERMES_DASHBOARD_BASIC_AUTH_SECRET</code> مضبوطًا على الـ backend.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="environment-variable-override">التجاوز عبر متغير البيئة</h3>
-<p>بدلًا من الإعداد داخل التطبيق، يمكنك توجيه تطبيق سطح المكتب إلى backend عبر متغير بيئة قبل تشغيله. عندما يكون <code>HERMES_DESKTOP_REMOTE_URL</code> مضبوطًا، فإنه يتجاوز URL المحفوظ داخل التطبيق (تعرض لوحة إعدادات Gateway شارة &quot;env override&quot; وتعطّل التحرير)؛ ولا يزال عليك <strong>Sign in</strong> باسم المستخدم وكلمة المرور من اللوحة.</p>
-<table><thead><tr><th>متغير البيئة</th><th>القيمة</th></tr></thead><tbody><tr><td><code>HERMES_DESKTOP_REMOTE_URL</code></td><td><code>http://&lt;backend-host&gt;:9119</code></td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="troubleshooting">استكشاف الأخطاء وإصلاحها</h3>
+<p>لا يخدم الـ gateway صفحات لوحة التحكم بنفسه، لا على العنوان المنقول ولا بجانب Webapp.</p>
+<p>يخدم <code>--apply</code> عنوان الـ backend القديم من Webapp الخاص بالـ gateway بدلًا منه: بنفس الـ bind (يبقى loopback كما هو، ويبقى wildcard كما هو، ويبقى عنوان IP واحد على حاله، مع مقبس loopback الذي يضيفه
+الـ gateway بجانبه لعملاء هذا الجهاز نفسه) ونفس المنفذ. وقبل تغيير أي شيء يسجّل
+الحالة الحالية في <code>backend_migration.json</code> داخل الـ home، مع نسخ احتياطية بصلاحيات mode-600 للملفين <code>config.yaml</code> و
+<code>.env</code>. ثم يبني حزمة Webapp إن كانت مفقودة، وينسخ إعدادات تسجيل الدخول <code>HERMES_DASHBOARD_*</code>
+الموجودة في بيئة الوحدة القديمة فقط إلى <code>.env</code> (تُطبع الأسماء ولا تُطبع القيم أبدًا)، ويثبّت
+الـ gateway خدمةً للمستخدم (<code>hermes gateway install</code>، الذي يحاول أيضًا تفعيل lingering؛ أو وكيل launchd
+في macOS)، ويوقف الوحدة القديمة ويعطّلها (يُحتفظ بملفها؛ وملف drop-in باسم <code>UNIT.d/hermes-migrated.conf</code> فيه
+<code>RestartPreventExitStatus=78</code> يجعل أي تشغيل يدوي لاحق يخرج مرة واحدة ويبقى متوقفًا)، ثم يشغّل الـ gateway
+ويفحص كل عنوان يستمع عليه الآن خلال 300 ثانية: أن <code>/api/status</code> يجيب من الـ gateway
+وأن صفحة Webapp نفسها تُخدَّم. أما الـ backend الذي بدأته يدويًا فيُوقَف بمعرّف عمليته المسجّل (فقط
+ما دام هذا المعرّف يخص العملية نفسها)؛ ولا شيء هنا يحتاج إلى تعطيل. وأي فشل يعيد ما كان
+التشغيل قد غيّره، وهو وحده: الملفات، وخدمة الـ gateway تمامًا كما كانت، والوحدة القديمة بحالة
+التفعيل نفسها التي كانت عليها (<code>enabled</code> أو <code>enabled-runtime</code> أو <code>static</code> أو <code>disabled</code>). ولا يُعاد تشغيل الـ backend القديم
+إلا بعد أن يتوقف الـ gateway عن الاستماع على عنوانه؛ وإلا يتوقف التشغيل مع خطوات يدوية
+(رمز الخروج 5) بدلًا من تشغيل backendين جنبًا إلى جنب. والتشغيل الذي انقطع (أُنهي قسرًا أو توقف الجهاز)
+يُتراجع عنه بالأمر <code>--apply</code> أو <code>--restore</code> التالي قبل أي شيء آخر؛ ولا يتابع أبدًا
+إلى الأمام. ويزيل <code>--restore</code> أيضًا ملف drop-in.</p>
+<p>لا يتغيّر شيء (رمز الخروج 3) في الحالات الآتية: وجود backend قديم آخر لهذا الـ home يعمل أو مفعّل أو (في macOS)
+محمَّل (حتى لو اختار <code>--address</code> أحدها)، أو تعذّر إعادة تفعيل الوحدة القديمة
+كما كانت تمامًا (مثل وحدة <code>linked</code>)، أو تعذّر قراءة وقت بدء backend بدأ يدويًا، أو كون
+<code>config.yaml</code> أو <code>.env</code> رابطًا رمزيًا (استبدله بنسخة أولًا)، أو كون <code>backend_migration/</code> أو
+<code>backend_migration.json</code> رابطًا رمزيًا (وكذلك مع <code>--restore</code> والتراجع عن تشغيل غير مكتمل: إذ
+ستقع النسخ الاحتياطية خارج الـ home؛ فضع مجلدًا أو ملفًا حقيقيًا مكانه)، أو انتماء وحدة الـ gateway أو
+LaunchAgent بالاسم نفسه إلى home آخر لـ Hermes، أو تعذّر استبدال <code>hermes.service</code> قديمة (على مستوى النظام، أو تخدم home آخر أو يتعذّر قراءة home الخاص بها: أزلها أولًا من
+الـ home الذي تخدمه)، أو اختيار config backend غير الملف
+(<code>HERMES_CONFIG_BACKEND</code>، مثل <code>remote</code>: فالنسخ الاحتياطية والتراجع يشملان <code>config.yaml</code> فقط؛ ويفحصه <code>--apply --detach</code> قبل أن يبدأ التشغيل في الخلفية)، أو كون الـ backend القديم
+يتطلب تسجيل الدخول لكن تعذّرت قراءة قائمة <code>/api/auth/providers</code> الخاصة به (إذ يقارنها الفحص بعد النقل
+بها)، أو ضبط إعدادات مُدارة من المسؤول (<code>HERMES_MANAGED_DIR</code> أو <code>/etc/hermes</code>) مفتاحًا <code>webapp.*</code>
+يُبقي Webapp الخاص بالـ gateway مطفأً أو في مكان آخر بعد النقل (يطبّقه الـ gateway أخيرًا)، أو كون
+backend بدأ يدويًا قد شُغّل بمسار نسبي أو سكربت Python نسبي أو <code>python -m</code> وتعذّرت قراءة مجلد عمله
+(فـ bootstrap الخاص بـ <code>python -c</code> في المشغّل المثبّت ليس سكربتًا)، أو كون مجلد عمل
+backend بدأ يدويًا لم يعد موجودًا أو يتعذّر الدخول إليه (إذ يُعاد تشغيله هناك)، أو وجود ملف drop-in <code>hermes-migrated.conf</code> للوحدة القديمة (أو، في macOS، الاسم <code>.disabled</code> الخاص بملف plist)، أو تشغيل الأمر داخل
+خدمة الـ gateway نفسها (وكذلك للتراجع عن تشغيل غير مكتمل)، أو وجود <code>backend_migration.json</code>
+لكن تعذّرت قراءته أو احتواؤه على حالة لا يعرفها المحرّك (انقله جانبًا بعد فحص الـ home
+يدويًا؛ والنسخ الاحتياطية في <code>backend_migration/</code>). وما دامت العملية <code>done</code> فإن <code>--apply</code> يبلّغ بألا شيء للترحيل ولا
+يستبدل نسخها الاحتياطية أبدًا؛ أما <code>--restore</code> فيتراجع عنها. ويرفض <code>--restore</code> (برمز الخروج 3، ويواصل الـ gateway الخدمة) إذا
+تغيّر <code>config.yaml</code> أو <code>.env</code> بعد أن كتبته عملية الترحيل أو تعذّرت قراءة نسخة احتياطية، لأن إعادة النسخ الاحتياطية
+ستُضيّع تلك التعديلات؛ ويفحص مرة أخرى بعد تأكيدك، ويطبع خطوات الاستعادة اليدوية. ويكتب التنفيذ (apply)
+<code>config.yaml</code> و<code>.env</code> فقط فوق البايتات نفسها التي نسخها احتياطيًا: فالملف المعدَّل في الأثناء (قد يعمل بناء Webapp
+حينها) يوقف النقل مع إبقاء التعديل (رمز الخروج 3 إن لم يُكتب شيء بعد، وإلا يُعاد ملف <code>.env</code> الذي كتبه
+إلى حالته السابقة، ورمز الخروج 4). أما التراجع أو <code>--restore</code> أو التراجع عن تشغيل مقطوع فيكتب الملف مجددًا فقط إذا كان لا يزال
+يحوي البايتات نفسها التي كتبتها عملية الترحيل، ويُفحص ذلك قبل الكتابة مباشرة: والملف الذي عُدّل منذ ذلك الحين (أو التي فُقدت نسخته الاحتياطية) يُترك كما هو مع تعديلاتك، ويبقى الـ backend القديم متوقفًا
+وينتهي التشغيل بخطوات يدوية (رمز الخروج 5). والخطوات اليدوية (الموجودة أيضًا في <code>--status</code>) لكل ملف على حدة: فالملف الذي أُعيد
+يُدرج على أنه تم، والملف الذي أُبقي بسبب تعديلاتك لا يُنسخ فوقه ولا يُزال أبدًا (تسمّي الخطوة نسخته الاحتياطية وتطلب
+دمج الأسطر التي تحتاجها يدويًا قبل تشغيل الـ backend القديم)، والنسخة الاحتياطية المفقودة لا تُنسخ أبدًا. وعندما يتعذّر على التراجع إثبات أن الـ gateway
+غادر العنوان القديم، يبقى الـ backend القديم متوقفًا وينتهي التشغيل بخطوات يدوية (رمز الخروج 5). والتشغيل الذي ينتهي
+غير مكتمل قبل أن يصل إلى إيقاف الـ backend القديم يذكر أن الـ backend القديم لم يُوقَف، ولا تتضمن خطواته
+تفعيل الـ backend القديم أو تشغيله أو تحميله (bootstrap). أما تشغيل <code>--detach</code> فلا
+يعيد أبدًا تشغيل backend بدأته يدويًا (إذ ستوقفه وحدته المؤقتة عند انتهاء التشغيل): فالأمر <code>--restore --detach</code> يرفض قبل أن يبدأ تشغيلًا في الخلفية (رمز الخروج 3، تحت systemd)، ويتركه التراجع في الخلفية متوقفًا (رمز الخروج 5) ويطبع
+أمر <code>--restore</code> الذي يجب تشغيله من طرفية، فيعيد تشغيله كما كان يعمل.
+وفي macOS يُنزَل LaunchAgent الخاص بالـ backend القديم (booted out) ويُعطَّل (<code>launchctl disable gui/UID/LABEL</code>) ويُعاد تسمية ملف plist الخاص به
+إلى <code>.disabled</code>، فلا يشغّله تسجيل الدخول التالي ولا أي <code>launchctl bootstrap</code> لاحق؛ ويتراجع <code>--restore</code> و
+التراجع عن الخطوات الثلاث كلها.
+وبعد الترحيل، يترك <code>hermes update</code> الـ backend القديم المتوقف متوقفًا، ويبلّغ <code>--apply</code> الثاني
+بألا شيء للترحيل.</p>
+<p>تسمّي قائمة &quot;The move also&quot; في الخطة (وهي <code>takes_over</code> في JSON) ما يوقفه النقل أو يستبدله إلى جانب الـ backend
+القديم:</p>
 <ul>
-<li><strong>&quot;Remote gateway incomplete&quot;</strong> — لم تُدخل URL بعيدًا.</li>
-<li><strong>فشل تسجيل الدخول مع 401 / &quot;Invalid credentials&quot;</strong> — اسم المستخدم أو كلمة المرور لا يطابقان <code>HERMES_DASHBOARD_BASIC_AUTH_USERNAME</code> / <code>HERMES_DASHBOARD_BASIC_AUTH_PASSWORD</code> على الـ backend. يُعيد الـ backend الخطأ العام نفسه للمستخدم غير المعروف ولكلمة المرور الخاطئة، لذا تحقّق من الاثنين. وتأكّد من بوابة المصادقة باستخدام <code>curl -s http://&lt;host&gt;:9119/api/status | jq &#x27;.auth_required, .auth_providers&#x27;</code> — يجب أن يُبلغ عن <code>true</code> وأن يتضمن <code>&quot;basic&quot;</code>.</li>
-<li><strong>لا يوجد زر &quot;Sign in&quot; — ويُطلب session token بدلًا منه</strong> — مزوّد اسم المستخدم/كلمة المرور غير نشط (لن يُدرج <code>/api/status</code> القيمة <code>&quot;basic&quot;</code>). تأكّد من ضبط اسم المستخدم وكلمة مرور (أو تجزئة كلمة مرور)، ومن أن عملية لوحة التحكم حمّلتها.</li>
-<li><strong>تسجيل الخروج عند كل إعادة تشغيل</strong> — اضبط <code>HERMES_DASHBOARD_BASIC_AUTH_SECRET</code> على قيمة ثابتة؛ وإلا يُعاد توليد مفتاح التوقيع عند كل إقلاع.</li>
-<li><strong>رفض الاتصال / انتهاء المهلة</strong> — الـ backend مربوط على <code>127.0.0.1</code> (الافتراضي) بدلًا من عنوان يمكن الوصول إليه، أو أن جدار حماية/VPN يحجب المنفذ. اربط على <code>0.0.0.0</code> أو على عنوان IP الخاص بـ tailscale، وافتح المنفذ لشبكتك الموثوقة.</li>
+<li><strong>خدمة <code>hermes.service</code> قديمة</strong> (وحدة مستخدم من تثبيت سابق لإعادة التسمية تخدم هذا الـ home) تُستبدل
+بخدمة الـ gateway. وتُحفظ أسطر <code>Environment=</code> و<code>EnvironmentFile=</code> الخاصة بها في ملف drop-in بصلاحيات mode-600
+هو <code>hermes-gateway.service.d/hermes-legacy-environment.conf</code> (دون الأسطر التي تضبطها وحدة الـ gateway
+بنفسها: <code>HOME</code> و<code>PATH</code> و<code>HERMES_HOME</code> و...)، وتُحفظ نسخة خاصة من ملف وحدتها في
+<code>backend_migration/</code>. وتبقى رموز البوتات (bot tokens) وعمليات الاقتران (pairings) في الـ home، فلا تحتاج أي منصة مراسلة إلى تسجيل الدخول من جديد. ويزيل
+التراجع أو <code>--restore</code> ملف drop-in ويعيد الوحدة كما كانت، مفعّلة وعاملة.</li>
+<li><strong>gateway لهذا الـ home يعمل خارج خدمته</strong> (أي gateway بدأته نافذة محادثة في لوحة التحكم، وينهي
+نفسه عند الخمول، أو بدأته يدويًا) يُوقَف مباشرة بعد الـ backend القديم، وتتولى خدمة الـ gateway
+محادثاته وبوتاته. وكما هو الحال مع turn جارٍ، يتطلب ذلك موافقة: فبدون <code>--force-interrupt</code>
+يُحجب النقل (رمز الخروج 3)، وأي gateway يبدأ بعد الفحص يمنع إيقاف الـ backend القديم (رمز الخروج 4، ولا شيء يُوقَف).</li>
 </ul>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="cors">CORS</h2>
-<p>يقيّد خادم الويب CORS بأصول localhost فقط:</p>
+<p>لا يُحجب زر <strong>Move</strong> في لوحة التحكم بما تزيله الموافقة (الـ turns الجارية، ونشاط الـ turns الذي يتعذّر قراءته، وgateway يعمل خارج خدمته): إذ يسرد
+تأكيده ما سيُوقَف، ويرسل التأكيد
+النقل مع <code>--force-interrupt</code>. أما أي عائق آخر فيظل يحجب الزر.</p>
+<p>الخيارات: <code>--address HOST:PORT</code> (لاختيار backend واحد عند وجود عدة backends تخدم هذا الـ home)، <code>--keep-webapp-address</code>
+(إيقاف الـ backend القديم مع إبقاء Webapp المفعّل أصلًا حيث هو)، <code>--force-interrupt</code> (المتابعة
+رغم وجود turn جارٍ على الـ backend القديم، أو تعذّر قراءة نشاط الـ turns فيه، أو وجود gateway لهذا الـ home يعمل
+خارج خدمته، وعندها يُوقَف؛ وبدونه يحجب كل حالة من هذه
+النقل برمز الخروج 3، والنقل المفروض رغم تعذّر قراءة النشاط يذكر ذلك قبل أن يبدأ؛ وأي turn يبدأ،
+أو نشاط يصبح غير مقروء، بعد ذلك الفحص وقبل إيقاف الـ backend القديم يتراجع بالنقل
+برمز الخروج 4 دون أن يُوقَف الـ backend القديم؛ وكذلك الحال إذا تغيّرت عملية الـ backend القديم منذ الفحص،
+مثل وحدة أُعيد تشغيلها أو بدأت في الأثناء: أعد تشغيل الأمر)، <code>--detach</code> (مع
+<code>--apply</code> أو <code>--restore</code>: للتشغيل في الخلفية، خارج وحدة systemd الخاصة بالمستدعي؛ والتشغيل في الخلفية الذي
+يرفض البدء يبلّغ عنه <code>--status</code> بالحالة <code>failed</code> مع السبب؛ وحيث يكون النقل خطوات يدوية
+فقط، كما في Windows أو وحدة النظام، لا يبدأ <code>--apply --detach</code> شيئًا ويطبعها برمز الخروج 6؛ والرمز 7، مع <code>&quot;outcome&quot;: &quot;unconfirmed&quot;</code> في JSON، عندما بدأ التشغيل لكنه لم يؤكّد في الوقت المحدد)، <code>--expect TOKEN</code> (لا يغيّر شيئًا، ويخرج برمز 8
+مع <code>&quot;plan_changed&quot;: true</code> في JSON، ما لم يكن الـ backend الموجود الآن هو الذي يحمل <code>expect_token</code> الذي طبعته
+خطة <code>--dry-run --json</code>؛ فالوحدة التي يُعاد تشغيلها تحتفظ برمزها (token)، والعملية التي بدأت يدويًا واستُبدلت على
+المنفذ نفسه لا تحتفظ به)، <code>--json</code>. وتسمّي الأوامر التي يطبعها المحرّك
+هذا الـ profile (<code>hermes -p NAME ...</code>). ويتضمن <code>--status --json</code>
+الحقل <code>manual_steps</code> عندما يكون التراجع غير مكتمل. ولا يمكن إلا لتشغيل واحد (apply أو restore أو التراجع عن
+تشغيل مقطوع) أن يغيّر home في وقت واحد: فالتشغيل الثاني الذي يبدأ في الأثناء يخرج برمز 3 مع &quot;already
+running&quot; ولا يغيّر شيئًا (وتجيب أزرار لوحة التحكم برمز 409)؛ أما <code>--status</code> و<code>--dry-run</code> فلا ينتظرانه أبدًا.</p>
+<p>رموز الخروج: 0 تم أو لا شيء للتنفيذ، 2 استدعاء غير صالح، 3 محجوب (لم يتغيّر شيء)، 4 فشل
+وتم التراجع، 5 التراجع غير مكتمل (تُطبع خطوات يدوية مرقّمة)، 6 لا يمكن ترحيل هذا النوع من الـ backends
+تلقائيًا (Nix، أو s6/الحاويات، أو وحدة نظام في systemd، أو Windows؛ وتُطبع الخطوات بمعدل أمر
+في كل سطر، وللوحدة النظامية واحدة منها فقط، هي <code>sudo systemctl disable --now UNIT</code>، تحتاج إلى
+root). وفي Windows يسمّي التقرير مهمة Task Scheduler أو عنصر مجلد Startup الذي يشغّل الـ backend
+القديم، وتنتهي الخطوات بإنهاء تلك المهمة وتعطيلها (<code>schtasks /End</code>، <code>schtasks /Change ... /DISABLE</code>) أو بإبعاد
+العنصر جانبًا قبل <code>hermes gateway install</code>؛ وهي تعمل كما هي مكتوبة في PowerShell أو Command Prompt. كل
+متصفح يسجّل الدخول مرة أخرى بعد ذلك.</p>
+<p>تتيح صفحة <strong>System</strong> في لوحة التحكم النقل نفسه عبر بطاقة <strong>Move to a single Hermes</strong>. ولا تظهر
+البطاقة إلا عندما يخدم خادم أقدم الـ home الخاص بالـ profile الذي تديره لوحة التحكم، أو عندما
+تحتاج نتيجة آخر تشغيل إلى إبلاغ (تم التراجع عنه أو فشل أو لا يزال يعمل)؛ وإلا تبقى الصفحة كما كانت. وهي
+تذكر ما وُجد وما الذي يغيّره النقل، وتعرض العوائق بعبارات واضحة، وتطلب
+تأكيدًا قبل أن تشغّل <code>hermes -p PROFILE gateway migrate --backends --apply --yes --detach</code> لذلك
+الـ profile. ويرتبط النقل بالـ backend والعنوان اللذين أكّدتهما: فإذا وجد الخادم الآن
+backend مختلفًا، فلا يبدأ شيء، وتعرض البطاقة ما وجدته وتطلب منك التأكيد مرة أخرى. ولا يظهر <strong>Move
+anyway</strong> إلا إذا كانت العوائق الوحيدة هي ردود جارية، وسيقاطعها النقل حينها. وأثناء
+تشغيل النقل، تتابع البطاقة <code>--status</code> عبر لحظة التحوّل. وعندما تتوقف لوحة التحكم التي خدمت الصفحة،
+يجيب العنوان نفسه من الـ gateway ويطلب منك تسجيل الدخول من جديد (وفي عنوان loopback
+بلا تسجيل دخول لا يُفتح إلا عبر <code>hermes webapp</code>، وتذكر البطاقة هذا الأمر بدلًا من ذلك). وقبل
+أن تؤكّد، تذكر البطاقة وتأكيدها أن العنوان سيخدم Webapp بدلًا من صفحات
+لوحة التحكم هذه، وتعرض أمر <code>--restore</code> الذي يتراجع عن نقل مكتمل. والنقرة الثانية، أو
+نقل بدأ من نافذة أخرى، يتابع التشغيل الجاري بدلًا من بدء تشغيل آخر. وعندما
+لا يؤكّد شيء أن النقل بدأ (لا يصل أي جواب لطلب البدء، أو لا يبلّغ التشغيل في الخلفية
+في الوقت المحدد)، تذكر البطاقة أن النتيجة غير معروفة وتعرض الأمر
+<code>hermes -p PROFILE gateway migrate --backends --status</code>. ولا تبلّغ بأن النقل لم يبدأ
+إلا إذا سجّل التشغيل السبب. وبعد نقل مكتمل تعرض أمر <code>--restore</code> للتراجع عنه،
+وللتشغيل الذي ماتت عمليته في منتصفه تعرض الأمر نفسه بوصفه طريق العودة. وكل أمر تعرضه
+البطاقة يسمّي الـ profile. وتطلب البطاقة الخطة من الخادم مرة واحدة عند كل تحميل للصفحة. ويجيب الخادم
+عن التحميلات المتكررة طوال خمس دقائق من فحص واحد لعمليات هذا الجهاز ووحداته،
+أما بدء نقل أو تراجع فيفحص دائمًا من جديد.</p>
+<p>تستخدم البطاقة أربعة مسارات (routes) يستخدمها أيضًا عملاء آخرون (شريط Web Access في Hermes Desktop):
+<code>GET /api/gateway/migrate/backends/plan</code> و<code>POST .../apply</code> و<code>POST .../restore</code> و<code>GET .../status</code>.
+يقبل كل منها <code>?profile=NAME</code> ويعمل على الـ home الخاص بذلك الـ profile، أو على الـ home الخاص بالخادم نفسه بدونه. والـ
+profile الذي لا يملكه هذا الخادم يحصل على 404 مع <code>&quot;error&quot;: &quot;unknown_profile&quot;</code> ولا يرجع أبدًا إلى
+home آخر. وتحتاج إلى تسجيل الدخول نفسه الذي تحتاجه مسارات لوحة التحكم الأخرى، ويُعدّ <code>apply</code> و<code>restore</code>
+عمليتي كتابة. ويجيب <code>apply</code> و<code>restore</code> بالرمز 200 عندما يؤكد التشغيل في الخلفية أنه يحمل قفل التشغيل الخاص بالـ home،
+وبالرمز 202 مع <code>&quot;confirmed&quot;: false</code> عندما لا يؤكد شيء ذلك في أي اتجاه. والتشغيل الجاري أو
+غير المكتمل، والـ home المرحَّل أصلًا، والتشغيل الذي تعذّر بدؤه خارج هذا الخادم
+(<code>not_started</code>) تحصل على الرمز 409، وكذلك <code>apply</code> الذي لم يعد <code>expect</code> فيه (وهو <code>expect_token</code> المعتّم في الخطة)
+يطابق الخطة الجديدة للخادم (<code>plan_changed</code>، مع تلك الخطة)؛ ويحصل التشغيل في الخلفية على الرمز نفسه
+مثل <code>--expect</code> ويفحصه مرة أخرى قبل أن يغيّر أي شيء. وتبيّن الحالة <code>running</code> أيضًا ما إذا كانت عملية التشغيل لا تزال
+<code>alive</code>. وتسمّي الأوامر في الأجوبة الـ profile، مكتوبةً كما تطبعها CLI (فالـ profile خارج
+الجذر القياسي يحتفظ بتثبيت <code>HERMES_HOME=…</code> الخاص به؛ وتحمل الخطة والحالة أوامر الحالة والاستعادة
+في الحقل <code>commands</code>)، ولا يحمل أي جواب اسم مستخدم أو كلمة مرور من URL.</p>
+<p>حيث يخرج الأمر برمز 6، يُنفَّذ النقل يدويًا: <a href="/docs/user-guide/docker#moving-a-dashboard-backend-to-the-gateway">Docker و Compose</a>،
+<a href="/docs/getting-started/nix-setup#moving-the-backend-to-the-gateway">Nix</a>،
+<a href="/docs/user-guide/windows-native#moving-a-dashboard-backend-to-the-gateway">Windows</a>. وهناك لا يبدأ <code>--apply --detach</code> شيئًا
+أيضًا: فهو يطبع الخطوات نفسها ويخرج برمز 6. وعندما يخرج الأمر برمز 3 بدلًا من ذلك، فهناك ما يحجب النقل
+ولا تُطبع أي خطوات: أصلح ما يذكره ثم شغّله من جديد. وبعد التحديث، يسمّي <code>hermes update</code> أي backend قديم
+لا يزال يخدم هذا الـ profile ويشير إلى التشغيل التجريبي؛ وهو لا يغيّر شيئًا بنفسه. والـ backend الذي لا يزال يشغّل Hermes
+أقدم من v2026.7.30 لا يملك <code>/api/health</code>، فيتوقف التشغيل التجريبي ويطلب إعادة تشغيل ذلك الـ backend بإصدار hermes المحدّث
+أولًا، ثم إعادة التشغيل التجريبي.</p>
+<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="after-the-move">ما الذي يلاحظه العملاء بعد النقل</h4>
+<p>يبقى العنوان نفسه، وكذلك مزوّدو تسجيل الدخول، لكن العملاء يلاحظون هذه التغييرات، سواء جرى النقل تلقائيًا أو يدويًا:</p>
 <ul>
-<li><code>http://localhost:9119</code> / <code>http://127.0.0.1:9119</code> (الإنتاج)</li>
-<li><code>http://localhost:3000</code> / <code>http://127.0.0.1:3000</code></li>
-<li><code>http://localhost:5173</code> / <code>http://127.0.0.1:5173</code> (خادم تطوير Vite)</li>
+<li><strong>عنوان يطلب تسجيل الدخول: تسجيل دخول إضافي واحد لكل متصفح وتطبيق.</strong> في عنوان wildcard أو عنوان IP واحد
+أو عنوان عام، لا تكون ملفات تعريف الارتباط (cookies) الخاصة بتسجيل الدخول في الـ gateway هي نفسها الخاصة بالـ backend القديم، ولذلك يسجّل كل متصفح وكل تطبيق متصل
+هناك دخوله مرة أخرى، بالمستخدم وكلمة المرور نفسيهما أو بالمزوّد نفسه.</li>
+<li><strong>عنوان loopback: افتح Webapp عبر <code>hermes webapp</code>.</strong> في loopback كانت لوحة التحكم القديمة تضع session token في
+كل صفحة تخدمها، دون تسجيل دخول. أما Webapp الخاص على loopback فلا يفعل ذلك: إذ يسلّم <code>hermes webapp</code> المتصفح
+رابطًا يُستخدم مرة واحدة ويحمل بيانات اعتماده، ولا تُنشئ إعادة التحميل أو كتابة العنوان رابطًا كهذا. والسكربت أو
+الأداة التي كانت تقرأ الـ token من الصفحة لم تعد تملك أي بيانات اعتماد.</li>
+<li><strong>Webapp على عنوان IP واحد يستمع أيضًا على loopback.</strong> عندما كان الـ backend القديم يستمع على عنوان IP محدّد،
+يخدم الـ gateway ذلك العنوان وكذلك loopback (<code>127.0.0.1</code>، أو <code>::1</code> لعنوان IPv6) على المنفذ نفسه،
+لأن CLI و TUI و Desktop على هذا الجهاز تتصل عبر loopback فقط. ولذلك يجب أن يكون ذلك المنفذ حرًّا على
+loopback أيضًا. ولا يمكن الوصول إلى loopback إلا من هذا الجهاز، فلا يتعرّض شيء لمزيد من الكشف.</li>
+<li><strong>تبويب لوحة التحكم المتروك مفتوحًا أثناء النقل: أعد تحميله.</strong> لا يزال التبويب يشغّل صفحة لوحة التحكم القديمة، ويظهر
+خطأ عند بدء المحادثة الجديدة التالية. أعد تحميل الصفحة: فهي تفتح Webapp الخاص بالـ gateway (ثم سجّل الدخول، أو في loopback افتحه
+عبر <code>hermes webapp</code> كما سبق).</li>
 </ul>
-<p>إذا شغّلت الخادم على منفذ مخصّص، يُضاف ذلك الأصل تلقائيًا.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="development">التطوير</h2>
-<p>إذا كنت تساهم في الواجهة الأمامية للوحة التحكم على الويب:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="29"></x-keep></div></div>
-<p>يمرّر خادم تطوير Vite على <code>http://localhost:5173</code> طلبات <code>/api</code> إلى الـ backend المبني بـ FastAPI على <code>http://127.0.0.1:9119</code>.</p>
-<p>الواجهة الأمامية مبنية باستخدام React 19 و TypeScript و Tailwind CSS v4 ومكوّنات على نمط shadcn/ui. وتُخرَج نسخ الإنتاج إلى <code>hermes_cli/web_dist/</code>، الذي يقدّمه خادم FastAPI كـ SPA ثابت.</p>
-<p>يتطلب البناء موارد CPU وذاكرة كبيرة (يوازي Rolldown الأصلي بلغة Rust في Vite 8 العمل عبر الأنوية)، لذا فهو <strong>مقيّد الموارد افتراضيًا</strong>: يُحدَّد سقف V8 heap (<code>--max-old-space-size</code>، ويُحسب من حد ذاكرة الحاوية) ويقتصر thread pool للمجمّع الأصلي على نصف الأنوية المتاحة (<code>RAYON_NUM_THREADS</code>)، مما يمنع طفرات CPU التي تتجاوز 200% وأخطاء OOM التي تصيب مضيفات VPS الصغيرة أثناء البناء لولا ذلك (#63338). تجاوز هذا باستخدام <code>HERMES_WEB_BUILD_MAX_OLD_SPACE_SIZE</code> / <code>HERMES_WEB_BUILD_THREADS</code>؛ واضبط <code>HERMES_WEB_BUILD_LIGHT=1</code> لخفض السقوف (1 thread، و 1 GB heap) عندما لا يستطيع المضيف توفير كامل قدرة CPU.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="automatic-build-on-update">البناء التلقائي عند التحديث</h2>
-<p>عند تشغيل <code>hermes update</code>، يُعاد بناء الواجهة الأمامية للويب تلقائيًا إذا كان <code>npm</code> متاحًا. ويُبقي هذا لوحة التحكم متزامنة مع تحديثات الكود. وإذا لم يكن <code>npm</code> مثبّتًا، يتخطى التحديث بناء الواجهة الأمامية، وسيبنيها <code>hermes dashboard</code> عند التشغيل الأول.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="themes--plugins">السمات والإضافات</h2>
-<p>تأتي لوحة التحكم مع ثماني سمات مدمجة، ويمكن توسيعها بسمات يعرّفها المستخدم، وتبويبات إضافات، ومسارات API في الـ backend — وكلها تُضاف بمجرد وضع الملفات، دون الحاجة إلى استنساخ المستودع.</p>
-<p><strong>بدّل السمات مباشرةً</strong> من شريط الترويسة — انقر أيقونة لوحة الألوان بجوار مبدّل اللغة. يُحفَظ الاختيار في <code>config.yaml</code> تحت <code>dashboard.theme</code> ويُستعاد عند تحميل الصفحة.</p>
-<p><strong>غيّر الخط بشكل مستقل</strong> من أداة الاختيار نفسها — إذ يتجاوز قسم <strong>Font</strong> أسفل قائمة السمات خط الواجهة في أي سمة نشطة. ويبقى الاختيار محفوظًا عند التبديل بين السمات (<code>config.yaml</code> → <code>dashboard.font</code>)؛ واختر <strong>Theme default</strong> لمسحه والعودة إلى الخط الخاص بالسمة النشطة.</p>
-<p>السمات المدمجة:</p>
-<table><thead><tr><th>السمة</th><th>الطابع</th></tr></thead><tbody><tr><td><strong>Hermes Teal</strong> (<code>default</code>)</td><td>أزرق مخضر داكن + لون كريمي، وخطوط النظام، ومسافات مريحة</td></tr><tr><td><strong>Hermes Teal (Large)</strong> (<code>default-large</code>)</td><td>مثل السمة الافتراضية مع نص بحجم 18px ومسافات أوسع</td></tr><tr><td><strong>Nous Blue</strong> (<code>nous-blue</code>)</td><td>لمسات زرقاء بهوية Nous مع مسافات رحبة</td></tr><tr><td><strong>Midnight</strong> (<code>midnight</code>)</td><td>أزرق بنفسجي عميق، و Inter + JetBrains Mono</td></tr><tr><td><strong>Ember</strong> (<code>ember</code>)</td><td>قرمزي دافئ + برونزي، و Spectral serif + IBM Plex Mono</td></tr><tr><td><strong>Mono</strong> (<code>mono</code>)</td><td>تدرّجات رمادية، و IBM Plex، ومضغوطة</td></tr><tr><td><strong>Cyberpunk</strong> (<code>cyberpunk</code>)</td><td>أخضر نيون على أسود، و Share Tech Mono</td></tr><tr><td><strong>Rosé</strong> (<code>rose</code>)</td><td>وردي + عاجي، و Fraunces serif، وفسيحة</td></tr></tbody></table>
-<p>لبناء سمتك الخاصة، أو إضافة تبويب إضافة، أو الحقن في shell slots، أو إتاحة REST endpoints خاصة بإضافة، راجع <strong><a href="/docs/user-guide/features/extending-the-dashboard">توسيع لوحة التحكم</a></strong> — إذ يغطي الدليل الكامل ما يلي:</p>
-<ul>
-<li>مخطط YAML للسمات — palette، و typography، و layout، و assets، و componentStyles، و colorOverrides، و customCSS</li>
-<li>أنماط التخطيط — <code>standard</code> و <code>cockpit</code> و <code>tiled</code></li>
-<li>ملف manifest للإضافة، و SDK، و shell slots، و slots على مستوى الصفحة (لحقن عناصر واجهة في الصفحات المدمجة دون تجاوزها)، ومسارات FastAPI في الـ backend</li>
-<li>شرح تطبيقي كامل يجمع بين سمة وإضافة (عرض Strike Freedom cockpit التوضيحي)</li>
-<li>الاكتشاف، وإعادة التحميل، واستكشاف الأخطاء وإصلاحها</li>
-</ul>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="reload-slash-command">أمر <code>/reload</code> (Slash Command)</h2>
+<p>يضيف الـ PR الخاص بلوحة التحكم أيضًا slash command باسم <code>/reload</code> إلى CLI التفاعلي. بعد تغيير مفاتيح API عبر لوحة التحكم على الويب (أو بتحرير <code>.env</code> مباشرةً)، استخدم <code>/reload</code> في جلسة CLI نشطة لتطبيق التغييرات دون إعادة التشغيل:</p>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="9"></x-keep></div></div>
+<p>يُعيد هذا الأمر قراءة <code>~/.hermes/.env</code> إلى بيئة العملية الجارية. وهو مفيد عندما تضيف مفتاح مزوّد جديدًا عبر لوحة التحكم وتريد استخدامه فورًا.</p>

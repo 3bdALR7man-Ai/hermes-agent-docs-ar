@@ -10,6 +10,7 @@
 <li>إذا كان رد نداء إضافة Python على hook <strong>مقيَّد بمهلة زمنية</strong> (مراقِبات المسار الساخن مثل <code>post_tool_call</code> / <code>pre_llm_call</code>، بالإضافة إلى hook السياسة <code>pre_tool_call</code>) <strong>محجوبًا</strong> لمدة أطول من <code>plugins.hook_callback_timeout</code> (الافتراضي 30 ثانية، اضبطها على <code>0</code> للتعطيل، والحد الأقصى 600)، يُهجَر دون انتظار عامل العمل حتى تستمر حلقة الوكيل. ردود نداء <code>pre_tool_call</code> التي انتهت مهلتها أو ما تزال قيد التشغيل <strong>تفشل بأمان</strong> (تحجب الأداة)؛ بينما ردود النداء المقيَّدة الأخرى تفشل بانفتاح (تُتخطَّى). لا تُنقَل الـ hooks ذات عقد الخيط المستدعي الموثَّق (<code>subagent_stop</code>) إلى عامل مهلة زمنية أبدًا. تحتفظ shell hooks بـ <code>timeout</code> خاص بها لكل إدخال.</li>
 <li>الكتالوج أدناه وصفي: تتجاهل <strong>المراقِبات</strong> القيم المُعادة، وتقبل <strong>التحويلات</strong> أول استبدال نصّي صالح، وتستهلك hooks <strong>التوجيه/التحكم</strong> أشكالًا مُعادة موثَّقة. Plugin middleware سجلّ وسطح منفصلان، لا فئة hook أخرى.</li>
 <li>حقول الارتباط مثل <code>turn_id</code>، و<code>api_request_id</code>، و<code>task_id</code>، و<code>session_id</code>، و<code>api_call_count</code> خاصة بكل hook وقد تكون غائبة. عامل المعرّفات كقيم مبهمة.</li>
+<li>تحمل hooks الأدوات أيضًا <code>conversation_id</code>: وهو معرّف أول جلسة في المحادثة، ويبقى ثابتًا حين يستبدل ضغطٌ دوّار (rotating compression) قيمة <code>session_id</code>، ويشاركه subagent مفوَّض مع المفوِّض له. اجعله مفتاحًا لحالة كل محادثة.</li>
 <li>صحة أسماء الأحداث وقت التشغيل تأتي من <code>hermes_cli.plugins.VALID_HOOKS</code>. يسرد <code>hermes hooks list</code> الـ shell/outbound hooks المُعدَّة، لا كل حدث متاح؛ ويُبلِغ <code>hermes hooks test &lt;event&gt;</code> عن المجموعة الصالحة فقط عندما يُمرَّر حدث غير صالح.</li>
 </ul>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="cache-safe-system-prompt-sections">أقسام system prompt آمنة للتخزين المؤقت</h3>
@@ -24,11 +25,14 @@ system prompt مُقيَّد بدلًا من حقن نفس النص عبر <code
 <li><code>after_memory</code> هو مرساة الوضع الوحيدة. تُرتَّب الأقسام حسب المعرّف،
 وتُعرَض بعد سياق الذاكرة/الـ profile وقبل بيانات الجلسة الوصفية؛ لا يمكن
 للإضافات إعادة ترتيب أو استبدال محتوى الـ prompt الأساسي.</li>
-<li>يستقبل الكائن القابل للاستدعاء تعيينًا للقراءة فقط يحوي <code>session_id</code>، و<code>model</code>،
-و<code>provider</code>، و<code>platform</code>، و<code>profile_name</code>، و<code>cwd</code>. يعمل <strong>مرة واحدة لكل
-جلسة جديدة</strong>. تُجمَّد وحداته البايتية المُصيَّرة عند الضغط وتُستعاد من
-system prompt الكامل المخزَّن مسبقًا بعد إعادة تشغيل/استئناف العملية؛
-لا تُعاد قراءة حالة الإضافة لجلسة موجودة.</li>
+<li>يستقبل الـ callable تعيينًا (mapping) للقراءة فقط يحوي <code>session_id</code> و <code>conversation_id</code> و
+<code>model</code> و <code>provider</code> و <code>platform</code> و <code>profile_name</code> و <code>cwd</code> و <code>client</code> و <code>client_version</code>
+(<code>client</code>/<code>client_version</code>: الاسم والإصدار اللذان أعلنهما العميل المنشئ في
+<code>session.create</code>، و <code>&quot;&quot;</code> إذا لم يرسل شيئًا؛ وهي تسمية يعلنها العميل بنفسه، فلا تمنح
+أي صلاحية استنادًا إليها). يعمل <strong>مرة واحدة لكل
+جلسة جديدة</strong>. وتُجمَّد بايتاته المُصيَّرة عند الضغط وتُستعاد من
+system prompt الكامل المخزَّن مسبقًا بعد إعادة تشغيل العملية أو استئنافها؛
+ولا تُعاد قراءة حالة الإضافة لجلسة موجودة.</li>
 <li><code>max_chars</code> محدود بـ 4000 حرف. كل أقسام الإضافات معًا،
 بما فيها عناوين المراجعة الخاصة بها، محدودة بـ 8000 حرف و32
 قسمًا. تُتخطَّى الأقسام الفارغة، أو غير النصية، أو الزائدة الحجم، أو المتجاوزة

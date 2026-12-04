@@ -35,6 +35,7 @@
 <ul>
 <li>يستطيع المستخدم المُدرج في <code>allow_admin_from</code> ضمن نطاق معيّن (الرسائل المباشرة أو قناة الخادم) تشغيل <strong>كل</strong> slash command مسجّل — الأوامر المدمجة والأوامر التي تسجّلها الإضافات أيضًا — عبر سجل الأوامر الحي (live command registry).</li>
 <li>المستخدم غير المُدرج في <code>allow_admin_from</code> لا يستطيع إلا تشغيل الأوامر المُدرجة في <code>user_allowed_commands</code>، إضافةً إلى الحد الأدنى المسموح به دائمًا: <code>/help</code> و <code>/whoami</code>.</li>
+<li>الصيغ المدمجة في أمر آخر تحتفظ بمفتاحها الخاص، فلا يكفي السماح بالأمر الأصل للسماح بها: <code>goal-add</code> (<code>/goal add</code> و<code>/goal remove</code> و<code>/goal subgoals</code>)، و<code>model-runtime</code> (<code>/model --runtime</code>)، و<code>status-egress</code> (كتلة egress في <code>/status</code>)، و<code>help-pages</code> (<code>/help &lt;page&gt;</code>). أما القائمة التي ما زالت تذكر الأمر القديم (<code>subgoal</code> أو <code>codex-runtime</code> أو <code>egress</code> أو <code>commands</code>) فتمنح مفتاحه الجديد، ويمنح <code>topup</code> المفتاح <code>billing</code>.</li>
 <li>لا تتأثر المحادثة العادية (الرسائل التي ليست slash commands). يظل بإمكان المستخدمين غير المسؤولين التحدث مع الوكيل بشكل طبيعي؛ لكنهم لا يستطيعون تشغيل أوامر عشوائية.</li>
 <li><strong>التوافق مع الإصدارات السابقة:</strong> إذا لم يُضبط <code>allow_admin_from</code> لنطاق ما، يُعطَّل تقييد الـ slash commands لذلك النطاق. وتستمر عمليات التثبيت الحالية في العمل دون أي تغييرات.</li>
 <li>كونك مسؤولًا في الرسائل المباشرة لا يعني أنك مسؤول في قنوات الخادم. لكل نطاق قائمة مسؤولين خاصة به.</li>
@@ -64,6 +65,8 @@
 <p>يدعم محوّل Discord رفع الملفات الأصلي لكل أنواع الوسائط الشائعة عبر وسوم <code>MEDIA:/path/to/file</code> المضمّنة التي يُصدرها الوكيل في رده — إذ يزيل المحوّل الوسم ويرفع الملف تلقائيًا:</p>
 <table><thead><tr><th>النوع</th><th>طريقة التسليم</th></tr></thead><tbody><tr><td>الصور (PNG/JPG/WebP)</td><td>مرفق صورة أصلي في Discord مع معاينة مضمّنة</td></tr><tr><td>صور GIF المتحركة</td><td>تُرفع عبر <code>send_animation</code> باسم <code>animation.gif</code> ليشغّلها Discord مضمّنةً (لا كصورة مصغّرة ثابتة)</td></tr><tr><td>الفيديو (MP4/MOV)</td><td><code>send_video</code> — مشغّل فيديو أصلي</td></tr><tr><td>الصوت / الرسائل الصوتية</td><td><code>send_voice</code> — رسالة صوتية أصلية متى أمكن، وإلا فمرفق ملف</td></tr><tr><td>المستندات (PDF/ZIP/docx/إلخ)</td><td><code>send_document</code> — مرفق أصلي مع زر تنزيل</td></tr></tbody></table>
 <p>يعتمد الحد الأقصى لحجم كل عملية رفع في Discord على مستوى تعزيز (boost) الخادم (25 MB مجانًا، وحتى 500 MB). وإذا تلقّى Hermes خطأ HTTP 413، يعود المحوّل إلى إرسال رابط يشير إلى مسار ذاكرة التخزين المؤقت المحلية بدلًا من الفشل بصمت.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="long-replies">الردود الطويلة</h2>
+<p>الرد الذي يحتاج إلى أكثر من 8 رسائل Discord (نحو 16,000 حرف) يُرسل كمرفق واحد <code>reply-&lt;id&gt;.md</code> يحوي النص الكامل مع تعليق قصير، بدلًا من سلسلة طويلة من الرسائل المكوّنة من 2,000 حرف. وأثناء بث رد طويل، يتوقف Hermes عن فتح رسائل جديدة عند بلوغ الحد، ثم يرفع الرد المكتمل، ثم يحذف الرسائل الجزئية التي كان قد نشرها له. وإذا فشل الرفع (بسبب غياب صلاحية <strong>Attach Files</strong> مثلًا)، فلا يُحذف شيء ويُسلَّم الرد كاملًا في رسائل دون أن يُقتطع أبدًا؛ وتُرسل بالوتيرة التي تسمح بها حدود المعدل (rate limits) في Discord (نحو خمس رسائل لكل قناة كل خمس ثوانٍ)، وتُعاد محاولة إرسال الرسالة المقيَّدة بحد المعدل بعد المدة التي يطلبها Discord. والرد الذي يتجاوز حد المرفقات يُقسَّم على ملفات مرقّمة لا يزيد حجم كل منها على 7 MB.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="receiving-arbitrary-file-types">استقبال أي نوع من الملفات</h2>
 <p>يُقبل أي نوع ملف يرفعه المستخدم. فالتفويض بمراسلة الوكيل هو البوابة — لا امتداد الملف. يُنزَّل كل ملف مرفوع، ويُخزَّن مؤقتًا ضمن <code>~/.hermes/cache/documents/</code>، ويُقدَّم إلى الوكيل كحدث رسالة من نوع <code>DOCUMENT</code> كنوع حدث رسالة، ليتمكن من فحص الملف باستخدام <code>terminal</code> (<code>ffprobe</code> و <code>unzip</code> و <code>file</code> و <code>strings</code> وغيرها) أو <code>read_file</code>.</p>
 <ul>
@@ -83,7 +86,7 @@
 <p>[1. Next.js] [2. Remix] [3. Astro] [Other (type answer)]</p>
 </blockquote>
 <p>انقر على زر مرقّم للإجابة، أو انقر على <strong>Other</strong> لكتابة رد حر (تصبح الرسالة التالية التي ترسلها في تلك القناة هي الإجابة). أما استدعاءات <code>clarify</code> المفتوحة (بلا خيارات محددة مسبقًا) فتتجاوز الأزرار وتلتقط رسالتك التالية فحسب.</p>
-<p>تُعطِّل الأزرار نفسها بمجرد اختيار أحد الخيارات، كي لا تؤدي النقرات المكررة إلى حسم السؤال مرتين. اضبط مهلة الرد عبر <code>agent.clarify_timeout</code> في <code>~/.hermes/config.yaml</code> (الافتراضي <code>3600</code> ثانية؛ <code>0</code> أو أقل = دون حد). إذا لم تُجب خلال المهلة، يستأنف الوكيل مع <code>&quot;outcome&quot;: &quot;timed_out&quot;</code> ويتكيف بدلًا من الانتظار إلى الأبد. أجب بـ <code>skip</code> لتجاوز سؤال.</p>
+<p>تُعطِّل الأزرار نفسها بمجرد اختيار أحد الخيارات، كي لا تؤدي النقرات المكررة إلى حسم السؤال مرتين. اضبط مهلة الرد عبر <code>agent.clarify_timeout</code> في <code>~/.hermes/config.yaml</code> (الافتراضي <code>90</code> ثانية؛ <code>0</code> أو أقل = دون حد). إذا لم تُجب خلال المهلة، يستأنف الوكيل مع <code>&quot;outcome&quot;: &quot;timed_out&quot;</code> ويتكيّف بدلًا من الانتظار إلى الأبد. أجب بـ <code>skip</code> لتجاوز سؤال.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="prompt-layout">تخطيط الـ prompt</h3>
 <p>تشترك prompts التفاعلية (موافقات الأوامر وأسئلة <code>clarify</code> وتأكيدات slash commands) في تخطيط واحد: تحمل <strong>الرسالة النصية العادية</strong> المحتوى كاملًا — الأمر وسبب تمييزه مع مهلة الموافقة، أو السؤال وتلميح الإجابة — بينما تكون <strong>بطاقة التضمين</strong> أسفلها ترويسة فقط، وتقع الأزرار تحت البطاقة. كل ما تحتاج إليه لاتخاذ القرار موجود في النص العادي، فيُقرأ الـ prompt بصورة صحيحة على العملاء الذين يخفون التضمينات أو يفصلونها، ولا يظهر أي شيء مرتين على العملاء الذين يعرضونها.</p>
 <p>يتحكم <code>approvals.discord_prompt_timeout</code> في واجهات الأزرار التفاعلية في Discord الخاصة
@@ -140,50 +143,3 @@
 <li><strong>الاكتشاف على ثلاث طبقات</strong>: ذاكرة التخزين المؤقت لدليل القنوات أولًا، ثم ذاكرة تخزين مؤقت للفحص محلية على مستوى العملية ثانيًا، ثم فحص حي عبر <code>GET /channels/{id}</code> كملاذ أخير (وتُحفظ نتيجته بعد ذلك طوال عمر العملية).</li>
 </ul>
 <p>يؤدي تحديث الدليل (عبر <code>/channels refresh</code> على المنصات التي توفّره، أو بإعادة تشغيل الـ gateway) إلى ملء ذاكرة التخزين المؤقت بأي قنوات منتدى أُنشئت بعد بدء تشغيل البوت.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="troubleshooting">استكشاف الأخطاء وإصلاحها</h2>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="bot-is-online-but-not-responding-to-messages">البوت متصل لكنه لا يردّ على الرسائل</h3>
-<p><strong>السبب</strong>: عادةً تمنع مصادقة Discord الوصول افتراضيًا لعدم ضبط سياسة وصول. (أما تعطيل Message Content Intent فيُبقي البوت غير متصل؛ راجع الخطوة 3.)</p>
-<p><strong>الحل</strong>:</p>
-<ol>
-<li>
-<p>انتقل إلى <a href="https://discord.com/developers/applications" data-ext>Developer Portal</a> → تطبيقك → Bot → Privileged Gateway Intents → فعّل <strong>Message Content Intent</strong> → Save Changes.</p>
-</li>
-<li>
-<p>تحقّق من ضبط سياسة وصول واحدة على الأقل في Discord:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="29"></x-keep></div></div>
-</li>
-<li>
-<p>أعد تشغيل الـ gateway:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="30"></x-keep></div></div>
-</li>
-</ol>
-<p>إذا ذكر سجل الـ gateway أن Discord متصل وأن فحوص REST API تعمل، لكن جميع الرسائل الواردة لا تلقى أي رد، فابحث عن هذا التحذير في <code>~/.hermes/logs/gateway.log</code>:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="31"></x-keep></div></div>
-<p>يتعمّد Hermes 0.18 الفشل بالإغلاق (fail closed) في المحوّلات التي يمكن الوصول إليها من الخارج. فبوت Discord الذي لا يملك <code>DISCORD_ALLOWED_USERS</code>، ولا <code>DISCORD_ALLOWED_ROLES</code>، ولا <code>DISCORD_ALLOWED_CHANNELS</code>، ولا خيار السماح للجميع صراحةً، سيتصل بنجاح لكنه سيرفض المستخدمين الواردين قبل المعالجة المعتادة للرسائل.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="privileged-intents--privilegedintentsrequired-error-on-startup">خطأ &quot;Privileged intents&quot; / <code>PrivilegedIntentsRequired</code> عند بدء التشغيل</h3>
-<p><strong>السبب</strong>: يطلب Hermes صلاحيات Gateway Intents مميّزة (privileged) غير مفعّلة للبوت في Developer Portal، فيرفض Discord اتصال WebSocket. يطلب Hermes دائمًا <strong>Message Content Intent</strong>. ويطلب أيضًا <strong>Server Members Intent</strong> عندما تستخدم قائمة السماح أسماء مستخدمين (لا معرّفات رقمية) أو عند ضبط <code>DISCORD_ALLOWED_ROLES</code>. أما Presence Intent فغير مطلوب.</p>
-<p><strong>الحل</strong>:</p>
-<ol>
-<li>انتقل إلى <a href="https://discord.com/developers/applications" data-ext>Developer Portal</a> → تطبيقك → Bot → Privileged Gateway Intents.</li>
-<li>فعّل <strong>Message Content Intent</strong> (مطلوب). وفعّل <strong>Server Members Intent</strong> إذا كنت تستخدم أسماء المستخدمين أو قوائم سماح قائمة على الأدوار.</li>
-<li>انقر على <strong>Save Changes</strong>، ثم أعد تشغيل الـ gateway (<code>hermes gateway restart</code>).</li>
-</ol>
-<p>من المفترض أن يذكر سجل الـ gateway الـ intent (أو الـ intents) التي طلبها Hermes بالضبط. وإلى أن تُفعَّل، سيواصل Discord رفض الاتصال — فهذا خطأ في إعدادات البوابة (portal)، لا مشكلة شبكة متقطعة.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="bot-cant-see-messages-in-a-specific-channel">البوت لا يرى الرسائل في قناة معيّنة</h3>
-<p><strong>السبب</strong>: دور البوت لا يملك صلاحية عرض تلك القناة.</p>
-<p><strong>الحل</strong>: في Discord، انتقل إلى إعدادات القناة → Permissions → أضف دور البوت مع تفعيل <strong>View Channel</strong> و <strong>Read Message History</strong> مفعّلتين.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="403-forbidden-errors">أخطاء 403 Forbidden</h3>
-<p><strong>السبب</strong>: تنقص البوت صلاحيات مطلوبة.</p>
-<p><strong>الحل</strong>: أعد دعوة البوت بالصلاحيات الصحيحة باستخدام الرابط من الخطوة 5، أو عدّل صلاحيات دور البوت يدويًا في Server Settings → Roles.</p>
-<p>إذا أبلغ <code>/thread</code> عن خطأ Discord <code>50001</code> (<code>Missing Access</code>)، فتحقق من صلاحيات البوت الفعلية في القناة الأصلية. يحتاج إلى <strong>View Channel</strong>, <strong>Send Messages</strong>, <strong>Create Public Threads</strong> و <strong>Send Messages in Threads</strong>. افحص أيضًا تجاوزات الصلاحيات للفئة الأصلية والقناة نفسها: قد يتجاوز منع صريح هناك الصلاحيات التي يمنحها دور الخادم.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="bot-is-offline">البوت غير متصل</h3>
-<p><strong>السبب</strong>: Hermes gateway لا يعمل، أو الـ token غير صحيح.</p>
-<p><strong>الحل</strong>: تحقّق من أن <code>hermes gateway</code> قيد التشغيل. وتحقّق من <code>DISCORD_BOT_TOKEN</code> في ملف <code>.env</code> الخاص بك. وإذا أعدت تعيين الـ token مؤخرًا، فحدّثه.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="user-not-allowed--bot-ignores-you">&quot;User not allowed&quot; / البوت يتجاهلك</h3>
-<p><strong>السبب</strong>: معرّف المستخدم الخاص بك غير موجود في <code>DISCORD_ALLOWED_USERS</code>.</p>
-<p><strong>الحل</strong>: أضف معرّف المستخدم الخاص بك إلى <code>DISCORD_ALLOWED_USERS</code> في <code>~/.hermes/.env</code> وأعد تشغيل الـ gateway.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="people-in-the-same-channel-are-sharing-context-unexpectedly">الأشخاص في القناة نفسها يتشاركون السياق على نحو غير متوقع</h3>
-<p><strong>السبب</strong>: الإعداد <code>group_sessions_per_user</code> معطّل، أو أن المنصة لا تستطيع توفير معرّف مستخدم للرسائل في ذلك السياق.</p>
-<p><strong>الحل</strong>: اضبط ما يلي في <code>~/.hermes/config.yaml</code> وأعد تشغيل الـ gateway:</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="32"></x-keep></div></div>
-<p>إذا كنت تريد عمدًا محادثة مشتركة للغرفة، فأبقِه معطّلًا — لكن توقّع سجل محادثة مشتركًا وسلوك مقاطعة مشتركًا.</p>

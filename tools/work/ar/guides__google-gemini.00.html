@@ -1,12 +1,12 @@
 <header><h1>Google Gemini</h1></header>
-<p>يدعم Hermes Agent خدمة Google Gemini كمزوّد أصلي باستخدام <strong>Google AI Studio / Gemini API</strong> — وليس الـ endpoint المتوافق مع OpenAI. هذا يتيح لـ Hermes ترجمة حلقة الرسائل والأدوات الداخلية ذات الشكل الخاص بـ OpenAI إلى واجهة <code>generateContent</code> الأصلية في Gemini، مع الحفاظ على استدعاء الأدوات، والبث (streaming)، والمدخلات متعددة الوسائط، وبيانات الاستجابة الوصفية الخاصة بـ Gemini.</p>
+<p>يدعم Hermes Agent خدمة Google Gemini كمزوّد أصلي (native) عبر <strong>Google AI Studio / Gemini API</strong> — وليس عبر endpoint المتوافق مع OpenAI. وهذا يتيح لـ Hermes ترجمة حلقة الرسائل والأدوات الداخلية ذات الشكل الخاص بـ OpenAI إلى واجهات Gemini الأصلية (<a href="#interactions-api">Interactions API</a> لنماذج Gemini 3 وما بعدها، و <code>generateContent</code> للنماذج الأقدم)، مع الحفاظ على استدعاء الأدوات، والبث (streaming)، والمدخلات متعددة الوسائط، وبيانات الاستجابة الوصفية الخاصة بـ Gemini.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="prerequisites">المتطلبات الأساسية</h2>
 <ul>
 <li><strong>مفتاح API من Google AI Studio</strong> — أنشئ واحدًا من <a href="https://aistudio.google.com/apikey" data-ext>aistudio.google.com/apikey</a></li>
 <li><strong>مشروع Google Cloud مفعّل الفوترة</strong> — يُوصى به عند استخدام الوكيل. المستوى المجاني في Gemini صغير جدًا لجلسات الوكيل الطويلة، لأن Hermes قد يجري عدة استدعاءات للنموذج في كل دور من المستخدم.</li>
 <li><strong>تثبيت Hermes</strong> — لا حاجة إلى حزمة Python إضافية لمزوّد Gemini الأصلي.</li>
 </ul>
-<div class="theme-admonition theme-admonition-tip admonition_xJq3 alert alert--success"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="16"></x-keep></span>مسار مفتاح API</div><div class="admonitionContent_BuS1"><p>اضبط <code>GOOGLE_API_KEY</code> أو <code>GEMINI_API_KEY</code>. يتحقق Hermes من كلا الاسمين لمزوّد <code>gemini</code>.</p></div></div>
+<div class="theme-admonition theme-admonition-tip admonition_xJq3 alert alert--success"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="17"></x-keep></span>مسار مفتاح API</div><div class="admonitionContent_BuS1"><p>اضبط <code>GOOGLE_API_KEY</code> أو <code>GEMINI_API_KEY</code>. يتحقق Hermes من كلا الاسمين لمزوّد <code>gemini</code>.</p></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="quick-start">البدء السريع</h2>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="0"></x-keep></div></div>
 <p>إذا كنت تفضّل تعديل الإعدادات مباشرة، استخدم عنوان القاعدة الأصلي (base URL) لـ Gemini API:</p>
@@ -31,17 +31,37 @@
 إلى النوع القياسي (scalar) في Gemini مع صيغة <code>nullable</code>. أما الاتحادات متعددة الأنواع فتحتفظ بكل
 بديل عبر <code>anyOf</code>، بما في ذلك الخصائص المتداخلة وعناصر المصفوفات. يحدث هذا
 تلقائيًا؛ ولا حاجة إلى أي تغيير في إعدادات خادم MCP أو المزوّد.</p>
-<div class="theme-admonition theme-admonition-note admonition_xJq3 alert alert--secondary"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="17"></x-keep></span>توقيعات التفكير (thought signatures) في Gemini 3</div><div class="admonitionContent_BuS1"><p>عند استخدام الأدوات في Gemini 3، يحافظ Hermes على قيم <code>thoughtSignature</code> المرفقة بأجزاء استدعاء الدوال ويعيد إرسالها في دور استخدام الأداة التالي، وهذا يغطي المسار الحرج للتحقق (validation) في سير عمل الوكيل متعدد الخطوات.</p><p>قد يُرفق Gemini 3 أيضًا توقيعات تفكير بأجزاء أخرى من الاستجابة. محوّل Hermes الأصلي مُحسَّن حاليًا لحلقات استخدام أدوات الوكيل، لذا فهو لا يعيد بعد إرسال كل توقيع غير خاص باستدعاء أداة بدقة كاملة على مستوى الجزء.</p></div></div>
+<div class="theme-admonition theme-admonition-note admonition_xJq3 alert alert--secondary"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="18"></x-keep></span>توقيعات التفكير (thought signatures) في Gemini 3</div><div class="admonitionContent_BuS1"><p>عند استخدام الأدوات في Gemini 3، يحافظ Hermes على قيم <code>thoughtSignature</code> المرفقة بأجزاء استدعاء الدوال ويعيد إرسالها في دور استخدام الأداة التالي، وهذا يغطي المسار الحرج للتحقق (validation) في سير عمل الوكيل متعدد الخطوات.</p><p>قد يُرفق Gemini 3 أيضًا توقيعات تفكير بأجزاء أخرى من الاستجابة. محوّل Hermes الأصلي مُحسَّن حاليًا لحلقات استخدام أدوات الوكيل، لذا فهو لا يعيد بعد إرسال كل توقيع غير خاص باستدعاء أداة بدقة كاملة على مستوى الجزء.</p></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="prefer-the-native-endpoint">تفضيل الـ Endpoint الأصلي</h3>
 <p>تعرض Google أيضًا endpoint متوافقًا مع OpenAI:</p>
 <div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="5"></x-keep></div></div>
-<p>لجلسات وكيل Hermes، يُفضَّل استخدام endpoint Gemini الأصلي أعلاه. يتضمّن Hermes محوّل Gemini أصليًا يتيح له تعيين استخدام الأدوات متعدد الأدوار، ونتائج استدعاء الأدوات، والبث، والمدخلات متعددة الوسائط، وبيانات استجابة Gemini الوصفية مباشرة إلى واجهة <code>generateContent</code> في Gemini. يبقى الـ endpoint المتوافق مع OpenAI مفيدًا عندما تحتاج تحديدًا إلى التوافق مع واجهة OpenAI.</p>
+<p>بالنسبة إلى جلسات وكيل Hermes، فضّل endpoint الأصلي لـ Gemini المذكور أعلاه. يتضمن Hermes محوّلًا (adapter) أصليًا لـ Gemini ليتمكن من ربط استخدام الأدوات متعدد الأدوار، ونتائج استدعاءات الأدوات، والبث، والمدخلات متعددة الوسائط، وبيانات استجابة Gemini الوصفية مباشرة بواجهات Gemini الأصلية. يظل endpoint المتوافق مع OpenAI مفيدًا حين تحتاج تحديدًا إلى التوافق مع OpenAI API.</p>
 <p>إذا سبق أن ضبطت <code>GEMINI_BASE_URL</code> على عنوان <code>/openai</code>، فأزله أو غيّره:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="6"></x-keep></div></div>
 <p>تُطبَّع عناوين URL الأساسية التي تقتصر على جذر المضيف في مضيف Google تلقائيًا: إذا لم ينتهِ URL بمقطع لإصدار API (<code>v1beta</code>, <code>v1alpha</code>, <code>v1</code>، ...)، يضيف Hermes <code>/v1beta</code> نيابةً عنك، لذا يعمل <code>GEMINI_BASE_URL=https://generativelanguage.googleapis.com</code>
 مثلما لو كتبت اللاحقة <code>/v1beta</code> صراحةً. وينطبق التطبيع نفسه على عنوان Gemini TTS الأساسي (<code>tts.gemini.base_url</code>). ولا تسلك طلبات المحادثة مسار Gemini الأصلي إلا عندما يشير العنوان الأساسي إلى
 <code>generativelanguage.googleapis.com</code> أو مضيف Vertex AI express أدناه؛ أما proxy على مضيف آخر فيُعامل كـ endpoint متوافق مع OpenAI، لذا اضبطه باستخدام URL بأسلوب
 <code>/openai</code>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="interactions-api">Interactions API</h3>
+<p>على Google AI Studio، يرسل Hermes نماذج Gemini 3 وما بعدها (والأسماء المستعارة <code>gemini-*-latest</code>)
+عبر
+<a href="https://aistudio.google.com/docs/interactions-overview" data-ext>Interactions API</a> من Google، وهي الواجهة التي
+توصي بها Google لهذه النماذج. أما نماذج Gemini 2.x و Gemma فتستخدم <code>generateContent</code>.</p>
+<p>يمكنك اختيار الواجهة بنفسك، لكل النماذج أو لكل نموذج على حدة:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="7"></x-keep></div></div>
+<p>يقبل كل إعداد القيم <code>interactions</code> أو <code>generate_content</code> أو <code>auto</code> (وهي الافتراضية، كما وُصفت
+أعلاه). يتقدّم الإعداد الخاص بنموذج معيّن على الإعداد العام للمزوّد. ويسري أي تغيير على الطلب التالي؛
+ولا حاجة إلى إعادة التشغيل. يتحكم Gemini 2.x في التفكير (thinking) عبر ميزانية tokens، وهو ما لا يوفّر له
+Interactions API أي إعداد، لذا فإن إجبار نموذج 2.x على <code>interactions</code> يُسقط تلك
+الميزانية.</p>
+<p>يستدعي Hermes واجهة Interactions دون حالة (stateless) (<code>store: false</code>): فهو يرسل المحادثة كاملة مع
+كل طلب، تمامًا كما في <code>generateContent</code>، فلا تحتفظ Google بنسخة من المحادثة ويعمل
+التخزين المؤقت للـ prompt بالطريقة نفسها. والاستثناء هو فك الترميز الطويل (long decode) (Gemini 4 عند جهد <code>xhigh</code>
+وما فوقه): فـ Google تتابع هذه الإجابات متعددة الطلبات انطلاقًا من interaction مخزَّن فقط، لذا تضبط تلك
+الطلبات <code>store: true</code>، وتحتفظ بها Google للمدة القياسية لديها
+(55 يومًا في الفئة المدفوعة ويوم واحد في الفئة المجانية). لا تتوفر Interactions إلا على
+مضيف AI Studio (<code>generativelanguage.googleapis.com</code>). أما عنوان Vertex AI express أو عنوان base
+URL لوكيل (proxy) فيستخدم <code>generateContent</code> دائمًا.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="vertex-ai-express-mode-keys">مفاتيح Vertex AI Express Mode</h3>
 <p>تصدر Google الآن مفاتيح ذات بادئة <code>AQ.…</code>لكلٍّ من <strong>الخدمتين</strong> Google AI Studio و Vertex AI express mode (يُلغى تدريجيًا تنسيق Studio القديم <code>AIza…</code> )، لذا لم تعد بادئة المفتاح تحدد خدمته. ولا يعيد Hermes التوجيه استنادًا إلى شكل المفتاح مطلقًا: يحدد العنوان الأساسي المضبوط الخدمة. اضبط <code>GEMINI_API_KEY</code> واترك
 <code>GEMINI_BASE_URL</code> دون ضبط لمضيف AI Studio الافتراضي؛ واضبط <code>GEMINI_BASE_URL</code> على
@@ -52,20 +72,23 @@
 على الصيغة المرتبطة بالمشروع،
 <code>https://aiplatform.googleapis.com/v1beta1/projects/&lt;project&gt;/locations/global</code>،
 وسيكملها Hermes إلى <code>…/publishers/google</code> بالطريقة نفسها.</p>
-<div class="theme-admonition theme-admonition-warning admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="18"></x-keep></span>ملاحظة ترقية لمستخدمي مفاتيح express الحاليين</div><div class="admonitionContent_BuS1"><p>كانت إصدارات Hermes السابقة تكتشف البادئة <code>AQ.</code> وتعيد توجيه هذه المفاتيح إلى
+<div class="theme-admonition theme-admonition-warning admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="19"></x-keep></span>ملاحظة ترقية لمستخدمي مفاتيح express الحاليين</div><div class="admonitionContent_BuS1"><p>كانت إصدارات Hermes السابقة تكتشف البادئة <code>AQ.</code> وتعيد توجيه هذه المفاتيح إلى
 <code>aiplatform.googleapis.com</code> تلقائيًا، لذا كان الإعداد الموثَّق هو &quot;اضبط
 <code>GEMINI_API_KEY</code> على مفتاح express واترك <code>GEMINI_BASE_URL</code> دون ضبط&quot;. وقد أُزيلت إعادة التوجيه التلقائية: عند ترك <code>GEMINI_BASE_URL</code> دون ضبط، يتجه الآن كل طلب — المحادثة، و
 <code>hermes doctor</code>، و TTS — إلى مضيف AI Studio، ويحصل مفتاح Vertex express على <code>403 PERMISSION_DENIED</code> هناك. أضف <code>GEMINI_BASE_URL=https://aiplatform.googleapis.com</code>
 إلى <code>~/.hermes/.env</code> (أو اضبط <code>base_url</code> لدى المزوّد) مرة واحدة ثم أعد التشغيل.</p></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="available-models">النماذج المتاحة</h2>
 <p>تعرض قائمة اختيار <code>hermes model</code> نماذج Gemini الموجودة في سجل مزوّدي Hermes. من الخيارات الشائعة:</p>
-<table><thead><tr><th>النموذج</th><th>المعرّف (ID)</th><th>ملاحظات</th></tr></thead><tbody><tr><td>Gemini 4 Argon</td><td><code>gemini-4-argon</code></td><td>نموذج استدلال رائد؛ نافذة مشتركة بسعة 1M للإدخال والإخراج معًا، وفك ترميز طويل حتى 1M token إخراج</td></tr><tr><td>Gemini 3.8 Flash</td><td><code>gemini-3.8-flash</code></td><td>أقدر نموذج Flash للأعمال البرمجية والوكيلية طويلة المدى</td></tr><tr><td>Gemini 3.7 Flash</td><td><code>gemini-3.7-flash</code></td><td>التوازن الافتراضي الموصى به بين السرعة والقدرة والفهم متعدد الوسائط</td></tr><tr><td>Gemini 3.1 Pro Preview</td><td><code>gemini-3.1-pro-preview</code></td><td>أقدر نموذج في التفكير المنطقي والرياضيات والبرمجة</td></tr><tr><td>Gemini 3.5 Flash Lite</td><td><code>gemini-3.5-flash-lite</code></td><td>الخيار الأسرع والأقل تكلفة للمهام الخفيفة</td></tr><tr><td>Gemini 2.5 Flash</td><td><code>gemini-2.5-flash</code></td><td>نموذج سريع من الجيل السابق يتمتع بقدرات تفكير (thinking)</td></tr><tr><td>Gemini 2.5 Pro</td><td><code>gemini-2.5-pro</code></td><td>نموذج تفكير معقّد من الجيل السابق</td></tr></tbody></table>
+<table><thead><tr><th>النموذج</th><th>المعرّف (ID)</th><th>ملاحظات</th></tr></thead><tbody><tr><td>Gemini 4 Neon</td><td><code>gemini-4-neon</code></td><td>نموذج Gemini 4 بنافذة سياق (context window) بحجم 1M، ومخرجات تصل إلى 64K في الطلب الواحد (وفك ترميز طويل حتى 1M)، ومستوى تفكير <code>xhigh</code>. الفئة المدفوعة فقط</td></tr><tr><td>Gemini 4 Hydrogen</td><td><code>gemini-4-hydrogen</code></td><td>نموذج Gemini 4 سريع للبرمجة اليومية والعمل الوكيلي (agentic)؛ بالنافذة نفسها وفك الترميز الطويل نفسه كما في Argon، إضافةً إلى مستوى تفكير <code>xhigh</code>. الفئتان المجانية والمدفوعة</td></tr><tr><td>Gemini 4 Carbon</td><td><code>gemini-4-carbon</code></td><td>أقوى نموذج استدلال؛ ينفق تفكيرًا أكثر لكل دور مقارنةً بـ Argon، مع النافذة نفسها وفك الترميز الطويل نفسه والسعر نفسه. الفئة المدفوعة فقط</td></tr><tr><td>Gemini 4 Argon</td><td><code>gemini-4-argon</code></td><td>نموذج استدلال رائد؛ نافذة مشتركة بسعة 1M للإدخال والإخراج معًا، وفك ترميز طويل حتى 1M token إخراج</td></tr><tr><td>Gemini 3.8 Flash</td><td><code>gemini-3.8-flash</code></td><td>أقدر نموذج Flash للأعمال البرمجية والوكيلية طويلة المدى</td></tr><tr><td>Gemini 3.7 Flash</td><td><code>gemini-3.7-flash</code></td><td>التوازن الافتراضي الموصى به بين السرعة والقدرة والفهم متعدد الوسائط</td></tr><tr><td>Gemini 3.1 Pro Preview</td><td><code>gemini-3.1-pro-preview</code></td><td>أقدر نموذج في التفكير المنطقي والرياضيات والبرمجة</td></tr><tr><td>Gemini 3.5 Flash Lite</td><td><code>gemini-3.5-flash-lite</code></td><td>الخيار الأسرع والأقل تكلفة للمهام الخفيفة</td></tr><tr><td>Gemini 2.5 Flash</td><td><code>gemini-2.5-flash</code></td><td>نموذج سريع من الجيل السابق يتمتع بقدرات تفكير (thinking)</td></tr><tr><td>Gemini 2.5 Pro</td><td><code>gemini-2.5-pro</code></td><td>نموذج تفكير معقّد من الجيل السابق</td></tr></tbody></table>
 <p>تتغيّر إتاحة النماذج مع الوقت. إذا اختفى نموذج ما أو لم يكن مفعّلًا لمفتاحك، شغّل <code>hermes model</code> مرة أخرى واختر نموذجًا من القائمة الحالية.</p>
-<div class="theme-admonition theme-admonition-info admonition_xJq3 alert alert--info"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="19"></x-keep></span>معرّفات النماذج</div><div class="admonitionContent_BuS1"><p>استخدم معرّفات نماذج Gemini الأصلية مثل <code>gemini-3.7-flash</code>، لا معرّفات بأسلوب OpenRouter مثل <code>google/gemini-3.7-flash</code>، عندما يكون <code>provider: gemini</code>.</p></div></div>
+<div class="theme-admonition theme-admonition-info admonition_xJq3 alert alert--info"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="20"></x-keep></span>معرّفات النماذج</div><div class="admonitionContent_BuS1"><p>استخدم معرّفات نماذج Gemini الأصلية مثل <code>gemini-3.7-flash</code>، لا معرّفات بأسلوب OpenRouter مثل <code>google/gemini-3.7-flash</code>، عندما يكون <code>provider: gemini</code>.</p></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="gemini-4-argon-reasoning-effort-and-long-decode">Gemini 4 Argon: جهد الاستدلال وفك الترميز الطويل</h3>
-<p>يفكّر Gemini 4 Argon دائمًا؛ ويربط Hermes جهد الاستدلال (<code>/reasoning</code>،
+<p>يعمل Gemini 4 Carbon بالطريقة نفسها التي يعمل بها Argon في كل ما يلي. يفكّر Gemini 4 Argon دائمًا؛ ويربط Hermes جهد الاستدلال (<code>/reasoning</code>،
 <code>agent.reasoning_effort</code>) بالقيمة <code>thinkingLevel</code> الخاصة به:</p>
 <table><thead><tr><th>جهد Hermes</th><th><code>thinkingLevel</code></th><th>إجمالي ميزانية الإخراج</th></tr></thead><tbody><tr><td><code>none</code> و<code>minimal</code> و<code>low</code></td><td><code>low</code> (تُخفى الأفكار عند <code>none</code>)</td><td>الحد الأقصى لكل طلب</td></tr><tr><td><code>medium</code> (الافتراضي لدى Google)</td><td><code>medium</code></td><td>الحد الأقصى لكل طلب</td></tr><tr><td><code>high</code></td><td><code>high</code></td><td>الحد الأقصى لكل طلب</td></tr><tr><td><code>xhigh</code></td><td><code>high</code></td><td>262,144 token (فك ترميز طويل)</td></tr><tr><td><code>max</code> و<code>ultra</code></td><td><code>high</code></td><td>1,048,576 token مطروحًا منها الإدخال (فك ترميز طويل)</td></tr></tbody></table>
+<p>يملك Gemini 4 Hydrogen و Gemini 4 Neon مستوى رابعًا هو <code>xhigh</code>: ففي Hydrogen و Neon يرسل Hermes
+<code>xhigh</code> لمستويات الجهد <code>xhigh</code> و <code>max</code> و <code>ultra</code>، بميزانيات المخرجات نفسها المذكورة أعلاه. والمستوى الافتراضي الذي
+تحدده Google لـ Hydrogen و Neon هو <code>high</code>.</p>
 <p>من دون فك الترميز الطويل يتوقف الطلب الواحد عند 65,536 token إخراج في وضع البث
 (و32,768 في وضع عدم البث)، بما في ذلك التفكير. وعند استخدام <code>xhigh</code> أو <code>max</code> يرفع Hermes
 قيمة <code>maxOutputTokens</code>، وعندما يبلغ الطلب الحد الأقصى لكل طلب مع بقاء ميزانية
@@ -81,7 +104,7 @@
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="latest-aliases">أحدث الأسماء المستعارة (Aliases)</h3>
 <p>تنشر Google أسماء مستعارة متحرّكة لعائلتَي Gemini Pro و Flash. يفيدك <code>gemini-pro-latest</code> و <code>gemini-flash-latest</code> عندما تريد أن تُحدِّث Google النموذج تلقائيًا دون تغيير إعدادات Hermes لديك. لاحظ أن رسوم استخدامك قد تتأثر إذا فرضت النماذج الأحدث أسعارًا مختلفة.</p>
 <table><thead><tr><th>الاسم المستعار</th><th>يتتبّع حاليًا</th><th>ملاحظات</th></tr></thead><tbody><tr><td><code>gemini-pro-latest</code></td><td>أحدث نموذج Gemini Pro</td><td>الأفضل عندما تريد النموذج الافتراضي الحالي لـ Pro من Google</td></tr><tr><td><code>gemini-flash-latest</code></td><td>أحدث نموذج Gemini Flash</td><td>الأفضل عندما تريد النموذج الافتراضي الحالي لـ Flash من Google</td></tr></tbody></table>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="7"></x-keep></div></div>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="8"></x-keep></div></div>
 <p>إذا كنت بحاجة إلى قابلية استنساخ صارمة (strict reproducibility)، فضّل معرّفات نماذج صريحة مثل <code>gemini-3.1-pro-preview</code> أو <code>gemini-3.7-flash</code>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="gemma-via-the-gemini-api">Gemma عبر واجهة Gemini API</h3>
 <p>تعرض Google أيضًا نماذج Gemma عبر واجهة Gemini API. يتعرّف Hermes عليها كنماذج من Google، لكنه يخفي إدخالات Gemma ذات الإنتاجية المنخفضة جدًا من قائمة اختيار النماذج الافتراضية، حتى لا يختار المستخدمون الجدد بالخطأ نموذجًا بمستوى تقييمي لجلسة وكيل طويلة الأمد.</p>
@@ -89,13 +112,13 @@
 <table><thead><tr><th>النموذج</th><th>المعرّف (ID)</th><th>ملاحظات</th></tr></thead><tbody><tr><td>Gemma 4 31B IT</td><td><code>gemma-4-31b-it</code></td><td>نموذج Gemma أكبر؛ مفيد للتوافق وتقييم الجودة</td></tr><tr><td>Gemma 4 26B A4B IT</td><td><code>gemma-4-26b-a4b-it</code></td><td>نسخة بمعاملات نشطة أصغر عند توفرها</td></tr></tbody></table>
 <p>يُستحسن التعامل مع هذه النماذج كخيارات تقييم على مفاتيح Gemini API. تسعير Gemma API من Google مقتصر على المستوى المجاني فقط وحدود الاستخدام فيه منخفضة مقارنة بنماذج Gemini الإنتاجية، لذا ينبغي عادةً أن ينتقل استخدام Hermes المستمر إلى نموذج Gemini مدفوع، أو نشر مستضاف ذاتيًا، أو مزوّد آخر بحصة استخدام مناسبة.</p>
 <p>لاستخدام نموذج Gemma مخفي عن قائمة الاختيار، اضبطه مباشرة:</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="8"></x-keep></div></div>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="9"></x-keep></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="switching-models-mid-session">تبديل النماذج أثناء الجلسة</h2>
 <p>استخدم الأمر <code>/model</code> أثناء المحادثة:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="9"></x-keep></div></div>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="10"></x-keep></div></div>
 <p>إذا لم تكن قد أعددت Gemini بعد، فاخرج من الجلسة وشغّل <code>hermes model</code> أولًا. الأمر <code>/model</code> يبدّل بين المزوّدين والنماذج المُعدّة مسبقًا فقط؛ ولا يجمع مفاتيح API جديدة.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="diagnostics">التشخيص</h2>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="10"></x-keep></div></div>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="11"></x-keep></div></div>
 <p>يتحقق فحص doctor من:</p>
 <ul>
 <li>ما إذا كان <code>GOOGLE_API_KEY</code> أو <code>GEMINI_API_KEY</code> متوفرًا</li>
@@ -103,17 +126,17 @@
 </ul>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="gateway-messaging-platforms">Gateway (منصات المراسلة)</h2>
 <p>يعمل Gemini مع جميع منصات gateway الخاصة بـ Hermes (Telegram و Discord و Slack و WhatsApp و LINE و Feishu وغيرها). اضبط Gemini كمزوّدك، ثم ابدأ الـ gateway كالمعتاد:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="11"></x-keep></div></div>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="12"></x-keep></div></div>
 <p>يقرأ الـ gateway ملف <code>config.yaml</code> ويستخدم إعدادات مزوّد Gemini نفسها.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="troubleshooting">استكشاف الأخطاء وإصلاحها</h2>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="gemini-native-client-requires-an-api-key">&quot;Gemini native client requires an API key&quot;</h3>
 <p>لم يعثر Hermes على مفتاح API صالح للاستخدام. أضف أحد هذين إلى <code>~/.hermes/.env</code>:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="12"></x-keep></div></div>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="13"></x-keep></div></div>
 <p>ثم شغّل <code>hermes model</code> مرة أخرى.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="this-google-api-key-is-on-the-free-tier">&quot;This Google API key is on the free tier&quot;</h3>
 <p>يفحص Hermes مفاتيح Gemini API أثناء الإعداد. يمكن أن تُستنفد حصص المستوى المجاني بعد عدد قليل من أدوار الوكيل، لأن استخدام الأدوات وإعادة المحاولة والضغط (compression) والمهام المساعدة قد تتطلب استدعاءات متعددة للنموذج.</p>
 <p>فعّل الفوترة على مشروع Google Cloud المرتبط بمفتاحك، وأعد توليد المفتاح عند الحاجة، ثم شغّل:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="13"></x-keep></div></div>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="14"></x-keep></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="404-model-not-found">&quot;404 model not found&quot;</h3>
 <p>النموذج المختار غير متاح لحسابك أو منطقتك أو مفتاحك. شغّل <code>hermes model</code> مرة أخرى واختر نموذج Gemini آخر من القائمة الحالية.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="gemma-model-is-not-shown-in-hermes-model">نموذج Gemma لا يظهر في <code>hermes model</code></h3>
@@ -122,9 +145,9 @@
 <p>نماذج Gemma المتاحة عبر واجهة Gemini API مفيدة للتقييم، لكن حدود المستوى المجاني في Gemini API الخاصة بها منخفضة. استخدمها لاختبار التوافق، ثم انتقل إلى نموذج Gemini مدفوع أو مزوّد آخر لجلسات الوكيل المستمرة.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="openai-compatible-endpoint-is-configured">تم ضبط endpoint متوافق مع OpenAI</h3>
 <p>تحقق من <code>~/.hermes/.env</code> بحثًا عن:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="14"></x-keep></div></div>
-<p>غيّره إلى الـ endpoint الأصلي أو أزل التجاوز (override):</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="15"></x-keep></div></div>
+<p>غيّره إلى الـ endpoint الأصلي أو أزل التجاوز (override):</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="16"></x-keep></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="tool-calling-fails-with-schema-errors">فشل استدعاء الأدوات بأخطاء في المخطط (schema)</h3>
 <p>حدّث Hermes وأعد تشغيل <code>hermes model</code>. يعمل محوّل Gemini الأصلي على تنقية مخططات الأدوات لتناسب صيغة إعلان الدوال الأكثر صرامة في Gemini؛ وقد لا تفعل الإصدارات القديمة أو الـ endpoints المخصّصة ذلك.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="related">مواضيع ذات صلة</h2>
