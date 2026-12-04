@@ -32,8 +32,8 @@ hook الخاصة بـ atexit. وتخرج كذلك عمليات الإيقاف �
 وتُختزل toolsets المخصصة وغير المعروفة إلى <code>other</code> بدلًا من تصدير
 أسماء الأدوات أو الإضافات. يغذي الحدث النهائي نفسه أيضًا
 <code>hermes.tool.usage.count</code> مع <code>tool_name</code> و <code>outcome</code> و <code>error_class</code>.
-لا تُصدَّر <code>tool_name</code> إلا للأدوات المعلنة في <code>toolsets.TOOLSETS</code> الثابتة في المستودع
-(<code>toolsets.BUILTIN_TOOL_NAMES</code>، الملتقطة قبل إنشاء أي
+لا تُصدَّر <code>tool_name</code> إلا للأدوات المعلنة في <code>tools.toolsets.TOOLSETS</code> الثابتة في المستودع
+(<code>tools.toolsets.BUILTIN_TOOL_NAMES</code>، الملتقطة قبل إنشاء أي
 toolset مخصصة وقت التشغيل) ولأدوات جسر Tool Search (<code>tool_search</code> و
 <code>tool_describe</code> و <code>tool_call</code>)؛ وتبلّغ أدوات MCP عن <code>mcp</code>، وتبلّغ أدوات الموصّلات المستضافة
 (<code>connectors__*</code>) عن <code>connector</code> مع فئة الأداة <code>connector</code>، وتبلّغ كل
@@ -75,4 +75,23 @@ toolset مخصصة وقت التشغيل) ولأدوات جسر Tool Search (<co
 الذي يستخدمه الوكيل (الغياب أو false يُقرأ <code>off</code>)، من <code>config.yaml</code> الخاص بالـ profile نفسه كبقية
 حقول اللقطة (snapshot) (ولا تُقرأ طبقة overlay للنطاق المُدار). اللقطات المحتسبة قبل وجود هذا الحقل
 لا تحمل له قيمة وتظل تُحزَّم.</li>
+<li>محادثات المجموعات، بأربع فئات حجم (<code>0</code> … <code>gte_251</code>): <code>group_chat_count_bucket</code> (المحادثات الجماعية الموجودة
+وغير المفكَّكة)، و<code>group_chat_active_7d_count_bucket</code> (التي نُشرت فيها رسالة خلال آخر 7 أيام، من شخص أو
+عبر منشور مجدول؛ ولا تُحتسب ردود البوت وحدها)، و<code>group_chat_created_7d_count_bucket</code>
+(التي أُنشئت خلال آخر 7 أيام)، و<code>group_chat_peer_count_bucket</code> (التي فيها عضو تخدمه
+gateway أخرى).
+تحتسب لقطة كل profile المحادثات الجماعية التي تستضيفها gateway الخاصة به (في <code>state.db</code> الخاص به)؛ وتحتسب لقطة الـ profile
+الجذر أيضًا المحادثات التي يستضيفها backend مستقل من نوع <code>hermes serve</code> (في <code>shared-state.db</code> الجذر) ولم تتولَّها
+gateway الخاصة به، بحيث تُحتسب كل محادثة جماعية مرة واحدة.
+تُقرأ المخازن فقط ولا تُنشأ أبدًا: المخزن غير الموجود يُقرأ <code>0</code>، والمخزن الذي لا يمكن قراءته يترك
+الحقول الأربعة خارج التقرير بدل الإبلاغ عن صفر زائف.
+لا تضيف هذه القراءة ملفات <code>-wal</code>/<code>-shm</code> إلى مخزن لا تفتحه أي عملية؛ أما المخزن الذي نُسخ مع <code>-wal</code> الخاص به
+دون <code>-shm</code> فيكتسب ملف <code>-shm</code> الذي يحتاجه SQLite لقراءة ذلك الـ <code>-wal</code>.
+المحادثة الجماعية التي أُنشئت وفُكِّكت داخل النافذة الزمنية لا تُحتسب على أنها أُنشئت.
+ولا تُقرأ أبدًا معرّفات الغرف ولا أسماؤها ولا أعضاؤها ولا وجهات الروابط ولا نص الرسائل ضمن الحدث.</li>
+<li><code>hosting</code> (<code>self_hosted</code>, <code>nous_cloud</code>): من يستضيف عملية التثبيت.
+تُقرأ <code>nous_cloud</code> فقط عندما يشير إليها متغير البيئة <code>HERMES_HOSTING</code> (تضبطه Hermes Cloud على
+الوكلاء الذين تشغّلهم)؛ وأي قيمة أخرى أو غيابه يُقرأ <code>self_hosted</code>، ولا تُسجَّل القيمة الخام للمتغير
+أبدًا.
+ولا تحمل أي معرّف لحساب أو وكيل أو جهاز.</li>
 </ul>

@@ -22,6 +22,10 @@ triplet <code>arm64-windows-static-md</code> من vcpkg. ينتج التثبيت
 ينطبق ذلك على بناء المصدر والحزم معًا. تبقى قيم <code>AR</code> و <code>CC</code>
 الصريحة هي المرجع؛ لا يغيّر PM سلسلة أدوات مفسّر
 يوفّره المستدعي مثل Nix Python. لا حاجة إلى افتراضي <code>CC</code> للإصدار المثبّت الحالي.</p>
+<p>يسجّل Python المثبَّت على Linux المترجمَين <code>clang</code>/<code>clang++</code> بوصفهما <code>CC</code>/<code>CXX</code>، ويسجّل <code>llvm-ar</code> المؤقت نفسه بوصفه <code>AR</code>. وحين لا يكون المترجم المسجَّل في <code>PATH</code> لكن مكافئه من GCC موجود (<code>gcc</code>/<code>g++</code>، كما في Debian وUbuntu وWSL الاعتيادية)، يوجّه PM
+<code>CC</code>/<code>CXX</code> وما يقابلهما من <code>LDSHARED</code>/<code>LDCXXSHARED</code> إليه، مع الإبقاء على خيارات مثل
+<code>-pthread</code>، ويجعل <code>AR</code> افتراضيًا هو <code>ar</code> الخاص بالمضيف. وما تضبطه أنت بنفسك من <code>CC</code> أو <code>CXX</code> أو <code>LDSHARED</code> أو
+<code>LDCXXSHARED</code> أو <code>AR</code> تكون له الأولوية. وفي غياب أي مترجم إطلاقًا، يفشل البناء من المصدر مع تلميح بتثبيت واحد (<code>sudo apt install build-essential</code>).</p>
 <p>استنسخ المستودع واختر branch قبل تجهيز الاعتماديات:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="1"></x-keep></div></div>
 <p>للتطوير المعزول، اختر home بيانات منفصلًا قبل أول أمر
@@ -115,12 +119,40 @@ worktree ترفض الدالة، فلا يمكنها تشغيل شجرة نسخ�
 <p>تستخدم هذه الأوامر home التطوير المحدد. يظهر تحرير ملف مصدر
 للعملية التالية. أعد تشغيل CLI أو gateway أو backend المتأثر بعد التعديلات.
 لا يلزم إعادة تثبيت كل اعتماديات لتغيير مصدر Python وحده.</p>
-<p>لمساحات عمل JavaScript، شغّل <code>npm ci</code> مرة في جذر المستودع، ثم
+<p>لمساحات عمل JavaScript، شغّل <code>pnpm install --frozen-lockfile</code> مرة واحدة في جذر المستودع، ثم
 شغّل أمر مساحة العمل المعنية. مثلًا:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="7"></x-keep></div></div>
-<p>الموقع منفصل: <code>npm ci --prefix website</code> ، ثم
- <code>npm run build:fast --prefix website</code>. يوفّر تفعيل PM أدوات، لا مجلدات
- <code>node_modules</code> هذه ولا الأصول المبنية. لبناء Desktop الأصلي متطلبات إضافية
+<p>يسرد <code>just</code> أوامر المطوّر هذه كوصفات (recipes) (<code>just js-install</code> و <code>just desktop</code> و
+<code>just tui</code> و <code>just check</code> و <code>just test &lt;paths&gt;</code>)؛ وتستدعي كل وصفة الأمر المعروض
+هنا. انظر <a href="/docs/developer-guide/contributing#developer-commands">أوامر المطوّر</a>.</p>
+<p>يوفّر التفعيل إصدار pnpm الذي يثبّته <code>pm/lock.json</code>. وأي تثبيت يشغّل
+سكربتات دورة الحياة (lifecycle scripts) يرفض أي pnpm آخر، بما في ذلك <code>pnpm install</code> المباشر أو المفلتر:
+إذ يشترط سكربت <code>preinstall</code> في الجذر pnpm المحدد في <code>pm/lock.json</code> ويرفض
+<code>npm install</code>، كما يرفض pnpm 10 و11 أيضًا نطاق <code>engines.pnpm</code> في الجذر (<code>^12</code>؛
+فلا يقارن pnpm 12 قيمة <code>engines.pnpm</code> بنفسه). ولا يشغّل pnpm 12 أي
+<code>preinstall</code> في الجذر مع <code>--ignore-scripts</code> أو <code>--lockfile-only</code> (في install وadd وremove و
+update) أو <code>pnpm fetch</code>، فيمرّ بهذه الحالات أي pnpm 12 آخر. وخط الدفاع الأخير لملف
+lock كُتب بهذه الطريقة هو CI: فكل تغيير في <code>pnpm-lock.yaml</code> يشغّل فحوص JS،
+التي تثبّته بـ pnpm المثبَّت تحت <code>--frozen-lockfile</code> (ومع
+<code>--lockfile-only</code> عندما تكون الشجرة المثبَّتة مخزَّنة مؤقتًا). وهذا يثبت أن lock يطابق
+ملفات manifest وسياسة عمر الإصدار (release-age)، لا أي pnpm كتبه. ويقرأ preinstall
+وكيل المستخدم (user agent) الذي يُبلغ عنه pnpm، لذا يُرفض أي تجاوز لـ <code>pnpm_config_user_agent</code>
+ما لم يسمِّ الإصدار المثبَّت.</p>
+<p>في جذر المستودع ومجلدات مساحات عمل JS، يرفض npm كل أمر
+يثبّت الاعتماديات أو يحلّها (<code>npm install</code> مع <code>--ignore-scripts</code> أو بدونه، ومع
+<code>--package-lock-only</code> أو <code>--force</code>، و <code>npm ci</code> و <code>update</code> و <code>dedupe</code> و <code>uninstall</code> و
+<code>link</code>): فلكل من هذه المجلدات ملف <code>.npmrc</code> فيه <code>engine-strict=true</code>، ويعلن
+<code>package.json</code> فيه <code>engines.npm</code> لا يحققه أي إصدار من npm. ولا يُرفض <code>npm rebuild</code> ولا
+<code>npm pkg set</code>. ويتجاوز الرفضَ استخدامُ <code>--engine-strict=false</code> صراحةً.</p>
+<p>تستمر <code>npx</code> و <code>npm exec</code> و <code>npm run</code> في العمل، فتبدأ خوادم MCP والأدوات كالمعتاد.
+لكن <code>engine-strict</code> يسري في أي موضع داخل النسخة المسحوبة: في هذه المجلدات، وعبر
+<code>.npmrc</code> في الجذر في كل مجلد لا يملك <code>package.json</code> خاصًا به (<code>agent/</code> و
+<code>tools/</code> و <code>/opt/hermes</code> في صورة Docker). وهناك ترفض <code>npx</code> تثبيت حزمة
+إذا أعلنت هي أو أي اعتمادية غير اختيارية تجلبها <code>engines</code> لا يحققها إصدار Node
+أو npm الحالي، بينما كانت ستكتفي بتحذير خارج النسخة المسحوبة.</p>
+<p>الموقع مشروع npm منفصل: <code>npm ci --prefix website</code>، ثم
+<code>npm run build:fast --prefix website</code> (<code>just docs-install</code> و <code>just docs-build</code>). ويوفّر تفعيل PM الأدوات، لا
+مجلدات <code>node_modules</code> هذه ولا الأصول المبنية. ولبناء Desktop الأصلي (native) متطلبات إضافية
 في <a href="https://github.com/NousResearch/hermes-agent/blob/main/apps/desktop/BUILDING.md" data-ext>دليل بناء Desktop</a>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="refresh-dependencies-without-changing-branches">تحديث الاعتماديات دون تغيير branches</h3>
 <p>بعد تغيير branch أو lockfile، أعد تحميل سكربت التفعيل لمزامنة
@@ -204,23 +236,3 @@ Nix)، يمكن للمستدعي توفير <code>HERMES_PYTHON</code> صراح�
 مفسّر بناء صريحًا. يزيل <code>--sealed</code> مراجع <code>.pth</code>
 وقت البناء. ويتحكم <code>--offline</code> و <code>--cache</code> في الحصول على الاعتماديات.</p>
 <p>في بناءات بيئة التطبيق، يجب أن يكون PM قادرًا بالفعل على العمل داخل Python المستدعي. هذه البناءات ليست تهيئة (bootstrap) للمفسّر. فهي لا تعدّل عمليات الاستيراد في تطبيق قيد التشغيل ولا تستبدل بيئته المختارة. وتبقى بناءات uv2nix التصريحية الخاصة بـ Nix تحت مسؤولية Nix: إذ لا يزال <code>nix develop</code> يبني اعتمادياته باستخدام uv2nix، ثم ينقل ذلك venv إلى المفسّر الذي يثبّته <code>pm/lock.json</code> (لا يستطيع uv2nix البناء على مفسّر من نوع tarball). كما أن uv و node و npm و ripgrep و ffmpeg في الـ shell هي بناءات ملف القفل نفسه. ولا تدير أوامر مدير الحزم الخاصة بمشاريع غير ذات صلة أو بـ sandboxes الوكلاء Hermes نفسه.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="commands">الأوامر</h2>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="12"></x-keep></div></div>
-<table><thead><tr><th>الأمر</th><th>الأثر</th></tr></thead><tbody><tr><td><code>pm install [names...]</code></td><td>ثبّت الحزم المسماة. دون أسماء، وفّر الأدوات المطلوبة مع Python، وضعها على PATH، ثم زامن extra <code>all</code>. يثبّت التثبيت المجرد أيضًا الأدوات الاختيارية الافتراضية (<code>chromium</code>، وهو المتصفح الذي يشغّله Hermes، و <code>cua-driver</code>)؛ وفشل تنزيلها يطبع تحذيرًا ولا يفشل التثبيت. تسمية حزمة رفضتها سابقًا تلغي ذلك الاختيار.</td></tr><tr><td><code>pm install --without NAME</code></td><td>نفّذ تثبيتًا مجردًا دون الحزمة الاختيارية الافتراضية <code>NAME</code> (<code>chromium</code> أو <code>cua-driver</code>)، وسجّل هذا الاختيار. وتستبعدها أيضًا التثبيتات المجردة اللاحقة و <code>hermes update</code>. وتستخدم خيارات المُثبّتات <code>--skip-browser</code> / <code>-SkipBrowser</code> و <code>--skip-computer-use</code> / <code>-SkipComputerUse</code> (<code>--without cua-driver</code>) هذه الآلية. يمرّر خيار استبعاد المتصفح الاسم القديم <code>--without agent-browser</code>، الذي تقبله كل إصدارات PM وتقرؤه هذه النسخة على أنه <code>chromium</code>؛ والاختيار المسجَّل تحت ذلك الاسم لا يزال يتخطى <code>chromium</code>.</td></tr><tr><td><code>pm install --tools-only</code></td><td>ثبّت مجموعة اعتماديات الأداة الكاملة وضعها على PATH، ثم توقف. لا تعمل مزامنة venv.</td></tr><tr><td><code>pm env [names...]</code></td><td>اطبع قيم البيئة التي يساهم بها PM للحزم المثبّتة كـ JSON. لا يثبّت حزمًا مفقودة، وإن كان إطلاق Hermes البارد قد يجهّز وقت تشغيل Python الخاص به أولًا.</td></tr><tr><td><code>pm doctor</code></td><td>افحص هويات الأدوات المثبّتة وملفاتها و digests مقابل lock.</td></tr><tr><td><code>pm repair</code></td><td>أعد بناء مجموعة اعتماديات Python المسجّلة في جيل جديد، وتحقق منها ثم اخترها. لا يحدّث الإصدارات المثبتة أو الميزات أو إعدادات الإضافات.</td></tr><tr><td><code>pm environment NAME --extra EXTRA</code> / <code>--requirement REQ</code></td><td>اجعل البيئة الجانبية المعزولة <code>HERMES_HOME/environments/NAME</code> هي الحالية واطبع مسار Python الخاص بها وحده على stdout (يذهب التقدم إلى stderr)، لمستدعي الـ shell مثل المهارات: <code>PY=&quot;$(hermes pm environment documents --extra documents --extra documents-pdf)&quot;</code>. يثبّت <code>--extra</code> المتطلبات المثبّتة (pinned) للإضافات (extras) المعلنة في <code>pyproject.toml</code>؛ ويقبل <code>--requirement</code> متطلبات مخصصة محدودة. تسجّل البيئة قفلها الخاص، ولا يبني جيلًا جديدًا إلا تغيّر مجموعة المتطلبات أو تثبيت Python. تتسلسل الاستدعاءات المتزامنة على قفل البيئة، وتُنجز إعادة البناء في جيل جديد، فيحتفظ المستدعي الذي يستخدم الجيل السابق بملفاته. هذا تثبيت صريح: يعمل حتى حيث تكون التثبيتات الكسولة (lazy installs) متوقفة. لا تنفّذ أبدًا <code>pip install</code> داخل الناتج.</td></tr><tr><td><code>pm status</code></td><td>اطبع آخر إثبات مزامنة/تحديث كـ JSON، أو أبلغ عن عدم وجود إثبات.</td></tr><tr><td><code>pm gc</code></td><td>أزل إدخالات مخزن الأدوات غير المرجعية، وأجزاء التنزيل (partials) المؤهلة، وأجيال Python المُدارة بالعقود (lease) غير المستخدمة، وحالة <code>installs/INSTALL_KEY/</code> الخاصة بالنسخ المسحوبة المحذوفة (worktree أُزيل من مجلد <code>.worktrees/</code> ما يزال موجودًا، أو clone تحت جذر البيانات؛ أما النسخة المسحوبة المفقودة في أي مكان آخر، مثل تثبيت مضيف يُعرض من حاوية تشارك جذر البيانات، فتبقى حتى تتوقف حالتها عن الاستخدام، دون مزامنة ودون تشغيل، طوال <code>worktrees.install_state_retention_days</code> (الافتراضي 14، و 0 = للأبد)؛ وتبقى دائمًا الحالة التي ما يزال قفل تثبيتها أو عقد جيلها (generation lease) محتجزًا). يستعيد منظّف worktrees الذي يعمل عند بدء التشغيل تلك المجلدات اليتيمة (orphaned) أيضًا.</td></tr></tbody></table>
-<p><code>pm env</code> يستبعد متغيرات العملية الموروثة، بما فيها بيانات الاعتماد. وقد
-تكشف مخرجاته مسارات تثبيت محلية؛ راجعها قبل مشاركتها.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="maintainer-commands">أوامر القائمين على الصيانة</h3>
-<p>تغيّر هذه الأوامر مدخلات الاعتماديات أو تجهّز مخرجات بناء. ليست
-بدائل لآلية تحديث تطبيق مثبّت.</p>
-<table><thead><tr><th>الأمر</th><th>الأثر</th></tr></thead><tbody><tr><td><code>pm lock</code></td><td>أعد إنشاء lock لـ <code>uv.lock</code> من <code>pyproject.toml</code>. لا يغيّر بيئة؛ ولا يكتب شيئًا عندما يكون lock محدّثًا.</td></tr><tr><td><code>pm lock --bump NAME VERSION</code></td><td>حلّ مخرجات الأهداف المدعومة واحسب hashes لها، واكتب تثبيت الأداة في <code>pm/lock.json</code>، وأعد توليد تثبيتات التهيئة (bootstrap) في <code>scripts/install.sh</code> و <code>scripts/install.ps1</code>.</td></tr><tr><td><code>pm update [names...]</code></td><td>استعلم عن الإصدارات في المصدر الأصلي، وغيّر تثبيتات الأدوات، وأعد توليد تثبيتات التهيئة (bootstrap) الخاصة بالمُثبّتات، وثبّت الأدوات التي تغيّرت.</td></tr><tr><td><code>pm update --check</code></td><td>استعلم دون كتابة. قد يعني الخروج 1 وجود تحديثات؛ افحص المخرجات لتمييز الخطأ.</td></tr><tr><td><code>pm update --target TARGET</code></td><td>حل الإصدارات للهدف المحدد.</td></tr><tr><td><code>pm update --skip-target TARGET</code></td><td>اترك تثبيتات TARGET دون تغيير (قابل للتكرار)، مثل <code>linux-arm64-bionic</code> بينما يتأخر مستودع termux عن المصدر الأصلي. وتستمر عمليات التشغيل اللاحقة في الإبلاغ بأن الحزمة محدّثة. يعيد <code>pm lock --bump NAME VERSION</code> تثبيت كل الأهداف عند إصدار معيّن، ويعيد <code>pm update --termux</code> تثبيت صف <code>linux-arm64-bionic</code> المتقاعد.</td></tr><tr><td><code>pm update --uv</code> / <code>--npm</code></td><td>حدّث أيضًا حل اعتماديات Python أو npm.</td></tr><tr><td><code>pm update --termux [--check]</code></td><td>أعد تثبيت أرشيفات termux pool التي تقاعدت من rolling pool (جدول تثبيت runtime-lib وصفوف lock الخاصة بـ bionic). <code>--check</code> يُبلغ دون كتابة ويخرج 1 عند تقاعد تثبيت.</td></tr><tr><td><code>pm install --target TARGET NAME...</code></td><td>جهّز حزمًا صريحة لأهداف مختلفة دون تسجيلها كوقت تشغيل مثبّت للمضيف. هدف win32 <code>git</code> يثبّت أرشيف PortableGit ذاتي الاستخراج: تجهيزه يشغّل مستخرج المورّد، لذا يتطلب مضيف Windows.</td></tr><tr><td><code>pm bundle --out DIR [--ref REF]</code></td><td>جهّز لقطة مصدر وأدوات أصلية ومعلومات واعتماديات Python. لا ينتج مُثبّت Desktop موقّعًا.</td></tr></tbody></table>
-<p>يبني منشئ Desktop الكامل أيضًا واجهات JavaScript، ويولّد
-مشغّلات ويستدعي التغليف الأصلي. يمكن للقائمين على الصيانة قراءة
-<a href="https://github.com/NousResearch/hermes-agent/blob/main/apps/desktop/BUILDING.md" data-ext>بناء أدوات تثبيت Desktop</a>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="network-retries">إعادة محاولات الشبكة</h2>
-<p>يعيد PM محاولة أخطاء HTTP العابرة أثناء تنزيل الأدوات وحساب hashes للمخرجات والبحث عن الإصدارات. وللفحوص وعمليات النقل غير القابلة للاستئناف أربع محاولات كحد أقصى. وفترات التراجع (backoff) فيها 1 و 2 و 4 ثوانٍ. ويمكن لترويسة <code>Retry-After</code> تمديد هذه الفترات حتى 30 ثانية. أما عمليات النقل القابلة للاستئناف فتجدّد رصيد محاولاتها عندما تحفظ تقدمًا جديدًا؛ وتوقف أربعة إخفاقات دون تقدم جديد إعادةَ المحاولة. وعند توفر مرآة مثبّتة، تتحول الانتظارات التي تتجاوز 30 ثانية إلى تلك المرآة. ويحترم المصدر الأخير <code>Retry-After</code> حتى خمس دقائق ويتوقف عند الانتظارات الأطول. وتسجّل كل إعادة محاولة سببها وتأخيرها وعدد الإخفاقات المتتالية دون تقدم.</p>
-<p>حالات HTTP القابلة لإعادة المحاولة هي 408 و 429 و 500 و 502 و 503 و 504. كما تُعاد المحاولة عند إعادة تعيين الاتصال، وانتهاء المهلة، وأعطال DNS المؤقتة، وانقطاع أجسام الاستجابات. وتحفظ التنزيلات ذات النطاقات (ranged) نقطة تحقق كل خمس ثوانٍ وبعد كل محاولة. ويسجّل إخفاق نقطة التحقق الدورية تحذيرًا ويُعاد لاحقًا؛ أما نقطة التحقق الأخيرة فمطلوبة. وتتطلب الخوادم التي لا تدعم النطاقات بثًا جديدًا. ويقاطع الإيقاف المؤقت فترة التراجع ويحافظ على التنزيل الجزئي.</p>
-<p>لا يعيد PM محاولة hashes غير الصحيحة أو أخطاء الشهادات أو نظام الملفات المحلي أو
-غيرها من الأخطاء الدائمة. فحص ناجح يتبعه GET نطاق بخطأ 403 أو 404
-يحافظ على احتياط CDN: محاولة تسلسلية واحدة للنطاقات المفقودة. لا تتكرر عمليات
-الاستخراج والتحقق والنشر. تبقى طلبات حزم Python و npm
-تحت سياسات إعادة المحاولة الخاصة بـ uv و npm.</p>

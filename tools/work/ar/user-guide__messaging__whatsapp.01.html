@@ -1,0 +1,36 @@
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="customer-facing-bot">بوت موجَّه للعملاء</h2>
+<p>تفترض الإعدادات الافتراضية أن الأشخاص في قائمة السماح هم أنت وفريقك. فإذا كان رقم البوت يردّ
+على العملاء (<code>WHATSAPP_ALLOWED_USERS=*</code> أو <code>WHATSAPP_ALLOW_ALL_USERS=true</code> أو قائمة بأرقام
+العملاء)، فإن كل من في قائمة السماح يحظى بالثقة نفسها، لذا حصّن gateway قبل
+الإطلاق:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="11"></x-keep></div></div>
+<ul>
+<li>القيمة الافتراضية لـ <strong><code>tool_progress</code></strong> على WhatsApp هي <code>new</code>، لذا يرى العملاء كل أداة يشغّلها الوكيل.</li>
+<li>القيمة الافتراضية لـ <strong><code>interim_assistant_messages</code></strong> هي <code>true</code>، لذا يرى العملاء تعليقات الوكيل أثناء الدور.</li>
+<li><strong>القناة الرئيسية (Home channel):</strong> من دونها، تتلقى أول رسالة من كل مُرسِل في جلسة جديدة (عميل جديد، أو
+أي شخص بعد <code>/new</code>) مطالبة «type /sethome»، ويستحوذ أي مُرسِل يشغّل <code>/sethome</code> على
+تسليم cron والإشعارات. اضبطها على محادثتك أنت.</li>
+<li>يفعّل <strong><code>allow_admin_from</code></strong> (للرسائل المباشرة) و<strong><code>group_allow_admin_from</code></strong> (للمجموعات) <a href="/docs/reference/slash-commands#permissions-and-adminuser-split">التحكم في الوصول إلى slash commands</a>:
+إذ لا يحتفظ العملاء إلا بـ <code>/help</code> و<code>/whoami</code> (إضافة إلى أي شيء في <code>user_allowed_commands</code>)، ولا يستطيعون تشغيل
+<code>/sethome</code>، ولا تظهر لهم مطالبة <code>/sethome</code> أبدًا. أرسل <code>/whoami</code> من هاتفك أنت لتحصل على
+المعرّف الدقيق الذي ستدرجه في القائمة.</li>
+</ul>
+<p>يطبع <code>hermes whatsapp</code> تحذيرًا يشير إلى هنا عندما يسمح وضع البوت للجميع ولا تكون قناة رئيسية مضبوطة.</p>
+<hr>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="troubleshooting">استكشاف الأخطاء وإصلاحها</h2>
+<table><thead><tr><th>المشكلة</th><th>الحل</th></tr></thead><tbody><tr><td><strong>تعذّر مسح رمز QR</strong></td><td>تأكد من أن الطرفية عريضة بما يكفي (60 عمودًا أو أكثر). جرّب طرفية أخرى. وتأكد من أنك تمسح الرمز من حساب WhatsApp الصحيح (رقم البوت، وليس رقمك الشخصي).</td></tr><tr><td><strong>يتوقف الاقتران مع «WhatsApp closed the connection before linking (405 …)»</strong></td><td>رفض WhatsApp الاتصال قبل عرض رمز QR (يعني 405 عادةً أنه رفض إصدار WhatsApp Web هذا). شغّل <code>hermes whatsapp</code> مرة أخرى؛ فإن تكرر الأمر، فشغّل <code>hermes update</code> وأعد المحاولة، أو ثبّت إصدارًا حاليًا عبر <a href="#whatsapp-web-version"><code>whatsapp.web_version</code></a>.</td></tr><tr><td><strong>يكرر <code>bridge.log</code> العبارة «WhatsApp refused WhatsApp Web … (405 …)»</strong></td><td>الجلسة سليمة؛ لا تعد الاقتران. شغّل <code>hermes update</code>، أو ثبّت إصدارًا حاليًا عبر <a href="#whatsapp-web-version"><code>whatsapp.web_version</code></a> ثم أعد تشغيل gateway.</td></tr><tr><td><strong>انتهاء صلاحية رمز QR</strong></td><td>يتجدد رمز QR كل 20 ثانية تقريبًا. إذا انتهت المهلة، فأعد تشغيل <code>hermes whatsapp</code>.</td></tr><tr><td><strong>الجلسة لا تُحفظ</strong></td><td>تحقّق من وجود <code>~/.hermes/platforms/whatsapp/session</code> ومن قابليته للكتابة. وإذا كنت تعمل داخل حاوية (container)، فاربطه كوحدة تخزين دائمة (persistent volume).</td></tr><tr><td><strong>تسجيل الخروج بشكل غير متوقع</strong></td><td>يفك WhatsApp ربط الأجهزة بعد فترة طويلة من عدم النشاط. أبقِ الهاتف قيد التشغيل ومتصلًا بالشبكة، ثم أعد الاقتران باستخدام <code>hermes whatsapp</code> عند الحاجة.</td></tr><tr><td><strong>تعطل الجسر أو دخوله في حلقات إعادة اتصال</strong></td><td>أعد تشغيل gateway وحدّث Hermes. وفي حالة حلقة 405 راجع <a href="#whatsapp-web-version">WhatsApp Web version</a>؛ ولا تعد الاقتران إلا إذا ذكر السجل أن الجلسة سُجّل خروجها.</td></tr><tr><td><strong>توقف البوت عن العمل بعد تحديث WhatsApp</strong></td><td>حدّث Hermes للحصول على أحدث إصدار من الجسر. ولا تعد الاقتران إلا إذا ذكر السجل أن الجلسة سُجّل خروجها.</td></tr><tr><td><strong>macOS: ظهور &quot;Node.js not installed&quot; رغم أن node يعمل في الطرفية</strong></td><td>لا ترث خدمات launchd متغير PATH الخاص بالـ shell لديك. نفّذ <code>hermes gateway install</code> لالتقاط PATH الحالي من جديد وحفظه في ملف plist، ثم <code>hermes gateway start</code>. راجع <a href="/docs/user-guide/messaging/#macos-launchd">توثيق خدمة Gateway</a> للاطلاع على التفاصيل.</td></tr><tr><td><strong>عدم استلام الرسائل</strong></td><td>تحقّق من أن <code>WHATSAPP_ALLOWED_USERS</code> يتضمن رقم المرسل (مع رمز الدولة، ودون <code>+</code> أو مسافات)، أو اضبطه على <code>*</code> للسماح للجميع. واضبط <code>WHATSAPP_DEBUG=true</code> في <code>.env</code> وأعد تشغيل الـ gateway لرؤية أحداث الرسائل الخام في <code>bridge.log</code>.</td></tr><tr><td><strong>البوت يرد على الغرباء برمز اقتران</strong></td><td>اضبط <code>whatsapp.unauthorized_dm_behavior: ignore</code> في <code>~/.hermes/config.yaml</code> إذا أردت تجاهل الرسائل المباشرة غير المصرّح بها بصمت بدلًا من ذلك.</td></tr></tbody></table>
+<hr>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="security">الأمان</h2>
+<div class="theme-admonition theme-admonition-warning admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="18"></x-keep></span>تحذير</div><div class="admonitionContent_BuS1"><p><strong>اضبط التحكم في الوصول</strong> قبل التشغيل الفعلي. اضبط <code>WHATSAPP_ALLOWED_USERS</code> بأرقام
+هواتف محددة (مع رمز الدولة، ودون <code>+</code>)، أو استخدم <code>*</code> للسماح للجميع، أو اضبط
+ <code>WHATSAPP_ALLOW_ALL_USERS=true</code>. ومن دون أيٍّ من ذلك، <strong>يرفض الـ gateway جميع
+الرسائل الواردة</strong> كإجراء أمان.</p></div></div>
+<p>افتراضيًا، تظل الرسائل المباشرة غير المصرّح بها تتلقى ردًا برمز اقتران. إذا أردت أن يلتزم رقم WhatsApp الخاص الصمت التام تجاه الغرباء، فاضبط:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="12"></x-keep></div></div>
+<ul>
+<li>يحتوي مجلد <code>~/.hermes/platforms/whatsapp/session</code> على بيانات اعتماد الجلسة كاملة — احمِه كما تحمي كلمة المرور</li>
+<li>اضبط صلاحيات الملفات: <code>chmod 700 ~/.hermes/platforms/whatsapp/session</code></li>
+<li>استخدم <strong>رقم هاتف مخصصًا</strong> للبوت لعزل المخاطر عن حسابك الشخصي</li>
+<li>إذا شككت في تعرّض الحساب للاختراق، فافصل ربط الجهاز من WhatsApp → Settings → Linked Devices</li>
+<li>تُحجب أرقام الهواتف في السجلات جزئيًا، لكن راجع سياسة الاحتفاظ بالسجلات لديك</li>
+</ul>

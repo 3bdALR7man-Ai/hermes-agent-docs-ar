@@ -1,0 +1,119 @@
+<header><h1>Gateway عبر SSH: عقد العميل</h1></header>
+<p>هذه الصفحة موجهة لمؤلفي العملاء الذين يصلون إلى مضيف Hermes عبر SSH: ينفّذ العميل أوامر على
+المضيف، ويمرّر منفذ loopback الخاص بـ gateway (port forwarding)، ثم يتحدث إلى gateway كما يفعل
+عميل محلي. يوفّر أمران على المضيف كل ما يحتاجه العميل:</p>
+<table><thead><tr><th>الأمر</th><th>ما يعطيه للعميل</th></tr></thead><tbody><tr><td><a href="/docs/developer-guide/gateway-internals#hermes-gateway-attach"><code>hermes gateway attach --json</code></a></td><td>نقطة loopback الخاصة بـ gateway (endpoint) وتذكرة WebSocket واحدة تُستخدم مرة واحدة. ومع <code>--start</code> يشغّل gateway إذا لم يكن أي gateway يعمل.</td></tr><tr><td><code>hermes gateway tickets --probe --json</code></td><td>هل يتوفر على هذا المضيف الأمر <code>tickets</code>، وما أغراض التذاكر التي يُصدرها، وهل جلسة تسجيل الدخول هذه جلسة خدمة في Windows.</td></tr><tr><td><code>hermes gateway tickets --serve --json</code></td><td>تذاكر تُستخدم مرة واحدة عبر قناة SSH واحدة طويلة العمر: تذكرة لكل طلب HTTP، و(على مضيف يُدرج <code>interactive</code>) تذكرة WebSocket لكل profile.</td></tr></tbody></table>
+<p>يعمل الأمران مع الـ profile الذي يُشغَّل فيه الأمر (<code>HERMES_HOME</code>، أو <code>hermes -p &lt;name&gt;</code>).
+ويمكن لطلب <code>--serve</code> أن يسمّي profile آخر يخدمه gateway نفسه.
+وكثيرًا ما لا يكون <code>hermes</code> ضمن <code>PATH</code> في أمر SSH غير التفاعلي؛ لذا على العميل أن
+يحدد موقع الملف التنفيذي بنفسه.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="hermes-gateway-tickets---probe---json"><code>hermes gateway tickets --probe --json</code></h2>
+<p>لا يشغّل شيئًا ولا يتصل بأي gateway. ينتهي بالرمز <code>0</code> ويطبع سطر JSON واحدًا:</p>
+<div class="language-json codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="0"></x-keep></div></div>
+<p>(معروض هنا على أسطر متعددة؛ أما على الاتصال الفعلي فهو سطر واحد.) <code>protocol</code> هو إصدار بروتوكول سطور <code>--serve</code>
+المذكور أدناه. و<code>purposes</code> يسرد أغراض التذاكر التي يُصدرها <code>--serve</code>. اقرأها وتجاهل المفاتيح
+التي لا تعرفها: ستضيف الإصدارات اللاحقة مفاتيح جديدة.</p>
+<p>المضيف الذي يُدرج <code>native-profile-registry</code> يقبل أيضًا الحقل <code>profile</code> في الطلب (انظر
+أدناه). أما المضيف الذي يُدرج <code>native-http</code> فقط فيتجاهل <code>profile</code> ويُصدر التذكرة للـ profile
+الذي يُشغَّل فيه الأمر، فلا ترسل إليه <code>profile</code>.</p>
+<p>المضيف الذي يُدرج <code>interactive</code> يُصدر أيضًا تذكرة WebSocket (انظر
+<a href="#the-websocket-ticket">تذكرة WebSocket</a>). أما المضيف الذي لا يُدرجه فيردّ
+بالخطأ <code>unsupported_purpose</code>؛ في هذه الحالة اتصل بـ WebSocket بالتذكرة التي أعادها <code>attach</code>.</p>
+<p>تكون القيمة <code>windows_service_session</code> هي <code>true</code> عندما تعمل جلسة تسجيل الدخول هذه بصلاحيات مرتفعة في
+جلسة Windows رقم 0 (تسجيل دخول OpenSSH لمسؤول النظام)، وتكون <code>false</code> في كل ما عدا ذلك، ويُعامَل المضيف الذي لا يُبلغ
+عن هذا المفتاح كأنه <code>false</code>. وهي القيمة نفسها التي يُبلغ عنها <code>attach --json</code> في
+<code>start_context.windows_service_session</code>. راجع قاعدة العميل 2.</p>
+<p>المضيف الذي تسبق نسخة Hermes فيه هذا الأمر ينتهي برمز غير صفري ولا يطبع أي JSON على stdout. وهذه
+هي الإشارة إلى استخدام مسار SSH السابق الخاص بالعميل.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="hermes-gateway-tickets---serve---json"><code>hermes gateway tickets --serve --json</code></h2>
+<p>شغّله مرة واحدة لكل اتصال وأبقِ قناة SSH الخاصة به مفتوحة. يعثر على gateway العامل للـ profile
+كما يفعل <code>attach</code> دون خيارات. ولا يشغّل gateway أبدًا: نفّذ <code>attach --start</code> أولًا.</p>
+<p>كل السطور كائنات JSON من سطر واحد، كائن في كل سطر، على stdout (الردود) و stdin (الطلبات).</p>
+<p><strong>السطر الأول.</strong> عندما يكون gateway جاهزًا:</p>
+<div class="language-json codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="1"></x-keep></div></div>
+<p>(معروض هنا على أسطر متعددة؛ أما على الاتصال الفعلي فهو سطر واحد.) <code>endpoint</code> هو الكائن نفسه الذي يعيده <code>attach --json</code> في حقله <code>endpoint</code>. تحقق من أن قيمة
+<code>instance_id</code> فيه تساوي القيمة التي أعادها <code>attach</code> عندك: إن اختلفت فقد استُبدل gateway
+في هذه الأثناء، فنفّذ attach من جديد.</p>
+<p>عندما لا يوجد gateway صالح للاستخدام، يكون السطر الأول خطأً وينتهي الأمر برمز غير صفري هو
+الرمز الذي يعطيه <code>hermes gateway ensure</code> لهذا الحكم (<code>5</code> عند غياب gateway):</p>
+<div class="language-json codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="2"></x-keep></div></div>
+<p>الحقل <code>code</code> هو حالة الاكتشاف (<code>absent</code> و<code>starting</code> و<code>draining</code> و<code>incompatible</code> و<code>inaccessible</code> و
+<code>conflict</code>)، والحقل <code>reason_code</code> هو السبب الذي يذكره <code>attach</code> لها (مثل
+<code>gateway_other_session</code>) أو <code>null</code>، والحقل <code>message</code> هو النص الذي يعرضه <code>attach</code> للحكم نفسه.</p>
+<p><strong>الطلبات.</strong> بعد رسالة الترحيب (hello)، اكتب سطرًا واحدًا لكل تذكرة تحتاج إليها:</p>
+<div class="language-json codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="3"></x-keep></div></div>
+<p>الحقل <code>id</code> عدد صحيح أو سلسلة نصية من اختيارك. و<code>purpose</code> واحد من قيم <code>purposes</code> في نتيجة probe.
+والحقل الاختياري <code>&quot;profile&quot;: &quot;&lt;name&gt;&quot;</code> يطلب تذكرة لـ profile آخر من gateway نفسه (انظر
+<a href="#profiles">Profiles</a>)؛ وبدونه تكون التذكرة للـ profile الذي يُشغَّل فيه الأمر. احذف
+المفتاح كليًا لتعني ذلك: فالقيمة <code>&quot;profile&quot;: null</code> تُرفض ولا تُعامَل كأنها غير موجودة. يجوز أن يبلغ طول سطر الطلب 65536 بايت (64 KiB) كحد أقصى،
+دون احتساب نهاية السطر (LF أو CRLF)؛ والسطر الأطول يُهمَل أثناء قراءته ويحصل على ردّ <code>invalid_request</code>
+واحد. يحصل كل سطر طلب على سطر ردّ واحد بالضبط، بالترتيب نفسه، ويحمل قيمة <code>id</code> التي أرسلتها:</p>
+<div class="language-json codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="4"></x-keep></div></div>
+<table><thead><tr><th><code>error.code</code></th><th>المعنى</th></tr></thead><tbody><tr><td><code>invalid_request</code></td><td>السطر ليس كائن JSON ذا <code>id</code> من نوع عدد صحيح أو سلسلة نصية، أو أن تداخله عميق جدًا فلا يمكن تحليله، أو أن طوله يتجاوز 65536 بايت (64 KiB دون نهاية السطر). قيمة <code>id</code> في الردّ هي <code>null</code>. وتبقى القناة مفتوحة.</td></tr><tr><td><code>invalid_request</code> (مع <code>id</code> الخاص بك)</td><td>الحقل <code>profile</code> موجود وليس سلسلة نصية تحمل اسم profile صالحًا (بما في ذلك <code>null</code>)، أو أن <code>profile</code> موجود أصلًا في طلب من نوع <code>interactive</code>.</td></tr><tr><td><code>unsupported_purpose</code></td><td>الحقل <code>purpose</code> مفقود أو ليس ضمن <code>purposes</code> في نتيجة probe.</td></tr><tr><td><code>unknown_profile</code></td><td>لا يوجد على المضيف profile بهذا الاسم.</td></tr><tr><td><code>profile_not_served</code></td><td>الـ profile موجود، لكن gateway العامل لا يخدمه (له gateway خاص به، أو هو في حالة إيقاف مؤقت (parked)). لا يُرسَل هذا الردّ إلا حين يسرد gateway نفسه، وهو ما زال <code>ready</code>، الـ profiles التي يخدمها ولا يكون هذا الـ profile بينها؛ وفي غير ذلك يكون الرفض <code>ticket_unavailable</code>. تبقى القناة صالحة لبقية الـ profiles.</td></tr><tr><td><code>ticket_unavailable</code></td><td>لم يُصدر gateway التذكرة: فقد توقف أو استُبدل أو رفض. أغلق القناة ونفّذ <code>attach</code> من جديد ثم افتح قناة جديدة.</td></tr></tbody></table>
+<p>أغلق stdin لإنهاء الأمر؛ وسينتهي بالرمز <code>0</code>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="profiles">Profiles</h3>
+<p>يخدم gateway واحد عادةً كل profiles المضيف، وترتبط كل تذكرة بواحد منها.
+يردّ gateway بالرمز <code>403</code> مع <code>{&quot;detail&quot;: &quot;profile_scope_mismatch&quot;}</code> عندما يحدد الطلب
+profile غير الـ profile الخاص بتذكرته. لذا سمِّ في طلب التذكرة الـ profile
+الذي يحدده طلب HTTP:</p>
+<table><thead><tr><th>طلب HTTP</th><th><code>purpose</code></th><th><code>profile</code></th></tr></thead><tbody><tr><td>يحدد profile عبر <code>?profile=&lt;name&gt;</code>، أو عبر <code>&quot;profile&quot;: &quot;&lt;name&gt;&quot;</code> في جسم JSON، أو عبر مسار <code>/api/profiles/&lt;name&gt;/...</code>، أو عبر <code>recents_profile=&lt;name&gt;</code> في <code>/api/profiles/sessions/sidebar</code></td><td><code>native-http</code></td><td><code>&lt;name&gt;</code></td></tr><tr><td>لا يحدد أي profile</td><td><code>native-http</code></td><td>احذفه</td></tr><tr><td><code>POST /api/profiles</code> (إنشاء profile)</td><td><code>native-profile-create</code></td><td>احذفه</td></tr><tr><td><code>PATCH</code> أو <code>DELETE /api/profiles/&lt;name&gt;</code> (إعادة التسمية أو الحذف)</td><td><code>native-profile-registry</code></td><td><code>&lt;name&gt;</code></td></tr></tbody></table>
+<p>الحقل <code>profile</code> هو اسم الـ profile كما يسرده <code>GET /api/profiles</code>؛ والـ profile الجذر اسمه <code>default</code>.
+هذه هي التذاكر التي يستخدمها تطبيق Desktop للطلبات نفسها على اتصاله المحلي، وتُصدَر
+بالطريقة نفسها ومع القيود نفسها:</p>
+<ul>
+<li>تذكرة <code>native-http</code> لا تنشئ profile ولا تعيد تسميته ولا تحذفه (<code>403</code>).</li>
+<li>تذكرة <code>native-profile-create</code> يقبلها <code>POST /api/profiles</code> فقط، وتذكرة
+<code>native-profile-registry</code> يقبلها <code>PATCH</code>/<code>DELETE</code> للـ profile الواحد الذي تسمّيه فقط. وكل
+مسار آخر يردّ عليهما بالرمز <code>401</code>.</li>
+<li>لا يمكن حذف الـ profile الذي يعمل فيه gateway نفسه ولا نقله. وإعادة تسمية <code>default</code> تغيّر
+اسم العرض فقط.</li>
+</ul>
+<p>إنشاء profile أو إعادة تسميته أو حذفه يجعل gateway يعيد فحص ما يخدمه. ولوقت قصير
+بعد ذلك، قد يفشل طلب تذكرة بالخطأ <code>ticket_unavailable</code> أو <code>profile_not_served</code>، أو يفشل
+طلب بالرمز <code>401</code>؛ أعد المحاولة.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-websocket-ticket">تذكرة WebSocket</h3>
+<div class="language-json codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="5"></x-keep></div></div>
+<p>تفتح تذكرة <code>interactive</code> الـ WebSocket الخاص بـ gateway (<code>/api/ws</code>)، كما تفعل التذكرة التي يعيدها <code>attach</code>:
+في ناتج <code>attach</code> اتصل بالعنوان <code>url</code> مع البروتوكولين الفرعيين (subprotocols): القيمة الموجودة في ناتج <code>attach</code> نفسه ضمن الحقل <code>protocol</code>، و
+<code>hermes-gateway-ticket.&lt;ticket&gt;</code>. والفرق هو في نطاق الوصول. فالتذكرة التي يعيدها <code>attach</code> مرتبطة
+بالـ profile الذي شُغّل فيه <code>attach</code>، ويردّ gateway بالخطأ <code>profile_mismatch</code> على أي إطار (frame) في ذلك
+المقبس يسمّي فيه الحقل <code>profile</code> profile آخر. أما تذكرة <code>interactive</code> من <code>--serve</code> فهي التي
+يطلبها تطبيق Desktop على اتصاله المحلي: مقبس واحد يحدد فيه حقل <code>profile</code> في كل إطار
+أي profile يخدمه ذلك gateway (أما profile لا يخدمه فيبقى الردّ <code>profile_mismatch</code>). ولذلك
+يكفي اتصال واحد لكل الـ profiles.</p>
+<p>هذه التذكرة لا تقبل <code>profile</code>: الطلب الذي يحمل المفتاح يُرفض بالخطأ <code>invalid_request</code>. وهي كغيرها من
+التذاكر تُستخدم مرة واحدة (تفتح مقبسًا واحدًا)، وتنتهي صلاحيتها بعد <code>expires_in</code> ثانية من إصدارها،
+وترتبط بنسخة gateway تلك. ويردّ HTTP API عليها بالرمز <code>401</code>. اطلب تذكرة جديدة
+لكل اتصال، بما في ذلك إعادة الاتصال.</p>
+<p><strong>استخدام تذكرة HTTP.</strong> أرسلها مع طلب HTTP واحد إلى <code>api_origin</code> الذي مرّرت منفذه، في
+الترويسة <code>X-Hermes-Gateway-Ticket</code>، ودون ترويسة <code>Origin</code>. التذكرة تُستخدم مرة واحدة: فهي
+تصادق طلبًا واحدًا بالضبط، وتنتهي صلاحيتها بعد <code>expires_in</code> ثانية من إصدارها، وترتبط
+بـ profile واحد وبنسخة gateway تلك. اطلب تذكرة جديدة لكل طلب HTTP. أما
+التذكرة التي يعيدها <code>attach</code> فهي لـ WebSocket فقط؛ ويردّ HTTP API عليها بالرمز <code>401</code>.</p>
+<p>التذاكر بيانات اعتماد. يكتبها الأمر إلى stdout فقط، ولا يكتبها أبدًا إلى stderr ولا إلى سجل؛
+ويجب ألّا يسجّلها العميل أيضًا.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="client-rules">قواعد العميل</h2>
+<ol>
+<li><strong>ابدأ بـ probe.</strong> نفّذ <code>hermes gateway tickets --probe --json</code> (أمر SSH واحد). إذا فشل أو
+لم يطبع JSON، فاستخدم مسار SSH السابق دون تغيير. وبعد نجاح probe مرة واحدة، لا ترجع
+إلى المسار السابق أبدًا: اعرض على المستخدم أي رفض من gateway (التفويض، أو draining، أو جلسة أخرى، أو profile).</li>
+<li><strong>جلسة خدمة Windows تكتفي بـ attach.</strong> إذا أبلغ probe بـ
+<code>&quot;windows_service_session&quot;: true</code>، فنفّذ <code>attach --json</code> فقط ولا تستخدم <code>--start</code> أبدًا. وإذا كان gateway
+غير موجود، فأخبر المستخدم بأن يشغّل Hermes من نافذة عادية (بصلاحيات غير إدارية) على سطح مكتب ذلك
+الجهاز. ولا تقترح <code>hermes gateway install</code>: فقد يشغّل gateway بصلاحيات مرتفعة،
+فترفضه نوافذ ذلك المستخدم نفسه بعد ذلك. والمضيف الذي لا يُبلغ عن المفتاح
+يُعامَل كأنه <code>false</code>.</li>
+<li><strong>وفي غير ذلك، نفّذ <code>attach --start --json</code> عند كل اتصال وإعادة اتصال.</strong> يتوقف gateway المشغَّل
+بهذه الطريقة بعد نحو 10 دقائق من الخمول. امنح المحاولة الأولى مهلة طويلة: فقد يستغرق أول تشغيل بعد
+التحديث قرابة دقيقة كاملة.</li>
+<li><strong>مرّر منفذ loopback المُعاد</strong> عبر SSH واتصل بـ WebSocket، كما في
+<a href="/docs/developer-guide/gateway-internals#hermes-gateway-attach"><code>hermes gateway attach</code></a>. وعندما يُدرج
+<code>purposes</code> في probe القيمة <code>interactive</code>، فاتصل بتذكرة <code>interactive</code> من قناة <code>--serve</code> الخاصة بك
+(<a href="#the-websocket-ticket">تذكرة WebSocket</a>)، ليخدم المقبس الواحد كل الـ profiles؛
+وإلا فاتصل بالتذكرة التي أعادها <code>attach</code>، وهي تخدم الـ profile الذي شُغّل فيه <code>attach</code>.</li>
+<li><strong>أبقِ قناة <code>hermes gateway tickets --serve --json</code> واحدة مفتوحة</strong> واطلب، لطلبات HTTP، تذكرة
+واحدة لكل طلب، بالغرض والـ profile <a href="#profiles">اللذين يحتاجهما ذلك الطلب</a>. فتنفيذ SSH جديد لكل تذكرة يكلّف ثوانيَ، أما الطلب على قناة
+مفتوحة فلا يكلّف شيئًا يُذكر.</li>
+<li><strong>مسار واحد لكل اتصال.</strong> لا تخلط مسار gateway بمسارك السابق ضمن الاتصال
+نفسه.</li>
+</ol>

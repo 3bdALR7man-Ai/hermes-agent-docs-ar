@@ -1,3 +1,50 @@
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="troubleshooting">استكشاف الأخطاء وإصلاحها</h2>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="bot-is-online-but-not-responding-to-messages">البوت متصل لكنه لا يردّ على الرسائل</h3>
+<p><strong>السبب</strong>: عادةً تمنع مصادقة Discord الوصول افتراضيًا لعدم ضبط سياسة وصول. (أما تعطيل Message Content Intent فيُبقي البوت غير متصل؛ راجع الخطوة 3.)</p>
+<p><strong>الحل</strong>:</p>
+<ol>
+<li>
+<p>انتقل إلى <a href="https://discord.com/developers/applications" data-ext>Developer Portal</a> → تطبيقك → Bot → Privileged Gateway Intents → فعّل <strong>Message Content Intent</strong> → Save Changes.</p>
+</li>
+<li>
+<p>تحقّق من ضبط سياسة وصول واحدة على الأقل في Discord:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="29"></x-keep></div></div>
+</li>
+<li>
+<p>أعد تشغيل الـ gateway:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="30"></x-keep></div></div>
+</li>
+</ol>
+<p>إذا ذكر سجل الـ gateway أن Discord متصل وأن فحوص REST API تعمل، لكن جميع الرسائل الواردة لا تلقى أي رد، فابحث عن هذا التحذير في <code>~/.hermes/logs/gateway.log</code>:</p>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="31"></x-keep></div></div>
+<p>يتعمّد Hermes 0.18 الفشل بالإغلاق (fail closed) في المحوّلات التي يمكن الوصول إليها من الخارج. فبوت Discord الذي لا يملك <code>DISCORD_ALLOWED_USERS</code>، ولا <code>DISCORD_ALLOWED_ROLES</code>، ولا <code>DISCORD_ALLOWED_CHANNELS</code>، ولا خيار السماح للجميع صراحةً، سيتصل بنجاح لكنه سيرفض المستخدمين الواردين قبل المعالجة المعتادة للرسائل.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="privileged-intents--privilegedintentsrequired-error-on-startup">خطأ &quot;Privileged intents&quot; / <code>PrivilegedIntentsRequired</code> عند بدء التشغيل</h3>
+<p><strong>السبب</strong>: يطلب Hermes صلاحيات Gateway Intents مميّزة (privileged) غير مفعّلة للبوت في Developer Portal، فيرفض Discord اتصال WebSocket. يطلب Hermes دائمًا <strong>Message Content Intent</strong>. ويطلب أيضًا <strong>Server Members Intent</strong> عندما تستخدم قائمة السماح أسماء مستخدمين (لا معرّفات رقمية) أو عند ضبط <code>DISCORD_ALLOWED_ROLES</code>. أما Presence Intent فغير مطلوب.</p>
+<p><strong>الحل</strong>:</p>
+<ol>
+<li>انتقل إلى <a href="https://discord.com/developers/applications" data-ext>Developer Portal</a> → تطبيقك → Bot → Privileged Gateway Intents.</li>
+<li>فعّل <strong>Message Content Intent</strong> (مطلوب). وفعّل <strong>Server Members Intent</strong> إذا كنت تستخدم أسماء المستخدمين أو قوائم سماح قائمة على الأدوار.</li>
+<li>انقر على <strong>Save Changes</strong>، ثم أعد تشغيل الـ gateway (<code>hermes gateway restart</code>).</li>
+</ol>
+<p>من المفترض أن يذكر سجل الـ gateway الـ intent (أو الـ intents) التي طلبها Hermes بالضبط. وإلى أن تُفعَّل، سيواصل Discord رفض الاتصال — فهذا خطأ في إعدادات البوابة (portal)، لا مشكلة شبكة متقطعة.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="bot-cant-see-messages-in-a-specific-channel">البوت لا يرى الرسائل في قناة معيّنة</h3>
+<p><strong>السبب</strong>: دور البوت لا يملك صلاحية عرض تلك القناة.</p>
+<p><strong>الحل</strong>: في Discord، انتقل إلى إعدادات القناة → Permissions → أضف دور البوت مع تفعيل <strong>View Channel</strong> و <strong>Read Message History</strong> مفعّلتين.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="403-forbidden-errors">أخطاء 403 Forbidden</h3>
+<p><strong>السبب</strong>: تنقص البوت صلاحيات مطلوبة.</p>
+<p><strong>الحل</strong>: أعد دعوة البوت بالصلاحيات الصحيحة باستخدام الرابط من الخطوة 5، أو عدّل صلاحيات دور البوت يدويًا في Server Settings → Roles.</p>
+<p>إذا أبلغ <code>/thread</code> عن خطأ Discord <code>50001</code> (<code>Missing Access</code>)، فتحقق من صلاحيات البوت الفعلية في القناة الأصلية. يحتاج إلى <strong>View Channel</strong>, <strong>Send Messages</strong>, <strong>Create Public Threads</strong> و <strong>Send Messages in Threads</strong>. افحص أيضًا تجاوزات الصلاحيات للفئة الأصلية والقناة نفسها: قد يتجاوز منع صريح هناك الصلاحيات التي يمنحها دور الخادم.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="bot-is-offline">البوت غير متصل</h3>
+<p><strong>السبب</strong>: Hermes gateway لا يعمل، أو الـ token غير صحيح.</p>
+<p><strong>الحل</strong>: تحقّق من أن <code>hermes gateway</code> قيد التشغيل. وتحقّق من <code>DISCORD_BOT_TOKEN</code> في ملف <code>.env</code> الخاص بك. وإذا أعدت تعيين الـ token مؤخرًا، فحدّثه.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="user-not-allowed--bot-ignores-you">&quot;User not allowed&quot; / البوت يتجاهلك</h3>
+<p><strong>السبب</strong>: معرّف المستخدم الخاص بك غير موجود في <code>DISCORD_ALLOWED_USERS</code>.</p>
+<p><strong>الحل</strong>: أضف معرّف المستخدم الخاص بك إلى <code>DISCORD_ALLOWED_USERS</code> في <code>~/.hermes/.env</code> وأعد تشغيل الـ gateway.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="people-in-the-same-channel-are-sharing-context-unexpectedly">الأشخاص في القناة نفسها يتشاركون السياق على نحو غير متوقع</h3>
+<p><strong>السبب</strong>: الإعداد <code>group_sessions_per_user</code> معطّل، أو أن المنصة لا تستطيع توفير معرّف مستخدم للرسائل في ذلك السياق.</p>
+<p><strong>الحل</strong>: اضبط ما يلي في <code>~/.hermes/config.yaml</code> وأعد تشغيل الـ gateway:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="32"></x-keep></div></div>
+<p>إذا كنت تريد عمدًا محادثة مشتركة للغرفة، فأبقِه معطّلًا — لكن توقّع سجل محادثة مشتركًا وسلوك مقاطعة مشتركًا.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="security">الأمان</h2>
 <div class="theme-admonition theme-admonition-warning admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="47"></x-keep></span>تحذير</div><div class="admonitionContent_BuS1"><p>اضبط دائمًا <code>DISCORD_ALLOWED_USERS</code> (أو <code>DISCORD_ALLOWED_ROLES</code>) لتقييد من يمكنه التفاعل مع البوت. فبدون أيٍّ منهما، يرفض الـ gateway جميع المستخدمين افتراضيًا كإجراء أمان. ولا تفوّض إلا الأشخاص الذين تثق بهم — فالمستخدمون المفوَّضون يملكون وصولًا كاملًا إلى قدرات الوكيل، بما في ذلك استخدام الأدوات والوصول إلى النظام.</p></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="role-based-access-control">التحكم في الوصول القائم على الأدوار</h3>
@@ -11,6 +58,7 @@
 <li><strong>السلوك الاحتياطي في الرسائل المباشرة.</strong> في الرسائل المباشرة، يفحص التحقق من الأدوار الخوادم المشتركة؛ فالمستخدم الذي يحمل دورًا مسموحًا به في أي خادم مشترك يُفوَّض في الرسائل المباشرة أيضًا.</li>
 </ul>
 <p>هذا هو النمط المفضّل عندما يتغيّر أعضاء فريق الإشراف باستمرار — إذ يحصل المشرفون الجدد على الوصول لحظة منحهم الدور، دون تعديل <code>.env</code> أو إعادة تشغيل الـ gateway.</p>
+<p><strong>تسري تعديلات القوائم في <code>config.yaml</code> بدءًا من الرسالة التالية.</strong> يُعاد قراءة <code>discord.allowed_roles</code> و<code>discord.allow_from</code> وقوائم القنوات عند تغيّر <code>config.yaml</code>، دون إعادة تشغيل الـ gateway: فالدور أو المستخدم الذي تزيله يُرفض من رسالته التالية أو أمر slash أو نقرة الزر التالية. وينطبق هذا على كل profile يخدمه gateway متعدد الـ profiles (<code>gateway.multiplex_profiles</code>)، بما فيها الـ profile المضيف الذي بدأ به. وتظل القيمة المضبوطة في <code>.env</code> أو في مصدر أسرار خارجي هي الغالبة على <code>config.yaml</code>؛ أما القيمة الموروثة فقط من بيئة عملية الـ gateway فلا تغلبه. أما إضافة <em>أول</em> دور أو اسم مستخدم إلى بوت متصل بدون Server Members intent فتتطلب إعادة تشغيل، لأن الـ intent يُحدَّد عند الاتصال. وأي اسم مستخدم يُضاف لاحقًا لا تتم مطابقته إلا بعد أن تحلّه إعادة الاتصال التالية إلى معرّف (ID).</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="mention-control">التحكم في الإشارات</h3>
 <p>افتراضيًا، يمنع Hermes البوت من تنبيه <code>@everyone</code> و <code>@here</code> وإشارات الأدوار، حتى لو احتوى رده على هذه الرموز. يمنع ذلك أي prompt سيئ الصياغة أو محتوى مستخدم مُعاد ترديده من إغراق الخادم بأكمله بالتنبيهات. وتظل تنبيهات <code>@user</code> الفردية وتنبيهات الإشارة إلى الرسالة الأصلية عند الرد (الشارة الصغيرة &quot;replying to…&quot;) مفعّلة كي تستمر المحادثة العادية في العمل.</p>
 <p>يمكنك تخفيف هذه القيود الافتراضية عبر متغيرات البيئة أو <code>config.yaml</code>:</p>

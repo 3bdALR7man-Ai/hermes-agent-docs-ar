@@ -3,6 +3,10 @@
 للقراءة فقط — اقرأها بـ<code>.get()</code> في المعالِجات (handlers)، واشترك بها بـ<code>useValue(atom)</code> في
 المكوّنات.</p>
 <div class="language-ts codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="34"></x-keep></div></div>
+<p>تكون <code>viewport.narrow</code> صحيحة (true) دون نقطة تثبيت الشريط الجانبي عند 640px، في القشرتين. وتحوّل القشرة المعاد تصميمها
+شريطها الجانبي ولوحات صفحاتها إلى أوراق (sheets) دون 1024px؛ وهذا من إطار القشرة (shell chrome) لا من
+هذا العقد، لذا فإن الإضافة التي تكيّف تخطيطها مع <code>narrow</code> ترى نقطة الانقطاع نفسها
+أيًّا كانت القشرة المستضيفة لها.</p>
 <p><code>gatewayActivationEpoch</code> تصدير مُسمّى في SDK: <code>import { gatewayActivationEpoch } from &#x27;@hermes/plugin-sdk&#x27;</code>.
 يقرأ عدّاد التفعيل المرجعي الذي يتغير مع كل اختيار لمسار نشط،
 بما في ذلك تبديل المصدر ضمن الـ profile نفسه. التقط <code>const epoch = gatewayActivationEpoch()</code>
@@ -35,6 +39,68 @@ cron، kanban، …). تقبل <code>host.requestProfile</code> وصفًا (desc
 إلى جزء (pane) مساهم عادي على إصدارات سطح المكتب الأقدم — غرف المحادثة الجماعية
 في Bot Mode هي المستهلك المرجعي (استحواذ على النافذة الرئيسية عند التوفر، وعرض داخل اللوحة
 خلاف ذلك).</p>
+<p>توجّه <code>host.setProfileBackend()</code> profile واحدًا إلى backend تشغّله إضافتك على
+هذا الحاسوب، وعادةً ما يكون sandbox خلف وكيل (proxy) على loopback. يسأل التطبيق
+المستخدم أولًا في مربع حوار أصلي يسمّي إضافتك والـ profile، ويذكر أن
+المحادثات ستعمل &quot;on this computer&quot;، ويعرض <code>purpose</code> الاختياري لديك (سطر واحد،
+160 حرفًا كحد أقصى) بوصفه كلام إضافتك نفسها. ولا يقبل إلا عناوين
+<code>http://127.0.0.1</code> أو <code>localhost</code> أو <code>[::1]</code> ويرفض profile
+متصلًا بالفعل بمضيف بعيد أو يعمل عبر إضافة أخرى. ويُحَل الوعد (resolves) بـ
+<code>{ applied: false }</code> عندما يرفض المستخدم.</p>
+<ul>
+<li>مرّر <code>url</code> و<code>token</code> لـ backend يعمل بالفعل، أو <code>prepare</code>
+لتشغيله بعد موافقة المستخدم فقط: يطلب التطبيق التأكيد، ثم ينتظر
+<code>prepare()</code> ليُرجع <code>{ url, token }</code>، ثم يبدّل دون أن يسأل مرة أخرى. ويبقى
+الـ profile على backend هذا الحاسوب حتى ذلك الحين. ولا يستدعي زر Cancel
+<code>prepare</code> أبدًا؛ وإذا رمت الدالة استثناءً فلا يتغير شيء ويُمرَّر الخطأ.</li>
+<li>قد يعمل hook (<code>prepare</code> أو <code>beforeApply</code>) مدة تصل إلى 10 دقائق. ويحتجز composer
+والطابور الرسائل ما دام الـ hook يعمل. أما الـ hook الذي لم
+يعد بعد 10 دقائق فيفقد الاحتجاز، وتذهب الرسائل حينئذٍ إلى الـ backend
+الذي لا يزال الـ profile عليه. وتُحفظ إجابة المستخدم 5 دقائق: فإذا
+عاد hook بعد ذلك، سأل التطبيق مرة أخرى قبل أن يبدّل.</li>
+<li>عند التبديل، تُعيد محادثات ذلك الـ profile وحده الاتصال في مكانها، في كل نافذة
+مفتوحة؛ وتبقى كل نافذة على الـ profile الذي تعرضه. وتُترك النافذة المتصلة
+بـ gateway آخر كما هي، حتى لو كان الـ profile الذي تعرضه هناك
+يحمل الاسم نفسه. ويضع شريط profile عليه علامة
+Sandboxed، ويسرد التطبيق له profiles من هذا الحاسوب، ويتوقف عن
+نسخ إضافات سطح المكتب من مجلد home الخاص بذلك الـ profile.</li>
+<li>تعيد <code>host.clearProfileBackend()</code> توجيه الـ profile إلى مساره الأصلي بعد تأكيد من النوع نفسه. مرّر <code>beforeApply</code> لإيقاف الـ backend الخاص بك في الأثناء (ومسح علامة <code>profiles_run_elsewhere</code> الخاصة بـ core): يسأل التطبيق، ثم ينتظر <code>beforeApply()</code>، ثم
+يعود دون أن يسأل مرة أخرى. وأي profile كان له مدخل محلي خاص
+(إعدادات SSH محفوظة) يستعيده.</li>
+<li>لا يتخطى التطبيق إضافات سطح المكتب في ذلك المجلد home إلا أثناء توجيه الـ profile
+إلى backend الخاص بك أو وسمه بالعلامة. وبعد العودة يصبح المجلد home لهذا الحاسوب
+من جديد ويُقرأ كأي profile آخر: فتُنسخ منه إضافات سطح المكتب الموجودة فيه
+وتُحمَّل، ويستخدم backend الخاص بـ Hermes ملف <code>config.yaml</code> الخاص به
+وhooks ومهام cron والمهارات. وإذا كان sandbox لديك قادرًا على الكتابة في home، فامنح
+<code>plugins/</code> و<code>desktop-plugins/</code> صلاحية القراءة فقط داخله، واعدّ أي شيء
+آخر يستطيع كتابته هناك مدخلًا سيثق به backend المستخدم نفسه.</li>
+<li>ما دامت علامة <code>profiles_run_elsewhere/&lt;profile&gt;.json</code> في core تسمّي profile،
+يرفض التطبيق تشغيله على هذا الحاسوب، فيفشل المسار المفقود بإغلاق آمن (fails closed).</li>
+<li>أثناء انقطاع اتصال الـ profile، يستعلم التطبيق
+<code>GET /api/plugins/&lt;plugin&gt;/status</code> على مسار الـ profile. أجب بـ
+<code>{ &quot;state&quot;: &quot;starting&quot; | &quot;restarting&quot; | &quot;stopping&quot; }</code> لانتقال
+مخطَّط، وبـ <code>&quot;running&quot;</code> بمجرد عودة الـ backend: فيعرض شريط الحالة و
+composer عندئذٍ &quot;Restarting sandbox…&quot; بدلًا من offline. والطلب الذي
+قطعه إعادة التشغيل أو التبديل ينتظر الـ backend ولا يُرسل مجددًا إلا
+عندما لا يمكن لتشغيل ثانٍ أن يكرّر العمل: أي إذا لم يُكتب قط إلى socket، أو
+كان قراءة يكررها التطبيق (<code>session.resume</code> و<code>session.history</code>)، أو
+يحمل <code>submission_id</code> أو <code>input_id</code>. وأي طلب آخر يفشل بخطأ
+الاتصال، كما يحدث دون إضافة، ولا يعيد أحد إرساله.
+وأي إجابة أخرى تُعدّ فشلًا. ومع عدم وجود انتقال مخطَّط، لا يُعاد إرسال طلب
+صمت اتصاله (انتهت مهلة heartbeat): إذ يتلقى مستدعيه
+الخطأ.</li>
+<li>يُبقي composer الرسالة بعيدة عن backend على وشك الزوال.
+أثناء التبديل (<code>&quot;starting&quot;</code> و<code>&quot;stopping&quot;</code>) تبقى الرسالة في composer
+حتى يصبح الـ profile على backend الجديد. وأثناء التبديل لا يقبل composer أيضًا
+<code>host.composer.submit</code> ولا الطلبات الأخرى المرسلة عبره:
+فلا يُرسل شيء ولا يُوضع في الطابور، مع أن الاستدعاء يُرجع <code>true</code> ما دام
+composer ظاهرًا.
+وأثناء <code>&quot;restarting&quot;</code> تنتظر الرسالة في طابور المحادثة وتُرسل عند عودة
+الـ backend، لذا أبلغ بـ <code>&quot;restarting&quot;</code> فقط عندما يعود الـ backend نفسه
+بالجلسات نفسها.</li>
+</ul>
+<p>اكتشف الدعم (feature-detect) بـ <code>typeof host.setProfileBackend === &#x27;function&#x27;</code> و
+<code>host.profileBackendFeatures</code>.</p>
 <p><code>host.paneVisibility(paneId)</code> تُعيد ذرّة تفاعلية للقراءة فقط تكون <code>true</code>
 طالما أن الجزء المُساهَم به موجود فعليًا على الشاشة: حاضر في شجرة التخطيط،
 غير مُغلَق أو مخفي، ومنطقته غير مصغَّرة، ويحمل فتحة التبويب النشط لمنطقته
@@ -173,52 +239,12 @@ Notifications ▸ &quot;Plugin notifications&quot;، وتُقيَّد التكر
 <div class="language-ts codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="43"></x-keep></div></div>
 <p>لا يُسمح إلا بإجراءات العرض والتنقل. <code>PluginAppActionId</code> هو الاتحاد المحدد الأنواع؛ و <code>PLUGIN_APP_ACTIONS</code> القائمة نفسها وقت التشغيل:</p>
 <table><thead><tr><th>المعرّف</th><th>ما يفعله</th></tr></thead><tbody><tr><td><code>view.showBrowser</code></td><td>تبديل لوحة المتصفح</td></tr><tr><td><code>view.showFiles</code></td><td>إظهار متصفح الملفات</td></tr><tr><td><code>view.toggleSidebar</code></td><td>تبديل الشريط الجانبي الأيسر</td></tr><tr><td><code>view.toggleRightSidebar</code></td><td>تبديل الجانب الأيمن</td></tr><tr><td><code>view.toggleReview</code></td><td>تبديل جزء المراجعة (git)</td></tr><tr><td><code>view.toggleStatusbar</code></td><td>تبديل شريط الحالة</td></tr><tr><td><code>view.findInPage</code></td><td>فتح البحث في الصفحة</td></tr><tr><td><code>composer.focus</code></td><td>التركيز على مربع الكتابة</td></tr><tr><td><code>session.new</code></td><td>بدء محادثة جديدة</td></tr><tr><td><code>session.focusSearch</code></td><td>التركيز على البحث في الجلسات</td></tr><tr><td><code>conversation.scrollPageUp</code> / <code>conversation.scrollPageDown</code></td><td>تمرير نص المحادثة صفحةً</td></tr><tr><td><code>nav.commandPalette</code></td><td>تبديل لوحة الأوامر</td></tr><tr><td><code>nav.settings</code>، <code>nav.profiles</code>، <code>nav.capabilities</code>، <code>nav.messaging</code>، <code>nav.artifacts</code>، <code>nav.cron</code>، <code>nav.agents</code></td><td>فتح تلك الصفحة</td></tr><tr><td><code>keybinds.openPanel</code></td><td>فتح Settings ▸ Keyboard Shortcuts</td></tr></tbody></table>
-<p>يُرفض أي شيء آخر: <code>{ ok: false, reason: &#x27;denied&#x27; }</code> لإجراء تطبيق فعلي غير مدرج (الأرشفة أو التثبيت أو تبديل profile / النموذج / الاستدلال أو الطرفيات أو نافذة جديدة أو فتح مجلد أو HUD أو إغلاق تبويب وغيرها)، و <code>reason: &#x27;unknown&#x27;</code> لمعرّف غير موجود. في الحالتين لا يُنفّذ شيء ويُسجَّل تحذير <code>[plugin:&lt;id&gt;] runAction: …</code>. يعني <code>reason: &#x27;unavailable&#x27;</code> أن shell التطبيق المسؤول عن المعالجات لم يُركّب بعد (مرحلة بدء مبكرة جدًا)؛ أعد المحاولة من إجراء مستخدم. لا تُعدّ العمليات الإتلافية وذات الامتيازات (حذف الجلسات أو تسجيل الخروج أو الموافقات أو تغيير النموذج/المزوّد أو التحديثات أو الإنهاء) إجراءات تطبيق تستطيع إضافة تنفيذها.</p>
+<p>يُرفض أي شيء آخر: <code>{ ok: false, reason: &#x27;denied&#x27; }</code> لإجراء تطبيق فعلي غير مدرج في القائمة (الأرشفة أو التثبيت أو تبديل profile / النموذج / الاستدلال أو الطرفيات أو نافذة جديدة أو فتح مجلد أو HUD أو إغلاق تبويب وغيرها)،
+و<code>reason: &#x27;unknown&#x27;</code> لمعرّف غير موجود. وفي الحالتين لا يُنفَّذ شيء ويُسجَّل
+تحذير <code>[plugin:&lt;id&gt;] runAction: …</code>. ويعني <code>reason: &#x27;unavailable&#x27;</code> أن
+shell التطبيق المالك للمعالجات لم يُركَّب بعد (بدء تشغيل مبكر جدًا؛ أعد المحاولة
+من إجراء مستخدم)، أو أن الإجراء لا يفعل شيئًا في واجهة هذه النافذة:
+فـ <code>view.toggleStatusbar</code> في القشرة المعاد تصميمها، التي لا شريط حالة فيها، يجيب
+بـ <code>unavailable</code> بدلًا من الإبلاغ عن تبديل لم يغيّر شيئًا. أما العمليات الإتلافية وذات الامتيازات (حذف الجلسات،
+وتسجيل الخروج، والموافقات، وتغيير النموذج/المزوّد، والتحديثات، والإنهاء) فليست إجراءات تطبيق تستطيع الإضافة تشغيلها.</p>
 <p>تحقّق من توفر الميزة على المضيفين الأقدم: <code>ctx.runAction?.(&#x27;view.showBrowser&#x27;)</code>.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="preview-page-scripts">سكربتات صفحة المعاينة — <code>ctx.preview</code></h3>
-<p>تشغّل <code>ctx.preview.executeJavaScript(code)</code> الشيفرة <code>code</code> في تبويب Browser المعاينة
-للجلسة المركّز عليها (نفس مشغّل الضيف الذي تستخدمه <code>drive_preview</code> وجولة المعاينة)
-وتُرجع قيمة اكتمال السكربت. وقد تكون تلك الصفحة صفحة سجّل المستخدم الدخول إليها،
-لذا يستطيع السكربت هناك قراءة جلسته. الباب مغلق
-افتراضيًا و<strong>التطبيق</strong> هو من يحكّم كل استدعاء:</p>
-<ol>
-<li>
-<p><strong>أعلِن عنها.</strong> يسرد التصدير الافتراضي للإضافة القدرة:</p>
-<div class="language-js codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="44"></x-keep></div></div>
-<p>الإضافة التي لم تعلن عنها تُرفَض في كل استدعاء؛ لا يُسأل المستخدم عن شيء
-ولا يُشغَّل شيء.</p>
-</li>
-<li>
-<p><strong>يسمح بها المستخدم لكل أصل (origin).</strong> أول استدعاء على أصل صفحة يُظهر
-مربع حوار يملكه التطبيق يسمّي الإضافة والأصل (<code>https://mail.example.com</code>).
-يحفظ الخيار <em>Allow on this site</em> منحًا لتلك الإضافة والأصل؛ ويرفض <em>Don&#x27;t
-allow</em> (أو Esc) طوال تشغيل التطبيق الحالي، ثم يسأل مجددًا عند
-التشغيل التالي. تُدرَج المنوح في صف الإضافة ضمن <strong>Capabilities → Plugins</strong>،
-ولكل منها إلغاؤه الخاص؛ والأصل الملغى يُسأل عنه من جديد.</p>
-</li>
-<li>
-<p><strong>أصول الويب فقط.</strong> <code>http(s)://host[:port]</code>؛ وتُرفَض صفحات <code>about:blank</code> و<code>data:</code> و
-<code>file:</code> لأنه لا يمكن حصر المنح في موقع واحد.</p>
-</li>
-<li>
-<p><strong>يُعاد فحص الأصل داخل الصفحة.</strong> يعمل السكربت خلف حارس
-<code>window.location.origin</code> داخل الصفحة، فإذا حدث تنقل بين فحص
-الموافقة والتشغيل فإنه يُرفَض بدلًا من أن ينفَّذ على موقع آخر.</p>
-</li>
-</ol>
-<div class="language-js codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="45"></x-keep></div></div>
-<p>لا تصل إلى الصفحة إلا عبر هذا الباب. فاستعلام <code>&lt;webview&gt;</code> أو إنشاؤه
-(<code>document.querySelector(&#x27;webview&#x27;)</code>) يتجاوز الإعلان والموافقة، ويُفشل
-فحص lint الخاص بالكتالوج لـ <code>desktop surface</code> (<code>preview guest reach</code>). ولا تُربط نافذة Browser المنفصلة (popped-out) بالجسر.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="desktop-appearance-settings--hostsettings">إعدادات مظهر Desktop — <code>host.settings</code></h3>
-<p><code>host.settings</code> هو المدخل المدعوم للمجموعة الصغيرة من تفضيلات المظهر المحلية لـ Desktop التي يمكن للإضافات مشاركتها مع صفحة Settings الأصلية. يرتبط كل مفتاح بذرّة المخزن ودالة ضبطها اللتين تستخدمهما صفحة Settings نفسها، فتكون كتابة الإضافة كنقرة المستخدم على ذلك العنصر تمامًا: تسري فورًا، وتُحفظ عبر مخطط تخزين التفضيل الحالي، وتكون الغلبة لآخر كتابة (لا &quot;تملك&quot; إضافة القيمة بعد ذلك، ولا شيء لتفكيكه من أجل <code>set</code>).</p>
-<div class="language-ts codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="46"></x-keep></div></div>
-<div class="language-ts codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="47"></x-keep></div></div>
-<p><code>chatTextScale</code> هو حجم نص المحادثة لدى المستخدم (الافتراضي <code>110</code>). يغيّر حجم نص المحادثة ومربع الكتابة (وارتفاع أسطره) عبر متغير CSS الخاص بالمضيف <code>--chat-text-scale</code>، فتضبط الإضافة أو السمة التي تريد نص قراءة أكبر/أصغر الإعداد المسبق نفسه الذي يختاره المستخدم؛ وتبقى هندسة الأجزاء ومسافات الصفوف وإطار الواجهة ملكًا للنواة. لا تُقبل إلا الإعدادات الستة المسبقة: يطلق رقم خارجها (<code>112</code> أو <code>&#x27;125&#x27;</code>) استثناءً بدلًا من تقريبه، فلا يستطيع خطأ كتابي إعادة ضبط حجم المستخدم بصمت. وككل مفتاح هنا، فهو تفضيل للمستخدم لا تجاوز لإضافة: اكتبه من إجراء مستخدم صريح في واجهتك (لا عند <code>register</code> مطلقًا)، واقرأه/اشترك فيه لتكييف عرضك الخاص.</p>
-<div class="language-ts codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="48"></x-keep></div></div>
-<p>الفصل: قائمة السماح أعلاه مغلقة. يطلق مفتاح غير معروف أو قيمة خارج نوع المفتاح استثناءً <strong>بصورة متزامنة</strong> (<code>Unsupported desktop setting: …</code> / <code>Invalid value for desktop setting: …</code>) ولا يُكتب شيء — لا يلمس <code>host.settings</code> أبدًا <code>localStorage</code> مباشرةً، فلا يستطيع تجاوز مخطط مخزن أو انتقاله. تحقّق من توفر <code>host.settings</code> عند دعم بُنى Desktop أقدم.</p>
-<p>هذه <strong>ليست</strong> مفاتيح عمدًا، والأسباب:</p>
-<table><thead><tr><th>المطلوب</th><th>ما تستخدمه بدلًا منه</th><th>لماذا لا يُستخدم مفتاح خام</th></tr></thead><tbody><tr><td>خريطة اختصارات (<code>hermes.desktop.keybinds</code>)</td><td><code>KEYBINDS_AREA</code>: مساهمة</td><td>تعيد كتابة خريطة خام تعيين اختصارات كل الإضافات الأخرى؛ تدمج المنطقة لكل إضافة وتُفكّك معها</td></tr><tr><td>سجل السمة / الوضع النشط</td><td><code>THEMES_AREA</code> (سجّل سمة؛ يختارها المستخدم)</td><td>اختيار السمة خاص بكل نافذة/profile ويتولى التطبيق الفصل فيه، وليس تفضيلًا مسطّحًا</td></tr><tr><td><code>pluginDecisions</code> (تفعيل/تعطيل إضافة Desktop)</td><td>تبويب Plugins في التطبيق (العرض للقراءة فقط hook منفصل في SDK)</td><td>تغيير إضافة لحالة تفعيل أخرى هو تداخل الإضافات في عمل بعضها</td></tr><tr><td>عرض المحادثة / مربع الكتابة، والمسافة بين الأدوار، وهندسة صف الجلسة</td><td>لا شيء بعد — لا تصبح مفاتيح إلا عندما توجد كتفضيلات Appearance أساسية (عرض المحادثة: #55287)</td><td>التخطيط ملك للمضيف؛ وعقد هندسة تملكه إضافة سيجعل كل سمة عقد تخطيط</td></tr><tr><td><code>toolView.technical</code>، <code>embed-mode</code>، <code>titlebarAppActions</code>، <code>translucency.v2</code>، <code>user-bubble-transparency.v1</code>، <code>hermesDesktop.zoom.*</code></td><td>مفاتيح لاحقة بعد تدقيق كل مخزن</td><td>يقود بعضها العملية الرئيسية أو إطار النافذة؛ يحتاج كلٌّ منها حارسه ومراجعة ملكيته قبل أن تصبح الكتابة إليه متاحة للإضافات</td></tr></tbody></table>
-<p>الانتقال — <code>hermes-appearance-hub</code>، الذي ينفّذ اليوم <code>localStorage.setItem(&#x27;hermes.desktop.sessionListDensity&#x27;, id)</code> ثم <code>window.dispatchEvent(new StorageEvent(&#x27;storage&#x27;, …))</code> لتنبيه مخزن التطبيق (<code>readSimpleKey</code>/<code>writeSimpleKey</code> و <code>readBoolKey</code>/<code>writeBoolKey</code>):</p>
-<div class="language-ts codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="49"></x-keep></div></div>
-<p>تصبح القراءات <code>host.settings.get(key)</code>؛ ويصبح <code>MutationObserver</code> الخاص به على مفتاح intro-splash في صفحة Settings <code>host.settings.subscribe(&#x27;intro-splash.v1&#x27;, fn)</code> (disposer → <code>ctx.onDispose</code>). يقرأ <code>prompt-snippets</code> القيمة <code>localStorage.getItem(&#x27;hermes.desktop.keybinds&#x27;)</code> لنسخ اختصاره احتياطيًا — وهذا هو صف خريطة الاختصارات أعلاه: أضف القيمة الافتراضية عبر <code>KEYBINDS_AREA</code> واحتفظ بتجاوز المستخدم في <code>ctx.storage</code>، لا في خريطة التطبيق.</p>

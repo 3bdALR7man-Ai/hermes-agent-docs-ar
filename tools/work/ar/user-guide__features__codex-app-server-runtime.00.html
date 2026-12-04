@@ -1,6 +1,6 @@
 <header><h1>بيئة تشغيل Codex App-Server</h1></header>
 <p>يمكن لـ Hermes اختياريًا تسليم أدوار <code>openai/*</code> و <code>openai-codex/*</code> وأدوار <a href="#named-custom-providers">المزوّد المخصّص المسمّى</a> إلى <a href="https://github.com/openai/codex" data-ext>Codex CLI app-server</a> بدلًا من تشغيل حلقة الأدوات الخاصة به. عند التفعيل، تُنفَّذ أوامر الطرفية وتعديلات الملفات والـ sandboxing واستدعاءات أدوات MCP جميعها داخل بيئة تشغيل Codex — ويصبح Hermes الغلاف المحيط بها (قاعدة بيانات الجلسات، و slash commands، والـ gateway، ومراجعة الذاكرة والمهارات).</p>
-<p>هذه الميزة <strong>اختيارية بالكامل (opt-in)</strong>. يبقى سلوك Hermes الافتراضي دون تغيير ما لم تفعّل الخيار. ولا يوجّهك Hermes تلقائيًا أبدًا إلى بيئة التشغيل هذه.</p>
+<p>هذه الميزة <strong>اختيارية فقط (opt-in)</strong>. يبقى سلوك Hermes الافتراضي دون تغيير ما لم تفعّل الخيار، ولا يوجّهك Hermes تلقائيًا أبدًا إلى بيئة التشغيل هذه. هل تقارن بين الخيارين؟ تقارن <a href="https://hermes-agent.nousresearch.com/compare/codex" data-ext>Hermes Agent vs Codex</a> بينهما من حيث اختيار النموذج والمنصات والأسعار، مع المصادر.</p>
 <div class="theme-admonition theme-admonition-tip admonition_xJq3 alert alert--success"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="18"></x-keep></span>نصيحة</div><div class="admonitionContent_BuS1"><p>لا تستخدم OpenAI Codex؟ يضبط الأمر <code>hermes setup --portal</code> backend غير تابع لـ Codex مع Claude/Gemini وغيرها في خطوة واحدة. راجع <a href="/docs/integrations/nous-portal">Nous Portal</a>.</p></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="why">لماذا؟</h2>
 <ul>
@@ -49,9 +49,9 @@
 <li><strong><code>skill_view</code> / <code>skills_list</code></strong> — القراءة من مكتبة مهارات Hermes.</li>
 <li><strong><code>text_to_speech</code></strong> — TTS عبر المزوّد المضبوط في Hermes.</li>
 </ul>
-<p>عندما يريد النموذج إحدى هذه الأدوات، يُنشئ codex العملية الفرعية <code>hermes_tools_mcp_server</code> عبر stdio MCP، ويُوزَّع الاستدعاء عبر <code>model_tools.handle_function_call()</code> (مسار الكود نفسه في بيئة تشغيل Hermes الافتراضية)، وتُعاد النتيجة إلى codex مثل أي استجابة MCP أخرى.</p>
+<p>عندما يريد النموذج إحدى هذه الأدوات، يُنشئ codex العملية الفرعية <code>hermes_tools_mcp_server</code> عبر stdio MCP، ويُوزَّع الاستدعاء عبر <code>tools.calls.handle_function_call()</code> (مسار الكود نفسه في بيئة تشغيل Hermes الافتراضية)، وتُعاد النتيجة إلى codex مثل أي استجابة MCP أخرى.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="whats-not-available-on-this-runtime">ما لا يتوفر في بيئة التشغيل هذه</h3>
-<p>تتطلب أدوات Hermes الأربع التالية سياق AIAgent قيد التشغيل (حالة منتصف الحلقة) كي تُوزَّع، ولا يستطيع MCP callback عديم الحالة تشغيلها. عُد إلى بيئة التشغيل الافتراضية (<code>/codex-runtime auto</code>) عندما تحتاج إلى أي منها:</p>
+<p>تتطلب أدوات Hermes الأربع هذه سياق AIAgent قيد التشغيل (حالة منتصف الحلقة) كي تُوزَّع، ولا يستطيع MCP callback عديم الحالة تشغيلها. عُد إلى بيئة التشغيل الافتراضية (<code>/model --runtime auto</code>) عندما تحتاج إلى أي منها:</p>
 <ul>
 <li><strong><code>delegate_task</code></strong> — إنشاء subagents</li>
 <li><strong><code>memory</code></strong> — مخزن الذاكرة الدائمة في Hermes</li>
@@ -123,14 +123,15 @@
 <li><strong>يكتب <code>default_permissions = &quot;:workspace&quot;</code></strong> كي يسمح الـ sandbox بالكتابة داخل مساحة العمل دون طلب موافقة لكل عملية.</li>
 <li>يخبرك بما رُحِّل. ويسري التغيير في الجلسة <strong>التالية</strong> — إذ يحتفظ الوكيل المخزّن مؤقتًا حاليًا ببيئة التشغيل السابقة كي تبقى ذاكرات الـ prompt المؤقتة (prompt caches) صالحة.</li>
 </ul>
-<p>مرادفات: <code>/codex-runtime on</code>، <code>/codex-runtime off</code>، <code>/codex-runtime auto</code>.</p>
+<p>مرادفات: <code>/model --runtime on</code>، <code>/model --runtime off</code>، <code>/model --runtime auto</code>.</p>
 <p>للتحقق من الحالة الحالية دون تغيير أي شيء:</p>
 <div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="6"></x-keep></div></div>
 <p>يمكنك أيضًا ضبطه يدويًا في <code>~/.hermes/config.yaml</code>:</p>
 <div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="7"></x-keep></div></div>
 <p>إذا لم تتمكن عملية Hermes من العثور على <code>codex</code> عبر <code>PATH</code> — وهو شائع في خدمات gateway وعمال cron و Kanban أو CLI مضمَّن مع Desktop — وفشل الدور الأول برسالة <code>No such file or directory: &#x27;codex&#x27;</code>، فحدّد الملف التنفيذي لبيئة التشغيل صراحةً:</p>
 <div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="8"></x-keep></div></div>
-<p><code>model.codex_bin</code> يُستخدم في كل موضع يُنشئ فيه Hermes عملية Codex: فحص التوافر في <code>/codex-runtime</code>، واكتشاف الإضافات الأصلية أثناء الانتقال، وعملية app-server الفرعية طويلة العمر. القيمة مسار ملف تنفيذي واحد، وليست أمر shell — فلا تضع اقتباسات أو معاملات إضافية.</p>
+<p>يُستخدم <code>model.codex_bin</code> في كل موضع يُنشئ فيه Hermes عملية codex: فحص التوافر في <code>/model --runtime</code>، واكتشاف الإضافات الأصلية أثناء الانتقال، وعملية app-server الفرعية طويلة العمر.
+القيمة مسار ملف تنفيذي واحد، وليست أمر shell — فلا تضع اقتباسات أو معاملات إضافية.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="self-improvement-loop-memory--skill-nudges">حلقة التحسين الذاتي (تنبيهات الذاكرة + المهارات)</h2>
 <p>تنطلق عملية التحسين الذاتي في خلفية Hermes عند بلوغ عتبات العدّادات:</p>
 <ul>
@@ -151,13 +152,3 @@
 <li><strong>Deny</strong> → يُرفض الأمر؛ ويستمر Codex في وضع القراءة فقط.</li>
 </ul>
 <p>بالنسبة لموافقات <code>apply_patch</code> (تعديل الملفات)، يعرض Hermes ملخّصًا للتغييرات (<code>1 add, 1 update: src/new.py, src/old.py</code>) عندما يوفّر Codex البيانات عبر حدث <code>fileChange</code> المقابل.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="permission-profiles">ملفات تعريف الصلاحيات (Permission profiles)</h2>
-<p>لدى Codex ثلاثة profiles صلاحيات مدمجة:</p>
-<ul>
-<li><code>:read-only</code> — لا كتابة؛ وكل أمر shell يتطلب موافقة</li>
-<li><code>:workspace</code> — يُسمح بالكتابة داخل مساحة العمل الحالية دون طلب موافقة (الافتراضي في Hermes عند تفعيل بيئة التشغيل)</li>
-<li><code>:danger-no-sandbox</code> — بلا sandbox على الإطلاق (لا تستخدمه إلا إذا كنت تفهم عواقبه)</li>
-</ul>
-<p>يمكنك تجاوز القيمة الافتراضية في <code>~/.codex/config.toml</code> خارج الكتلة التي يديرها Hermes:</p>
-<div class="language-toml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="10"></x-keep></div></div>
-<p>(سيحافظ Hermes على تجاوزك عند إعادة الترحيل ما دام موجودًا خارج العلامتين <code># managed by hermes-agent</code> كعلامات).</p>

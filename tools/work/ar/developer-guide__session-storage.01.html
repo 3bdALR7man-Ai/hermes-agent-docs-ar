@@ -1,16 +1,48 @@
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="write-contention-handling">التعامل مع تنازع الكتابة</h2>
+<p>ما تزال عدة عمليات تفتح ملف <code>state.db</code> واحدًا: الـ gateway (كاتب الجلسات المعتمد)،
+والمتصفحات للقراءة فقط (لوحة التحكم، <code>hermes sessions list</code>)، وأوامر الصيانة،
+وكتّاب الجداول غير الخاصة بالجلسات. يتعامل حامل المخزن (<code>StoreHolder</code> في
+<code>persistence/sqlite/_holder.py</code>) في واجهة SQLite الخلفية مع تنازع الكتابة عبر:</p>
+<ul>
+<li><strong>مهلة SQLite قصيرة</strong> (1 ثانية) بدلًا من الافتراضية البالغة 30 ثانية</li>
+<li><strong>إعادة محاولة على مستوى التطبيق</strong> مع تذبذب عشوائي (20-150ms في أول 2s، ثم 250ms-1s): مدة 20s للكتابات المعتادة، و 60s لكتابات سجل المحادثة (يلغي فشلها الدور)، و 0.5s لكتابات النشاط الخاصة بالرصد فقط</li>
+<li><strong>BEGIN IMMEDIATE</strong> لإظهار تنازع القفل عند بداية المعاملة</li>
+<li><strong>نقاط تفتيش WAL دورية</strong> كل 50 عملية كتابة ناجحة (وضع PASSIVE)</li>
+</ul>
+<p>هذا يتجنّب &quot;تأثير القافلة&quot; (convoy effect) حيث يتسبب التراجع الداخلي الحتمي لـ SQLite
+في أن تُعيد جميع الكتّاب المتنافسين المحاولة على نفس الفواصل الزمنية.</p>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="4"></x-keep></div></div>
+<p>عندما يستنفد الكاتب ميزانيته، ينتهي الدور بالخطأ <code>session_persistence_failed:locked</code>، وعلى Linux تسجّل <code>persistence/sqlite/_state/lockowners.py</code> تحذير WARNING يسمّي العملية التي كانت تحتفظ بالقفل في تلك اللحظة
+(<code>PID 594094 (hermes --worktree --yolo) holds WAL write lock on state.db-shm</code>)،
+اعتمادًا على <code>/proc/locks</code> — إذ ترمّز أقفال <code>fcntl</code> الخاصة بنطاقات البايتات في SQLite نوع القفل
+في إزاحتها (<code>state.db-shm</code> البايت 120 = كتابة WAL، و121 = نقطة التحقق (checkpoint)،
+و123-127 = خانات القراءة؛ وصفحة البايت المعلّق (pending-byte) عند 1 GiB في <code>state.db</code> = حالات
+PENDING/RESERVED/SHARED في rollback-journal). لا يستطيع فحص واصفات الملفات المفتوحة التمييز بينها
+لأن كل عملية Hermes تفتح قاعدة البيانات. ابحث عن ذلك السطر في
+<code>~/.hermes/logs/errors.log</code> بجوار إخفاق <code>database is locked</code>.</p>
+<p>يُتعرَّف على تنازع الأقفال من رمز نتيجة SQLite (<code>SQLITE_BUSY</code> /
+<code>SQLITE_LOCKED</code> و<code>storage_errors.is_sqlite_lock_error</code>)، لا من نص
+الرسالة. ففي وضع rollback-journal (<code>delete</code>)، يصل فقدان القفل داخل مُنشئ جدول FTS5
+برمز <code>SQLITE_BUSY</code> والنص <code>vtable constructor failed: messages_fts</code>؛ ويُعامل معاملة <code>database is locked</code>. ينتظر فتح
+مخزن قابل للكتابة حتى <code>_WRITE_PATIENCE_S</code>؛ بينما ينتظر الفتح للقراءة فقط
+ميزانية القراءة <code>_READ_BUSY_TIMEOUT_S</code> (5 ثوانٍ) مرة واحدة. وإذا استمر القفل أطول من ذلك، تردّ لوحة التحكم
+بالرمز 503 (مشغول)، لا 500.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="common-operations">العمليات الشائعة</h2>
+<p>يصل كود التطبيق إلى المخزن عبر نقطة دخول واحدة هي <code>persistence_assembly</code>. تُرجع <code>open_persistence(scope)</code> مقبضًا (handle) مرتبطًا بمخزن profile واحد. ويحمل المقبض مستودعًا (repository) واحدًا لكل قدرة (<code>sessions</code> و<code>messages</code> و<code>lineage</code> و<code>search</code> و<code>maintenance</code> و<code>state_meta</code> وغيرها)، ولا تأخذ أي عملية وسيطًا للـ profile. توجد العقود وسجلاتها المنمَّطة (typed records) في <code>persistence/</code>؛ وتنفّذها واجهة SQLite الخلفية في <code>persistence/sqlite/</code>. أما الكود الذي يعمل على حلقة أحداث asyncio فيستخدم العرض القابل للانتظار <code>store.aio</code> (<code>await store.aio.messages.read_transcript(...)</code>)، الذي يشغّل كل استدعاء خارج الحلقة.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="initialize">التهيئة (Initialize)</h3>
 <div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="5"></x-keep></div></div>
+<p>تتشارك المقابض (handles) الخاصة بـ profile واحد واجهةً خلفية واحدة لكل عملية. ولا يمس فتح المقبض أي ملف: إذ يُفتح المخزن عند أول استخدام للمقبض، أو فورًا عبر <code>open_persistence(scope, eager=True)</code>، بحيث يُطلق المخزن الذي يتعذر فتحه خطأه المنمَّط (typed error) هناك.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="create-and-manage-sessions">إنشاء الجلسات وإدارتها</h3>
 <div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="6"></x-keep></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="store-messages">تخزين الرسائل</h3>
 <div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="7"></x-keep></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="retrieve-messages">استرجاع الرسائل</h3>
 <div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="8"></x-keep></div></div>
+<p>تحدد <code>TranscriptRead</code> و<code>ConversationRequest</code> (في الوحدة نفسها) العرض (الصفوف النشطة، أو المعروضة، أو جميعها)، والصفحة، وما إذا كان يُقرأ نسب الضغط (compression lineage) من الجذر إلى القمة.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="session-titles">عناوين الجلسات</h3>
 <div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="9"></x-keep></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="full-text-search">البحث النصي الكامل</h2>
-<p>تدعم الدالة <code>search_messages()</code> صيغة استعلام FTS5 مع تعقيم تلقائي لإدخال المستخدم.</p>
+<p>يدعم المستودع <code>search</code> عبر دالته <code>search_messages()</code> صيغة استعلام FTS5 مع تعقيم تلقائي لإدخال المستخدم.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="basic-search">بحث أساسي</h3>
 <div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="10"></x-keep></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="fts5-query-syntax">صيغة استعلام FTS5</h3>
@@ -18,14 +50,14 @@
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="filtered-search">بحث مُصفّى</h3>
 <div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="11"></x-keep></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="search-results-format">صيغة نتائج البحث</h3>
-<p>تتضمن كل نتيجة:</p>
+<p>كل نتيجة مطابقة هي سجل <code>SearchHit</code> (<code>persistence/conversation/search.py</code>) يحتوي على:</p>
 <ul>
-<li><code>id</code> و <code>session_id</code> و <code>role</code> و <code>timestamp</code></li>
-<li><code>snippet</code> — مقتطف مُولَّد من FTS5 بعلامات <code>&gt;&gt;&gt;match&lt;&lt;&lt;</code> لتحديد المطابقات</li>
-<li><code>context</code> — رسالة واحدة قبل وبعد المطابقة (يُقتَطع المحتوى إلى 200 حرف)</li>
-<li><code>source</code> و <code>model</code> و <code>session_started</code> — من الجلسة الأصل</li>
+<li><code>message_id</code>, <code>session_id</code>, <code>role</code>, <code>timestamp</code>, <code>tool_name</code></li>
+<li><code>snippet</code>: مقتطف مُولَّد من FTS5 بعلامات <code>&gt;&gt;&gt;match&lt;&lt;&lt;</code></li>
+<li><code>context</code>: الرسالة التي قبل المطابقة، والمطابقة نفسها، والرسالة التي بعدها، على هيئة سجلات <code>SearchContext</code> (يُقتطع المحتوى إلى 200 حرف)</li>
+<li><code>source</code> و<code>model</code> و<code>session_started</code>: من الجلسة الأصل</li>
 </ul>
-<p>تتعامل الدالة <code>_sanitize_fts5_query()</code> مع الحالات الخاصة:</p>
+<p>تتعامل الدالة <code>_sanitize_fts5_query()</code> في واجهة SQLite الخلفية (<code>persistence/sqlite/conversation/_store/search.py</code>) مع الحالات الخاصة:</p>
 <ul>
 <li>إزالة علامات الاقتباس غير المتطابقة والأحرف الخاصة</li>
 <li>إحاطة المصطلحات ذات الشرطات بعلامات اقتباس (<code>chat-send</code> → <code>&quot;chat-send&quot;</code>)</li>

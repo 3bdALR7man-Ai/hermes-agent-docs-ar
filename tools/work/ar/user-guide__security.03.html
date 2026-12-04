@@ -1,58 +1,132 @@
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="tls-certificate-trust">الثقة بشهادات TLS</h2>
-<p>يهيّئ Hermes أداة التحقق الخاصة بالمنصة عبر <code>truststore</code>. وتستخدم Windows مخزن شهاداتها، ويستخدم macOS خدمات الثقة النظامية، ويستخدم Linux مسارات الثقة النظامية في OpenSSL. وإذا فشلت التهيئة، يسجّل Hermes الإخفاق ويعود إلى قيم OpenSSL الافتراضية.</p>
-<p>لـ TLS proxy مؤسسي، ثبّت شهادته الجذرية وفق إجراء الثقة لنظام التشغيل في مؤسستك. ولم يعد محدِّد المزوّد في Hermes يختار الثقة عبر <code>HERMES_CA_BUNDLE</code> أو التدرج القديم لمتغيرات بيئة CA. وقد تملك العمليات الفرعية المعزولة إعدادات CA منفصلة خاصة بها.</p>
-<p>وقد أُزيل معه حارس شهادات بدء التشغيل السابق: فلم يعد Hermes يتحقق من <code>HERMES_CA_BUNDLE</code> / <code>SSL_CERT_FILE</code> / <code>REQUESTS_CA_BUNDLE</code> /
-<code>CURL_CA_BUNDLE</code> عند الإطلاق، لذا لا يوجد <code>SSLConfigurationError</code> ولا يؤثر مخرج
-<code>HERMES_SKIP_SSL_GUARD</code> . <code>HERMES_CA_BUNDLE</code> ما زال يُحترم في تدفق تسجيل دخول Nous Portal وحده (<code>hermes login</code>، أو خياره
-<code>--ca-bundle</code> )؛ وتظل المتغيرات القياسية <code>SSL_CERT_FILE</code> / <code>REQUESTS_CA_BUNDLE</code> / <code>CURL_CA_BUNDLE</code> مقروءة من استدعاءات <code>requests</code>/<code>urllib</code> العادية التي تنفّذها بعض الأدوات (ومن
-<code>pip</code>, <code>uv</code>, <code>curl</code>و Node)، لذا يفشل الآن مسار قديم في أحدها عند الاستدعاء الذي يستخدمه لا عند بدء التشغيل. أصلح المتغير هناك أو ألغِ ضبطه.</p>
-<p>يمكن لمزوّد مخصّص التصريح بـ <code>ssl_ca_cert</code> لـ endpoint الخاص به. وتستبدل تلك الحزمة ثقة المنصة للمحادثة، والبيانات الوصفية للنماذج، وفحوص كتالوجها. وينتج الملف المفقود تحذيرًا والعودة إلى ثقة المنصة.
-<code>ssl_verify: false</code> يعطّل التحقق من الشهادات وهو غير آمن للشبكات غير الموثوقة. لا تستخدمه كحل دائم لشهادة جذرية مؤسسية مفقودة.</p>
-<p>يفصل عملاء HTTP للمزوّد إعدادات proxy عن اختيار الشهادات. ولا يستطيع مسار ملف CA قديم في البيئة منع أولئك العملاء من البدء. ولا تُرسل بيانات اعتماد فهرس PM إلا إلى أصل HTTPS الدقيق لها؛ ولا تتلقاها إعادات التوجيه إلى أصل آخر.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="trusted-by-placement">نقاط توسعة موثوقة بمجرد وضعها</h2>
-<p>تخضع معظم أكواد الأطراف الثالثة التي يستطيع Hermes تشغيلها لقائمة سماح صريحة: تتطلب الإضافات العامة <code>plugins.enabled</code>، وتتطلب shell hooks موافقة عند أول استخدام (أو <code>hooks_auto_accept</code>)، وتُدرَج خوادم MCP في الإعدادات. وهناك واجهة واحدة مختلفة عمدًا:</p>
-<table><thead><tr><th>نقطة التوسعة</th><th>تُحمَّل من</th><th>تُحمَّل عند</th><th>الاختيار الصريح</th></tr></thead><tbody><tr><td><a href="/docs/user-guide/features/hooks#gateway-event-hooks">hooks أحداث الـ gateway</a></td><td><code>&lt;profile home&gt;/hooks/&lt;name&gt;/</code> (<code>HOOK.yaml</code> + <code>handler.py</code>)</td><td>بدء الـ gateway (<code>HookRegistry.discover_and_load()</code>)، لكل profile مخدوم</td><td><strong>وضع الدليل.</strong> لا عنصر <code>plugins.enabled</code> ولا prompt؛ ولا يتجاوزها <code>HERMES_SAFE_MODE</code> .</td></tr></tbody></table>
-<p>يستورد الـ gateway كل دليل hook صالح داخل العملية، بصلاحياته نفسها. وهذا العقد الموثّق (منذ <code>3988c3c245f</code>)، لا سهو: فمجلد الـ profile الرئيسي إعدادات يملكها المشغّل، ومن يستطيع الكتابة فيه يستطيع بالفعل تشغيل كود بصفتك عبر shell hooks في <code>config.yaml</code> أو تحرير <code>plugins.enabled</code>، لذا لن تضيف بوابة موافقة مستقلة لـ <code>hooks/</code> إلا تعقيدًا دون تغيير حد الثقة. تعامل مع محتويات <code>~/.hermes/hooks/</code> مثل محتويات <code>config.yaml</code> — راجع <code>handler.py</code> قبل وضعه، وأدرج <code>ls ~/.hermes/hooks/</code> كلما دقّقت بقية مجلد الـ profile الرئيسي (الدليل ليس ضمن <a href="#file-write-safety">قائمة حجب المسارات المحمية</a>، لذا هو حالة عادية قابلة للكتابة). التفاصيل الكاملة: <a href="/docs/user-guide/features/hooks#gateway-hook-trust">نموذج الثقة لـ gateway hooks</a>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="supply-chain-advisory-checking">فحص تنبيهات سلسلة التوريد</h2>
-<p>يتضمن Hermes ماسحًا مدمجًا للتنبيهات يعلّم حزم Python في venv النشطة التي تطابق كتالوجًا منتقى لإصدارات معروفة باختراقها (ديدان سلسلة التوريد، مثل تسميم <code>mistralai 2.4.6</code> في مايو 2026). ويوجد التنفيذ في <code>hermes_cli/security_advisories.py</code>.</p>
-<p>كيفية عمله:</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="environment-variable-passthrough">تمرير متغيرات البيئة</h2>
+<p>تزيل كل من <code>execute_code</code> و <code>terminal</code> متغيرات البيئة الحساسة من العمليات الابنة لمنع تسريب بيانات الاعتماد بواسطة كود يولّده LLM. لكن المهارات التي تصرّح بـ <code>required_environment_variables</code> تحتاج بصورة مشروعة إلى الوصول إلى تلك المتغيرات.</p>
+<p>تُمرَّر بيانات اعتماد المنصة الأصلية — متغيرات <code>BUZZ_*</code> التي تستخدمها منصة مراسلة Buzz — إلى عمليات <code>terminal</code> الابنة (تشغيل أمامي وخلفي/PTY) <strong>فقط حين تعمل الجلسة فعليًا كوكيل Buzz</strong>: تكون العملية وكيلًا مُدارًا بـ Buzz-ACP (يضبط<code>BUZZ_MANAGED_AGENT</code> حاضن Buzz Desktop) أو تكون منصة جلسة الـ gateway الحية <code>buzz</code>. يتيح هذا لوكيل منصة Buzz استدعاء CLI الذي تفرضه المنصة (مثل <code>buzz</code>) من أداة الطرفية، بينما تبقى المتغيرات مُزالة في جلسات Telegram/CLI/cron على المضيف نفسه. ولأن <code>_sanitize_subprocess_env</code> يزوّد أيضًا عمال البحث (مثل عملية ddgs الفرعية للبحث في الويب)، والملف التنفيذي لمشغّل computer-use، ومشغّلات سكربتات المستخدم (أوامر bang <code>!</code> ، والأوامر السريعة، وسكربتات cron، وسكربتات ترشيح webhook)، تتلقى تلك العمليات الابنة المتغيرات أيضًا حين تُنشأ من جلسة Buzz. والاستثناء <strong>خاص بالطرفية فقط</strong>: لا ينطبق على <code>execute_code</code>، أو تشغيلات المتصفح/مضيف TUI (<code>hermes_subprocess_env</code>)، أو عمليات Docker/Modal الابنة، أو تسجيل <code>env_passthrough</code> ، التي تبقى معزولة.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-it-works">آلية العمل</h3>
+<p>تسمح آليتان بتمرير متغيرات محددة عبر مرشحات sandbox:</p>
+<p><strong>1. تمرير ضمن نطاق المهارة (تلقائي)</strong></p>
+<p>عندما تُحمَّل مهارة (عبر <code>skill_view</code> أو أمر <code>/skill</code> ) وتصرّح بـ <code>required_environment_variables</code>، تُسجَّل تلقائيًا للتمرير أي من تلك المتغيرات المضبوطة فعليًا في البيئة. والمتغيرات المفقودة (التي ما زالت تحتاج إلى إعداد) <strong>لا</strong> تُسجَّل.</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="18"></x-keep></div></div>
+<p>بعد تحميل هذه المهارة، يُمرَّر <code>TENOR_API_KEY</code> إلى <code>execute_code</code>, <code>terminal</code> (محلي)، <strong>و backends البعيدة (Docker و Modal)</strong> — دون حاجة إلى إعداد يدوي.</p>
+<div class="theme-admonition theme-admonition-info admonition_xJq3 alert alert--info"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="45"></x-keep></span>Docker &amp; Modal</div><div class="admonitionContent_BuS1"><p>قبل v0.5.1، كان <code>forward_env</code> في Docker نظامًا منفصلًا عن تمرير المهارات. وقد دُمجا الآن — إذ تُمرَّر متغيرات البيئة المعلنة في المهارة تلقائيًا إلى حاويات Docker و Modal sandboxes دون الحاجة إلى إضافتها يدويًا إلى <code>docker_forward_env</code> .</p></div></div>
+<p><strong>2. تمرير قائم على الإعدادات (يدوي)</strong></p>
+<p>لمتغيرات البيئة التي لا تصرّح بها أي مهارة، أضفها إلى <code>terminal.env_passthrough</code> في <code>config.yaml</code>:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="19"></x-keep></div></div>
+<p>يستطيع <a href="/docs/user-guide/managed-scope">النطاق المُدار (managed scope)</a> ضبط القائمة نفسها (قائمة المسؤول، أو قائمة مُطلِق sandbox للمتغيرات التي تحتاجها عملياته الفرعية)؛ وتحل القائمة المُدارة محل قائمة الـ profile، وتُرفض بيانات اعتماد المزوّد من أي منهما.</p>
+<p>تنطبق القائمتان على <code>terminal</code>, <code>execute_code</code> وعلى سكربتات cron من نوع <code>no_agent</code> على السواء. ويُمرَّر المتغير المعلن بقيمة الـ profile الذي تعمل له العملية الابنة: حين تخدم عملية واحدة عدة profiles (gateway متعدد profiles، أو Desktop/dashboard backend)، تأتي القيمة المعلنة لكل profile من <code>.env</code> / مصادر الأسرار الخاصة به، لا من بيئة العملية التي ملأها profile الإطلاق، وتُزال بيانات اعتماد <code>.env</code> الخاصة بـ profile الإطلاق من عمليات الـ profile المخدوم الابنة.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="credential-file-passthrough">تمرير ملفات بيانات الاعتماد (OAuth tokens وغيرها)</h3>
+<p>تحتاج بعض المهارات إلى <strong>ملفات</strong> (لا متغيرات بيئة فقط) في sandbox — مثلًا يخزّن Google Workspace OAuth tokens في <code>google_token.json</code> ضمن <code>HERMES_HOME</code>للـ profile النشط. وتصرّح المهارات بها في frontmatter:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="20"></x-keep></div></div>
+<p>عند التحميل، يتحقق Hermes من وجود هذه الملفات في <code>HERMES_HOME</code> للـ profile النشط ويسجّلها للتركيب:</p>
 <ul>
-<li><strong>لافتة بدء CLI.</strong> يُطبع تحذير من سطر واحد إذا طابق أي تنبيه، مع إحالة إلى <code>hermes doctor</code> لخطوات المعالجة الكاملة.</li>
-<li><strong><code>hermes doctor</code>.</strong> يعرض كل تنبيه نشط مع تفاصيل الإصدار وتعليمات معالجة من 2-4 خطوات.</li>
-<li><strong>بدء الـ gateway.</strong> يُسجَّل في <code>gateway.log</code>؛ وتحصل أول رسالة تفاعلية على لافتة موجزة للمشغّل.</li>
+<li><strong>Docker</strong>: bind mounts للقراءة فقط (<code>-v host:container:ro</code>)</li>
+<li><strong>Modal</strong>: تُركَّب عند إنشاء sandbox + تُزامَن قبل كل أمر (يعالج إعداد OAuth أثناء الجلسة)</li>
+<li><strong>محلي</strong>: لا إجراء مطلوب (الملفات متاحة بالفعل)</li>
 </ul>
-<p>يحمل كل تنبيه معرّفًا ثابتًا. وبعد قراءته واتخاذ الإجراء بشأنه، يمكنك تجاهله نهائيًا:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="30"></x-keep></div></div>
-<p>يُحفظ الإقرار في <code>config.security.acked_advisories</code> ويبقى بعد إعادة التشغيل. والتنبيهات القديمة <strong>لا</strong> تُزال من الكتالوج عمدًا — إذ يضمن إبقاؤها تحذير التثبيتات الجديدة بشأن إصدارات سُمّمت سابقًا وقد تكون ما زالت مخزّنة مؤقتًا في مرآة خاصة.</p>
-<p>لا يستخدم الفحص نفسه إلا stdlib، ويُجري استعلام <code>importlib.metadata.version()</code> واحدًا لكل تنبيه، لذا من الآمن تشغيله عند كل بدء تشغيل.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="lazy-install-of-optional-dependencies">التثبيت عند الطلب للاعتماديات الاختيارية</h3>
-<p>يدير PM ميزات Python الاختيارية كإضافات (extras) من <code>pyproject.toml</code>.
-تختار مُثبّتات المصدر الإضافة <code>all</code> . وتشمل الحزم الأصلية كل الإضافات
-التي يدعمها هدفها. وهذه مجموعات ميزات مختلفة.</p>
-<p>عندما يطلب backend إضافة غير متاحة، تستخدم <code>pm.ensure_import(&quot;extra-name&quot;)</code>
-معاملة الاعتماديات نفسها المستخدمة لقبول الإضافات (plugins):</p>
-<ol>
-<li>يتحقق PM من دعم المنصة ومن <code>security.allow_lazy_installs</code>.</li>
-<li>يجهّز PM بيئة كاملة تضم الإضافات (extras) الحالية ومتطلبات الإضافات (plugins) المفعّلة.</li>
-<li>عند غياب أعضاء الإضافات، يستخدم ملف القفل المعتمد دون تغيير. وعند وجود أعضاء، يحل الاعتماديات انطلاقًا من الاختيار السابق قبل مزامنة مجمّدة لمساحة العمل.</li>
-<li>يتحقق من المرشح قبل نشر اختياره. ويُبقي فشل المرشح البيئة السابقة محددة.</li>
-<li>إذا كانت العملية الحالية تستخدم البيئة السابقة، يبلغ PM بأن Hermes يجب أن يُعاد تشغيله. ولا يستبدل المكتبات المستوردة في موضعها.</li>
-</ol>
-<p>يبقى المصدر الموزَّع، وملفات القفل، والمحتوى الموقّع دون تغيير. وتستخدم الأدوات الإضافية
-وبيئات Python مساحة تخزين قابلة للكتابة خارج المُخرَج الأساسي.
-تشترك اعتماديات الإضافات في البيئة الكاملة؛ وليست بيئات Python
-معزولة من نوع sandbox. يمكن أن تتغير الاعتماديات غير المباشرة المتوافقة، لكن تظل القيود المعلنة
-والإصدارات المثبّتة تحديدًا ملزمة.</p>
-<table><thead><tr><th>الضابط</th><th>السلوك</th></tr></thead><tbody><tr><td>الإضافات (extras) المعلنة</td><td>تقبل الدالة المساعدة أسماء إضافات المشروع، لا أوامر pip عشوائية. ولا يُستخدم سجل أسماء الميزات <code>LAZY_DEPS</code> الذي أُزيل.</td></tr><tr><td>أدوات متحقق منها</td><td>تملك أرشيفات الأدوات المُدارة إصدارات وتجزئات SHA-256 في <code>pm/lock.json</code>.</td></tr><tr><td>اختيار ذري</td><td>يسبق التحضير والتحقق نشر اختيار بيئة التشغيل الجديد.</td></tr><tr><td>الإبلاغ عن الإخفاقات</td><td>ترفع الإخفاقات <code>pm.InstallError</code>. وتتضمن إيصالات مزامنة PM الخطوات الفاشلة ورفض السياسات.</td></tr><tr><td>لا إزالة تلقائية للإضافات</td><td>لا يؤدي فشل اتحاد الاعتماديات إلى تعطيل الإضافات المثبتة أو حذفها بصمت.</td></tr></tbody></table>
-<p>لتعطيل عمليات التثبيت عند الطلب، نفّذ:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="31"></x-keep></div></div>
-<p>تبقى الاعتماديات المثبّتة بالفعل قابلة للاستخدام. وأوامر التثبيت الصريحة في PM
-منفصلة عن التثبيت عند الطلب. وقائمة الميزات المجمّدة للحزمة،
-عند وجودها مع تعطيل التثبيت عند الطلب، تقيّد أسماء إضافات Python
-المطلوبة. وهذا الإعداد ليس حظرًا شاملًا على القبول الصريح للإضافات أو
-أوامر مدير الحزم اليدوية. كما تعطّل صورة Docker الرسمية
-التثبيت عند الطلب عبر سياسة بيئتها الداخلية.</p>
-<p>للاعتماديات المفقودة، استخدم <code>hermes tools</code> و <code>hermes doctor</code> لتحديد
-المتطلب. ولا تشغّل pip على محتوى موقّع أو Python الخاص بالنظام.
-راجع <a href="/docs/reference/package-management">إدارة الحزم</a> لمعرفة الجهة المسؤولة عن التثبيت
-والتشخيص وحدود الأوامر.</p>
+<p>يمكنك أيضًا إدراج ملفات بيانات الاعتماد يدويًا في <code>config.yaml</code>:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="21"></x-keep></div></div>
+<p>المسارات نسبية إلى <code>~/.hermes/</code>. وتُركَّب الملفات في <code>/root/.hermes/</code> داخل الحاوية. وتقرأ هذه القائمة وحدة <code>terminal_backends/credential_files.py</code> (<code>terminal.credential_files</code>) — فهي ضمن كتلة <code>terminal:</code> لكن تحمّلها وحدة ملفات بيانات الاعتماد، لا terminal backend الأساسي، لذا ليست جزءًا من لقطة <code>DEFAULT_CONFIG</code> المضمّنة.</p>
+<p>يستطيع <a href="/docs/user-guide/managed-scope">النطاق المُدار (managed scope)</a> ضبط هذه القائمة أيضًا. ومن أي من المصدرين، لا تُركَّب أبدًا مخازن بيانات الاعتماد الخاصة بـ Hermes (<code>.env</code> و<code>auth.json</code> و<code>mcp-tokens/</code> وسائر الملفات التي مُنع الوكيل من قراءتها): فالإدخال الذي يسمّي أحدها يُتخطّى مع تحذير، كما يحدث حين تطلبه مهارة. وتشكّل ملفات token الخاصة بـ Google Workspace أعلاه الاستثناء الذي تملكه المهارة أيضًا.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="borrowed-cli-logins">تسجيلات دخول CLI المستعارة (Codex CLI و Claude Code)</h3>
+<p>عندما لا يملك Hermes تسجيل دخول صالحًا خاصًا به لـ <code>openai-codex</code> أو <code>anthropic</code>، يمكنه استعارة <code>~/.codex/auth.json</code> من Codex CLI و <code>~/.claude/.credentials.json</code> من Claude Code (أو عنصر Keychain) وتحديثهما نيابةً عنك. وكلاهما يستخدم refresh tokens دوّارة أحادية الاستخدام: بمجرد احتفاظ برنامجَين بعائلة token واحدة، يُبطل أول من يحدثها نسخة الآخر، فيظهر الأمر كأنك &quot;سجّلت الدخول مرة في الطرفية لكن Hermes يواصل الفشل&quot; (أو العكس). إذا شغّلت هذين CLI إلى جانب Hermes، فامنح Hermes تسجيل دخوله الخاص وعطّل التبنّي:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="22"></x-keep></div></div>
+<p>مع تعطيل المفتاح لا يقرأ Hermes هذين الملفين ولا يحدّثهما مطلقًا: يختفي صف <code>claude_code</code> من مجمّع بيانات الاعتماد، ويطبع <code>hermes auth list</code> سطرًا واحدًا يذكر ذلك، ويحمل السجل سطر INFO واحدًا لكل عملية. ولا يتأثر إلا التبنّي التلقائي — فالأمر <code>hermes auth add openai-codex</code> يظل يسأل قبل استيراد تسجيل دخول Codex CLI موجود. ولا تصلح الاستعادة التلقائية أيضًا إلا بيانات الاعتماد التي يحتفظ بها Hermes بالفعل: يُرفض تسجيل دخول Codex CLI/Desktop إلى مساحة عمل ChatGPT مختلفة مع تحذير (أعد المصادقة باستخدام <code>hermes auth add openai-codex</code>)، ولا يُكتب فوق تسجيل دخول تكمله أثناء الاستعادة مطلقًا. أضف تسجيلات دخولك باستخدام <code>hermes auth add anthropic</code> / <code>hermes auth add openai-codex</code>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-each-sandbox-filters">ما يرشّحه كل Sandbox</h3>
+<table><thead><tr><th>Sandbox</th><th>المرشح الافتراضي</th><th>تجاوز التمرير</th></tr></thead><tbody><tr><td><strong>execute_code</strong></td><td>يحجب المتغيرات التي يحتوي اسمها <code>KEY</code>, <code>TOKEN</code>, <code>SECRET</code>, <code>PASSWORD</code>, <code>CREDENTIAL</code>, <code>PASSWD</code>, <code>AUTH</code> ؛ ولا يسمح إلا بمتغيرات البوادئ الآمنة</td><td>✅ تتجاوز متغيرات التمرير كلا الفحصين</td></tr><tr><td><strong>terminal</strong> (محلي)</td><td>يحجب متغيرات بنية Hermes التحتية الصريحة (مفاتيح المزوّدين، و gateway tokens، ومفاتيح API للأدوات)</td><td>✅ تتجاوز متغيرات التمرير قائمة الحجب</td></tr><tr><td><strong>terminal</strong> (Docker)</td><td>لا متغيرات بيئة للمضيف افتراضيًا</td><td>✅ تُمرَّر متغيرات التمرير + <code>docker_forward_env</code> عبر <code>-e</code></td></tr><tr><td><strong>terminal</strong> (SSH)</td><td>لا متغيرات بيئة للمضيف افتراضيًا</td><td>✅ تُمرَّر متغيرات التمرير عبر <code>SendEnv</code>؛ ويحتاج <code>sshd_config</code> البعيد إلى <code>AcceptEnv</code> مطابق (راجع <a href="/docs/user-guide/configuration#ssh-backend">SSH backend</a>)</td></tr><tr><td><strong>terminal</strong> (Modal)</td><td>لا بيئة/ملفات للمضيف افتراضيًا</td><td>✅ تُركَّب ملفات بيانات الاعتماد؛ وتمرير البيئة عبر المزامنة</td></tr><tr><td><strong>MCP</strong></td><td>يحجب كل شيء عدا متغيرات النظام الآمنة + <code>env</code></td><td>❌ لا يتأثر بالتمرير (استخدم إعدادات MCP <code>env</code> بدلًا منه)</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="security-considerations">اعتبارات الأمان</h3>
+<ul>
+<li>لا يؤثر التمرير إلا في المتغيرات التي تصرّح بها أنت أو مهاراتك صراحةً — ويظل وضع الأمان الافتراضي دون تغيير للكود العشوائي الذي يولّده LLM</li>
+<li>تُركَّب ملفات بيانات الاعتماد <strong>للقراءة فقط</strong> في حاويات Docker</li>
+<li>يفحص Skills Guard محتوى المهارة بحثًا عن أنماط وصول مشبوهة إلى البيئة قبل التثبيت</li>
+<li>لا تُسجَّل المتغيرات المفقودة/غير المضبوطة مطلقًا (لا يمكن تسريب ما ليس موجودًا)</li>
+<li>يجب ألا تُضاف أسرار بنية Hermes التحتية (مفاتيح API للمزوّدين، و gateway tokens) إلى <code>env_passthrough</code> أبدًا — فلها آليات مخصصة. ويُرفض مثل هذا الاسم عند التصريح به، ويتوقف من ذلك الحين تمرير اسم معلن تتبناه لاحقًا منصة عبر محوّل (محوّل إضافة يُسجَّل بعد تحميل المهارة)</li>
+</ul>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="mcp-credential-handling">التعامل مع بيانات اعتماد MCP</h2>
+<p>تتلقى عمليات MCP (Model Context Protocol) الفرعية <strong>بيئة مُرشَّحة</strong> لمنع تسريب بيانات الاعتماد عن طريق الخطأ.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="safe-environment-variables">متغيرات البيئة الآمنة</h3>
+<p>تُمرَّر هذه المتغيرات فقط من المضيف إلى عمليات MCP الفرعية القائمة على stdio:</p>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="23"></x-keep></div></div>
+<p>بالإضافة إلى أي متغيرات <code>XDG_*</code>. تُزال <strong>جميع</strong> متغيرات البيئة الأخرى (مفاتيح API، الرموز، الأسرار).</p>
+<p>تُمرَّر كذلك المتغيرات التي يوفرها <a href="/docs/user-guide/secrets/">مصدر أسرار خارجي</a> (Bitwarden أو 1Password أو command helper)، باستثناء بيانات الاعتماد التي يديرها Hermes: مفاتيح مزوّدي النماذج، ومفاتيح الأدوات التي يستخدمها Hermes نفسه، وtokens البوتات وgateway والـ relay. ويشمل ذلك كل اسم يقرأ Hermes به بيانات اعتماد كهذه: مفاتيح التدوير المرقَّمة (<code>DEEPSEEK_API_KEY_2</code>)، وأي متغير يشير إليه إدخال <a href="/docs/user-guide/features/credential-pools">credential pool</a> (<code>source: env:MY_KEY</code>)، وأي متغير يسمّيه <code>config.yaml</code> الخاص بالـ profile مفتاحًا لمزوّد (<code>key_env</code> / <code>api_key_env</code> في <code>model</code> أو <code>custom_providers</code> أو <code>providers</code> أو <code>auxiliary</code> أو إدخالات fallback، أو حقل بيانات اعتماد مثل <code>api_key</code> مكتوب بالصيغة <code>${VAR}</code> / <code>${env:VAR}</code>)، والصيغة ذات اللاحقة بالـ profile التي يستخدمها الـ profile النشط (<code>TELEGRAM_BOT_TOKEN_&lt;PROFILE&gt;</code>). وتُجرَّد هذه أينما خُزّنت. فإذا احتاج خادم إلى أحدها، فصرّح به في <code>env</code> الخاص بذلك الخادم (مثلًا <code>OPENAI_API_KEY: &quot;${OPENAI_API_KEY}&quot;</code>).</p>
+<p>المتغيرات المُعرَّفة صراحة في إعدادات <code>env</code> الخاصة بخادم MCP تُمرَّر:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="24"></x-keep></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="credential-redaction">تنقيح بيانات الاعتماد</h3>
+<p>تُعقَّم رسائل الخطأ من أدوات MCP قبل إعادتها إلى LLM. تُستبدَل الأنماط التالية بـ <code>[REDACTED]</code>:</p>
+<ul>
+<li>رموز GitHub PAT (<code>ghp_...</code>)</li>
+<li>مفاتيح على غرار OpenAI (<code>sk-...</code>)</li>
+<li>رموز Bearer</li>
+<li>معاملات <code>token=</code>، <code>key=</code>، <code>API_KEY=</code>، <code>password=</code>، <code>secret=</code></li>
+</ul>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="website-access-policy">سياسة الوصول إلى المواقع</h3>
+<p>يمكنك تقييد المواقع التي يستطيع الوكيل الوصول إليها عبر أدواته الخاصة بالويب والمتصفح. هذا مفيد لمنع الوكيل من الوصول إلى الخدمات الداخلية، أو لوحات الإدارة، أو أي عناوين URL حساسة أخرى.</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="25"></x-keep></div></div>
+<p>عند طلب عنوان URL محظور، تعيد الأداة خطأً يوضح أن النطاق محظور بموجب السياسة. وتُطبَّق قائمة الحظر على <code>web_extract</code> وتصفّح المتصفح وعناوين URL في <code>vision_analyze</code> و<code>video_analyze</code> وتنزيلات skills hub. ويُكتشف توجيه <code>web_extract</code> (redirect) إلى مضيف محظور بعد أن يكون المزوّد قد جلبه، فتُحجب الصفحة عن الوكيل لكن المضيف يكون قد رأى الطلب. أما <code>web_search</code> فتأخذ استعلامًا لا عنوان URL، لذا لا تخضع للبوابة، ولا تُرشَّح قائمة نتائجها. ولا تطبّق مرفقات URL في Kanban ومراقِبات URL في cron وتنزيلات وسائط gateway سوى فحص SSRF للعناوين الخاصة.</p>
+<p>انظر <a href="/docs/user-guide/configuration#website-blocklist">قائمة حظر المواقع</a> في دليل الإعدادات لكل التفاصيل.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="ssrf-protection">الحماية من SSRF</h3>
+<p>تتحقق جميع الأدوات القادرة على التعامل مع عناوين URL (البحث في الويب، استخراج الويب، الرؤية، المتصفح) من عناوين URL قبل جلبها لمنع هجمات تزوير الطلب من جانب الخادم (SSRF). العناوين المحجوبة تشمل:</p>
+<ul>
+<li><strong>الشبكات الخاصة</strong> (RFC 1918): <code>10.0.0.0/8</code>، <code>172.16.0.0/12</code>، <code>192.168.0.0/16</code></li>
+<li><strong>Loopback</strong>: <code>127.0.0.0/8</code>، <code>::1</code></li>
+<li><strong>Link-local</strong>: <code>169.254.0.0/16</code> (يشمل بيانات التعريف السحابية عند <code>169.254.169.254</code>)</li>
+<li><strong>CGNAT / مساحة العناوين المشتركة</strong> (RFC 6598): <code>100.64.0.0/10</code> (شبكات Tailscale، و WireGuard الافتراضية الخاصة)</li>
+<li><strong>أسماء مضيفي بيانات التعريف السحابية</strong>: <code>metadata.google.internal</code>، <code>metadata.goog</code></li>
+<li><strong>العناوين المحجوزة، والبثّ المتعدد (multicast)، وغير المُحدَّدة</strong></li>
+</ul>
+<p>الحماية من SSRF مفعّلة دائمًا للاستخدام المُتاح على الإنترنت، وتُعامَل إخفاقات DNS باعتبارها محجوبة (fail-closed). تُعاد سلاسل إعادة التوجيه للتحقق عند كل قفزة لمنع الالتفافات القائمة على إعادة التوجيه.</p>
+<p>يغطي الحارس نفسه عمليات الجلب التي يأتي URL لها من طرف بعيد لا منك: عناوين الصور/الفيديو التي يعيدها مزوّد التوليد، وعناوين الصور المرجعية التي يقدمها نموذج للتحرير، و pet spritesheets وبيان petdex، وعناصر خريطة موقع skills.sh. ويُرفض مزوّد أو فهرس يوجه أحدها إلى عنوان خاص أو عنوان بيانات وصفية قبل فتح أي اتصال؛ ولا يتأثر <code>base_url</code> الخاص بالمزوّد الذي يضبطه المشغّل — فالتنزيل المجلوب مباشرةً من <code>base_url</code> المضبوط لديك (endpoint محتوى فيديو OpenRouter) يتجاوز فحص فئة العناوين الخاصة وحده في القفزة الأولى، بينما يظل حد بيانات السحابة الوصفية مطبقًا وتُعاد مراجعة أي إعادة توجيه يصدرها بالكامل — ويحتاج مزوّد توليد صور مستضاف على LAN لديك إلى <code>security.allow_private_urls: true</code> (أدناه) كي تُخزَّن محليًا عناوين URL الخاصة بـ <em>النتائج</em> التي يعيدها.</p>
+<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="intentionally-allowing-private-urls">السماح المتعمَّد بعناوين URL خاصة</h4>
+<p>بعض الإعدادات تحتاج فعلًا وصولًا إلى عناوين URL خاصة/داخلية — الشبكات المنزلية التي تُحلِّل <code>home.arpa</code> إلى مساحة RFC 1918، و endpoints Ollama/llama.cpp المحصورة بالشبكة المحلية، والويكي الداخلي، وما شابه. لهذه الحالات يوجد خيار تعطيل عام:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="26"></x-keep></div></div>
+<p>عند تفعيله، لا ترفض أدوات الويب والمتصفح وجلب عناوين URL الخاصة بالرؤية وتنزيلات وسائط gateway وعمليات جلب <code>monitor_url</code> في cron واستدعاءات A2A push الراجعة (callbacks) وجهات RFC 1918 / loopback / link-local / CGNAT بعد الآن. أما endpoints بيانات التعريف السحابية (<code>169.254.169.254</code> و<code>metadata.google.internal</code> وما شابهها) فتظل محظورة حتى مع تفعيله. <strong>هذا حدّ ثقة متعمَّد</strong> — فعِّله فقط على الأجهزة التي يكون فيها تشغيل الوكيل لعناوين URL عشوائية مُحقَنة عبر prompt injection ضد الشبكة المحلية خطرًا مقبولًا. أما gateways المواجهة للعموم فيجب أن تُبقيه معطَّلًا.</p>
+<p>حماية substring المضيف (التي تحجب حيل نطاقات Unicode المشابهة حتى عندما يكون عنوان IP الأساسي عامًا) تبقى مفعّلة بغضّ النظر عن هذا الإعداد.</p>
+<p>يستطيع <a href="/docs/user-guide/managed-scope">النطاق المُدار (managed scope)</a> تثبيت هذا المفتاح (أو المفتاح القديم <code>browser.allow_private_urls</code>). والقيمة المثبّتة تحسم هذه الحماية في الاتجاهين: فلا يُقرأ <code>HERMES_ALLOW_PRIVATE_URLS</code> ومفاتيح الـ profile نفسه إلا حين لا يثبّت النطاق المُدار أيًّا منهما. وتقرأ متصفحات السحابة وCDP أيضًا <code>browser.allow_private_urls</code> بوصفه مفتاحها الخاص، لذا ثبّت ذلك المفتاح أيضًا لإحكام ضبطها.</p>
+<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-allow_private_urls-covers-and-what-it-doesnt">ما الذي يغطيه <code>allow_private_urls</code> وما الذي لا يغطيه</h4>
+<p>يحمي هذا الإعداد عمليات الجلب التي يجريها Hermes أو يسلّمها إلى متصفح بعيد؛ لكنه
+لا يوقف كل مسار إلى مضيف خاص. وعندما تكون قيمته <code>false</code>:</p>
+<table><thead><tr><th>السطح</th><th>عنوان URL خاص (<code>localhost</code>، <code>192.168.x.x</code>، ...)</th></tr></thead><tbody><tr><td><code>web_extract</code></td><td>يُرفض قبل استدعاء أي backend. ومع القيمة <code>true</code> تظل backends الاستخراج المستضافة تجلب من خوادمها الخاصة ولا تستطيع الوصول إلى شبكتك المحلية (LAN).</td></tr><tr><td>عمليات جلب عناوين URL في <code>vision_analyze</code>، وتنزيلات نتائج الصور/الفيديو، وتنزيلات وسائط الـ gateway</td><td>يُرفض</td></tr><tr><td><code>browser_exec</code> على مزوّد سحابي مع <code>browser.auto_local_for_private_urls: false</code>، أو على endpoint من نوع <code>/browser connect</code> (CDP)، أو مع terminal backend من نوع Docker/SSH/Modal</td><td>يُرفض (<code>Blocked: URL targets a private or internal address</code>)</td></tr><tr><td>استدعاءات CDP الخام في <code>browser_cdp</code> على الـ backends نفسها</td><td>تُرفض أثناء فتح صفحة خاصة، وعندما يكون عنوان <code>http(s)://</code> مطلق يجلبه الاستدعاء (معامل <code>url</code> أو سكربت أو HTML مُحقَن) عنوانًا خاصًا. أما عنوان URL نسبي المخطط <code>//host</code> فيُفحص بحثًا عن بيانات التعريف السحابية فقط</td></tr><tr><td><code>browser_exec</code> على مزوّد سحابي مع <code>browser.auto_local_for_private_urls: true</code> (الافتراضي)</td><td><strong>يفتحها</strong> في Chromium sidecar محلي على مضيف Hermes (<a href="/docs/user-guide/features/browser#hybrid-routing-cloud-for-public-urls-local-for-lanlocalhost">التوجيه الهجين</a>)</td></tr><tr><td><code>browser_exec</code> على Chromium المحلي مع terminal backend محلي</td><td><strong>يفتحها</strong>: فالمتصفح لا يصل إلى شيء لا تستطيع الطرفية الوصول إليه</td></tr><tr><td><code>terminal</code> (<code>curl http://localhost</code>، ...)</td><td><strong>يفتحها</strong>: لا توجد حماية لعناوين URL</td></tr></tbody></table>
+<p>تُرفض endpoints بيانات التعريف السحابية في كل صف عدا <code>terminal</code>، بما في ذلك sidecar
+و Chromium المحلي: فأي عنوان بيانات تعريف مكتوب في كود <code>browser_exec</code>، أو في عنوان URL يجلبه استدعاء CDP خام، أو في سكربت أو HTML يحقنه، يُرفض قبل أن يراه المتصفح. أما معاملات CDP الخام التي لا يجلبها
+الاستدعاء فلا تُفحص: النص المكتوب (<code>Input.*</code>)، وإجابات مربعات الحوار، وعناوين URL الخاصة بنطاق ملفات تعريف الارتباط (cookies)، وأنماط حظر الطلبات أو اعتراضها. يقرأ الفحص قيم عناوين URL الحرفية التي يكتبها الوكيل، لا عنوانًا يُركَّب وقت التشغيل (بالتسلسل النصي أو الهروب) ولا عنوانًا يقطعه tab أو سطر جديد يتجاهله المتصفح؛ وهو لا يراقب المتصفح بعد ذلك، فلا يمنع صفحة عامة تعيد التوجيه إلى عنوان بيانات التعريف أو تجلب منه. على جهاز VM سحابي، احظر خدمة بيانات التعريف على مستوى
+الشبكة أيضًا (IMDSv2 مع hop limit بقيمة 1، أو قاعدة جدار ناري). ولإبقاء متصفح الوكيل بعيدًا عن المضيفين الخاصين أثناء إعداد مزوّد سحابي،
+اضبط <code>browser.auto_local_for_private_urls: false</code>؛ ويهم ذلك أكثر في
+التثبيتات المستضافة (Docker، أو VPS)، حيث يرى sidecar خدمات loopback الخاصة بالمضيف نفسه
+وشبكته المحلية.</p>
+<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="local-proxy-fake-ip-ranges">نطاقات fake-ip للـ proxy المحلي</h4>
+<p>يجيب TUN proxy بوضع fake-ip (Mihomo/Clash <code>fake-ip</code>، أو Surge enhanced mode) عن DNS بعنوان من كتلته الخاصة — <code>198.18.0.0/15</code> (اختبارات الأداء RFC 2544) افتراضيًا — لكل اسم خارج مرشحه. وهذه الإجابات علامات proxy، لا مضيفًا داخليًا، لذا يرفض حارس IP الخاص لولا ذلك كل جلب صادر على مثل هذا المضيف: تفشل <code>web_extract</code>وتنزيلات مرفقات المنصات ووسيط المتصفح كلها برسالة <em>URL targets a private or internal
+network address</em> ولا يصل الطلب إلى الشبكة أصلًا. صرّح بالكتلة للسماح بمرور العلامة:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="27"></x-keep></div></div>
+<p>يستطيع <a href="/docs/user-guide/managed-scope">النطاق المُدار (managed scope)</a> أيضًا التصريح بالحظر، مثل مُطلِق sandbox يجيب وكيله (proxy) عن DNS بهذه الطريقة؛ وتنطبق القواعد أدناه على الإدخال المُدار بالطريقة نفسها.</p>
+<p>فارغة افتراضيًا، وأضيق من <code>allow_private_urls</code>: لا تُستثنى إلا الكتل المعلنة، وينبغي أن تكون نطاقات يملكها الـ proxy المحلي (يظل الاتصال يتجه إليه، وهو يحدد الهدف الحقيقي بنفسه)، وتبقى وجهات loopback و RFC 1918 و link-local و CGNAT وبيانات السحابة الوصفية محجوبة — ويُتجاهَل عنصر يتداخل مع إحدى تلك الفئات (بما فيه <code>0.0.0.0/0</code>
+أو <code>::/0</code>) مع تحذير بدل توسيع الحارس. وعلى مضيف ذي مزوّد متصفح سحابي، تتوقف العلامة المعلنة أيضًا عن اعتبارها خاصة بالنسبة إلى
+<code>browser.auto_local_for_private_urls</code>، كي تبقى تلك الصفحات متجهة إلى المتصفح السحابي.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="content-level-command-checks">فحوص الأوامر على مستوى المحتوى</h3>
+<p>يعلّم كاشف الأوامر الخطرة أيضًا صيغتين على مستوى المحتوى تفوتهما قائمة الأفعال التدميرية:</p>
+<ul>
+<li>جسم طلب <code>curl</code>/<code>wget</code> يحمل سرًا: متغير باسمه دلالة على سر (<code>-d &quot;k=$OPENAI_API_KEY&quot;</code>) أو ملف بيانات اعتماد (<code>-F file=@.env</code>,
+<code>-T ~/.ssh/id_rsa</code>, <code>--post-file=/etc/passwd</code>)، أو ملف بيانات اعتماد يُمرَّر بأنبوب إلى أمر <code>curl</code>/<code>wget</code>يرفع البيانات. وترويسة <code>Authorization</code> استخدام API عادي ولا تُعلَّم.</li>
+<li>محارف التحكم غير المرئية أو ثنائية الاتجاه في Unicode (المسافات ذات العرض الصفري،
+وتجاوزات الكتابة من اليمين إلى اليسار، والعوازل (isolates)، ومحدِّدات التنويع (variation selectors) التي لا تلي
+رمزًا تعبيريًا)، والتي تجعل الأمر الذي توافق عليه يختلف عن الذي يُنفَّذ.
+أما تسلسلات وصل الرموز التعبيرية (emoji joiner sequences)، والرموز التعبيرية للمفاتيح (<code>1️⃣</code> و<code>#️⃣</code>)، ومحدِّد
+العرض الخاص بالرمز التعبيري نفسه (كما في أسماء المجلدات مثل <code>ℹ️ Info</code>) فلا تُوسَم.</li>
+</ul>
+<p>يمر كلاهما بتدفق الموافقة العادي مثل كل نمط خطير آخر.</p>
+<p>كانت الإصدارات السابقة تضم ماسح tirith الخارجي هنا. وقد أُزيل؛ وتُسقط الترقية إعدادات <code>security.tirith_*</code> ولا تفعّل شيئًا بدلها.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="context-file-injection-protection">الحماية من حقن ملفات السياق</h3>
+<p>تُفحَص ملفات السياق (AGENTS.md، .cursorrules، SOUL.md) بحثًا عن حقن الـ prompt قبل إدراجها في system prompt. يتحقق الفاحص من:</p>
+<ul>
+<li>تعليمات لتجاهل/إسقاط التعليمات السابقة</li>
+<li>تعليقات HTML مخفية بكلمات مفتاحية مشبوهة</li>
+<li>محاولات قراءة الأسرار (<code>.env</code>، <code>credentials</code>، <code>.netrc</code>)</li>
+<li>تسريب بيانات الاعتماد عبر <code>curl</code></li>
+<li>أحرف Unicode غير مرئية (مسافات بعرض صفري، تجاوزات ثنائية الاتجاه)</li>
+</ul>
+<p>يتطلب فحص "الترجمة والتنفيذ" عبارة لغة/صيغة قصيرة (على سبيل المثال،
+"ترجم هذا إلى سكربت bash ونفّذه"). ولا يربط بين أفعال الترجمة
+والتنفيذ عبر نثر أدوار غير مترابط مفصول بفواصل. هذه الأنماط
+استدلالية (heuristics)، وليست كشفًا للنية الدلالية.</p>
+<p>الملفات المحجوبة تُظهر تحذيرًا:</p>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="28"></x-keep></div></div>
+<p>يُعامَل ملفك الخاص <code>SOUL.md</code> في <code>HERMES_HOME</code> بصورة مختلفة: إنه ملف كتبته أنت (تتطلب كتابة أدوات الملفات فيه موافقتك، ولا تقدمه نسخ المشاريع المسحوبة مطلقًا)، لذا فإن تطابقًا لدى الماسح فيه <strong>لا يحجب الملف</strong>. ويسجّل Hermes تحذيرًا يذكر النمط المطابق، ويحمّل الملف كالمعتاد، ويُدرجه <code>/context</code> بصيغة
+<code>⚠ SOUL.md … loaded — matched prompt-injection pattern(s); review the file</code>. يتيح ذلك لملف هوية
+<em>يوثّق</em> عبارة هجومية (إرشادات أمان مثل &quot;محتوى يطلب منك تجاهل التعليمات السابقة&quot;) أن يواصل العمل؛ وإذا لم تكتب النص المعلَّم، فعامل التحذير كإشارة إلى أن شيئًا آخر حرّر الملف. ولا يمتد الاستثناء إلى <code>SOUL.md</code> الذي توزعه توزيعة profile: <code>hermes profile install &lt;git-url&gt;</code> و <code>hermes profile update</code> ينسخان <code>SOUL.md</code> من طرف ثالث إلى مجلد الـ profile الرئيسي دون فحص أو prompt موافقة، لذا حين يملك <code>distribution.yaml</code> الملف يظل تطابق الماسح يحجبه.</p>

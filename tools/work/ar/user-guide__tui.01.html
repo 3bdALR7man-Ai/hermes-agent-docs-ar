@@ -1,0 +1,21 @@
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-the-tui-talks-to-its-gateway">كيف تتواصل TUI مع الـ gateway الخاص بها</h2>
+<p>يتصل TUI افتراضيًا بـ gateway المشترك الخاص بالـ profile، وهو العملية نفسها التي تخدم <code>hermes chat</code> وتطبيق Desktop ومنصات المراسلة لديك. وعندما لا يكون أي gateway قيد التشغيل، يبدأ TUI واحدًا؛ ويوقف الـ gateway الذي بدأ بهذه الطريقة نفسه بعد مدة من الخمول. يتصل TUI به عبر WebSocket محلي (<code>/api/ws</code>) يتحدث بروتوكول <code>hermes-gateway-v1</code>، باستخدام تذكرة (ticket) تُستعمل مرة واحدة تأتي من خطوة الربط (attach). لا يوجد ما تضبطه. وتتصل البرامج المحلية الأخرى بالطريقة نفسها عبر <a href="/docs/reference/cli-commands#local-runtime-discovery-and-startup"><code>hermes gateway attach --json</code></a>.</p>
+<p>قد ترى إشارة إلى متغير البيئة <code>HERMES_TUI_GATEWAY_URL</code> في قاعدة الكود أو السجلات. هذا <strong>تفصيل داخلي في آلية ربط لوحة تحكم الويب</strong>، وليس خيارًا موجّهًا للمستخدم للاتصال عن بُعد. عند فتح تبويب &quot;Chat&quot; في لوحة التحكم (<code>hermes dashboard</code> → <code>/chat</code>)، يُطلق خادم الويب الخاص بلوحة التحكم عملية TUI فرعية مضمّنة ويحقن <code>HERMES_TUI_GATEWAY_URL</code> كي تتصل تلك العملية الفرعية بـ <code>tui_gateway</code> الذي يعمل داخل عملية لوحة التحكم نفسها عبر WebSocket على واجهة loopback (<code>/api/ws</code>). ويقع هذا الـ endpoint داخل خادم لوحة التحكم (<code>hermes_cli/web_server.py</code>)، وهو مرتبط بعمر تلك العملية ومصادقتها.</p>
+<p>لا يوجد وضع عام من قبيل &quot;وجّه أي TUI إلى أي منفذ gateway&quot;: فالـ <code>/api/ws</code> الخاص بـ gateway نفسه لا يقبل إلا عميل loopback يحمل تذكرة تُستعمل مرة واحدة من خطوة الربط (attach). وعلى وجه الخصوص، فإن خادم API المتوافق مع OpenAI (<code>hermes gateway</code> / منصة <code>api_server</code>) <strong>لا</strong> يقدّم <code>/api/ws</code> — فهو واجهة الـ backend الخاصة بالنماذج (<code>/v1/chat/completions</code>، <code>/v1/models</code>، …) ولا يكشف عمدًا قناة التحكم JSON-RPC الخاصة بـ TUI. وضبط <code>HERMES_TUI_GATEWAY_URL</code> على ذلك المنفذ سيعيد الخطأ 404.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="if-the-connection-drops">إذا انقطع الاتصال</h3>
+<ul>
+<li><strong>انقطاع WebSocket:</strong> تعرض TUI الرسالة <em>Connection to Hermes lost — reconnecting and reopening your chat…</em>، وتعيد الاتصال بتأخير متزايد (backoff) وتعود إلى الجلسة نفسها — بما في ذلك الرد الذي لا يزال يُبث على gateway. لا يُعاد إرسال شيء.</li>
+<li><strong>اختفاء gateway</strong> (بسبب انهيار، أو خروجه عند الخمول، أو <code>hermes gateway stop</code>): تبدؤه TUI من جديد، بحد أقصى بضع مرات في الدقيقة، وتعيد فتح الجلسة المحفوظة نفسها. ويضيع معه الرد الذي كان جاريًا لحظة انهيار gateway.</li>
+</ul>
+<p>يتشارك TUI و <code>hermes chat</code> وتطبيق Desktop ومنصات المراسلة لديك أصلًا gateway الخاص بالـ profile وجلساته (راجع <a href="/docs/user-guide/sessions">الجلسات</a>)؛ وضبط عنوان URL لـ gateway يدويًا لا يضيف شيئًا.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="reverting-to-the-classic-cli">العودة إلى واجهة CLI الكلاسيكية</h2>
+<p>تشغيل <code>hermes</code> (دون <code>--tui</code>) يبقى على واجهة CLI الكلاسيكية افتراضيًا. لجعل جهاز ما يفضّل TUI، اضبط <code>display.interface: tui</code> في <code>~/.hermes/config.yaml</code> (بشكل دائم) أو <code>HERMES_TUI=1</code> في ملف تعريف الـ shell (لكل shell). وللعودة، اضبط <code>interface: cli</code> / ألغِ ضبط متغير البيئة، أو مرّر <code>hermes --cli</code> لمرة واحدة.</p>
+<p>إذا فشل تشغيل TUI (لا يوجد Node، أو الحزمة مفقودة، أو مشكلة في TTY)، يطبع Hermes رسالة تشخيصية ويرجع إلى الواجهة الكلاسيكية — بدلًا من أن يتركك عالقًا.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="see-also">انظر أيضًا</h2>
+<ul>
+<li><a href="/docs/user-guide/cli">واجهة CLI</a> — المرجع الكامل للـ slash commands واختصارات لوحة المفاتيح (مشترك)</li>
+<li><a href="/docs/user-guide/sessions">الجلسات (Sessions)</a> — الاستئناف، والتفريع، والسجل</li>
+<li><a href="/docs/user-guide/features/skins">المظاهر والسمات (Skins &amp; Themes)</a> — تخصيص سمة اللافتة وشريط الحالة والنوافذ المنبثقة</li>
+<li><a href="/docs/user-guide/features/voice-mode">الوضع الصوتي (Voice Mode)</a> — يعمل في الواجهتين كلتيهما</li>
+<li><a href="/docs/user-guide/configuration">الإعدادات</a> — جميع مفاتيح الإعدادات</li>
+</ul>

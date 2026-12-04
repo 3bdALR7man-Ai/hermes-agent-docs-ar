@@ -78,7 +78,7 @@
 <p>يتتبّع الوكيل التكرارات عبر <code>IterationBudget</code>:</p>
 <ul>
 <li>الافتراضي: 500 تكرار (قابل للضبط عبر <code>agent.max_turns</code>)</li>
-<li>يحصل كل وكيل على ميزانيته الخاصة. تحصل الوكلاء الفرعيون على ميزانيات مستقلة محدودة بسقف <code>delegation.max_iterations</code> (الافتراضي 50) — يمكن لإجمالي التكرارات عبر الوكيل الأصلي والوكلاء الفرعيين أن يتجاوز سقف الوكيل الأصلي</li>
+<li>يحصل كل وكيل على ميزانيته الخاصة. يحصل الوكلاء الفرعيون (subagents) على ميزانيات مستقلة بسقف <code>delegation.max_iterations</code> (الافتراضي 250) — ويمكن أن يتجاوز إجمالي التكرارات عبر الوكيل الأصلي والوكلاء الفرعيين سقف الوكيل الأصلي</li>
 <li>عند بلوغ 100%، يتوقّف الوكيل ويعيد ملخّصًا للعمل المنجز</li>
 </ul>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="fallback-model">النموذج الاحتياطي</h3>
@@ -90,7 +90,7 @@
 <li>عند 401/403، تُجرَّب إعادة تحديث بيانات الاعتماد قبل التحويل</li>
 <li>الدور في Codex Responses الذي يتعثر عند مخرجات الاستدلال وحدها (ثلاث متابعات متتالية دون نص ظاهر أو استدعاء أداة) يتحول أيضًا إلى البديل الاحتياطي التالي بالسبب <code>incomplete_response</code>؛ وإذا استهلك التعثر ميزانية التكرار، يحصل البديل على استدعاء سماح واحد محدود بالضبط</li>
 </ol>
-<p>يغطّي نظام الاحتياط أيضًا المهام المساعدة بشكل مستقل — الرؤية (vision) والضغط واستخراج الويب لكل منها سلسلة احتياط خاصة قابلة للضبط عبر قسم الإعدادات <code>auxiliary.*</code>.</p>
+<p>يغطّي نظام الاحتياط (fallback) أيضًا المهام المساعدة بشكل مستقل — الرؤية (vision) والضغط وتوليد العناوين، ولكل منها سلسلة احتياط خاصة قابلة للضبط عبر قسم الإعدادات <code>auxiliary.*</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="compression-and-persistence">الضغط والاستمرارية</h2>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="when-compression-triggers">متى يبدأ الضغط</h3>
 <ul>
@@ -108,12 +108,12 @@
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="session-persistence">استمرارية الجلسة</h3>
 <p>بعد كل دور:</p>
 <ul>
-<li>تُحفظ الرسائل في مخزن الجلسات (SQLite عبر <code>hermes_state.py</code>)</li>
+<li>تُحفظ الرسائل في مخزن الجلسات (SQLite عبر واجهة التخزين في <code>persistence/</code>)</li>
 <li>تُفرَّغ تغييرات الذاكرة إلى <code>MEMORY.md</code> / <code>USER.md</code></li>
 <li>يمكن استئناف الجلسة لاحقًا عبر <code>/resume</code> أو <code>hermes chat --resume</code></li>
 </ul>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="key-source-files">ملفات المصدر الرئيسية</h2>
-<table><thead><tr><th>الملف</th><th>الغرض</th></tr></thead><tbody><tr><td><code>run_agent.py</code></td><td>واجهة <code>AIAgent</code> — نقاط الدخول العامة؛ تعيش الحلقة ومراحل الدور في <code>agent/</code></td></tr><tr><td><code>agent/conversation_loop.py</code></td><td>agent loop (متن <code>run_conversation()</code>)</td></tr><tr><td><code>agent/turn_*.py</code></td><td>مراحل الدور: iteration_prep، api_call، api_error، overflow، truncation، recovery</td></tr><tr><td><code>agent/tool_executor.py</code></td><td>تنفيذ استدعاءات الأدوات واعتراض الأدوات على مستوى الوكيل</td></tr><tr><td><code>agent/prompt_builder.py</code></td><td>تجميع الـ system prompt من الذاكرة والمهارات وملفات السياق والشخصية</td></tr><tr><td><code>agent/context_engine.py</code></td><td>ContextEngine ABC — إدارة سياق قابلة للتوصيل (pluggable)</td></tr><tr><td><code>agent/context_compressor.py</code></td><td>المحرّك الافتراضي — خوارزمية تلخيص فاقدة (lossy)</td></tr><tr><td><code>agent/prompt_caching.py</code></td><td>علامات التخزين المؤقت لـ Anthropic prompt ومقاييس الذاكرة المؤقتة</td></tr><tr><td><code>agent/auxiliary_client.py</code></td><td>عميل LLM مساعد للمهام الجانبية (الرؤية، التلخيص)</td></tr><tr><td><code>model_tools.py</code></td><td>تجميع مخططات الأدوات، وتوزيع <code>handle_function_call()</code></td></tr></tbody></table>
+<table><thead><tr><th>الملف</th><th>الغرض</th></tr></thead><tbody><tr><td><code>run_agent.py</code></td><td>واجهة <code>AIAgent</code> — نقاط الدخول العامة؛ تعيش الحلقة ومراحل الدور في <code>agent/</code></td></tr><tr><td><code>agent/conversation_loop.py</code></td><td>agent loop (متن <code>run_conversation()</code>)</td></tr><tr><td><code>agent/turn_*.py</code></td><td>مراحل الدور: iteration_prep، api_call، api_error، overflow، truncation، recovery</td></tr><tr><td><code>agent/tool_executor.py</code></td><td>تنفيذ استدعاءات الأدوات واعتراض الأدوات على مستوى الوكيل</td></tr><tr><td><code>agent/prompt_builder.py</code></td><td>تجميع الـ system prompt من الذاكرة والمهارات وملفات السياق والشخصية</td></tr><tr><td><code>agent/context_engine.py</code></td><td>ContextEngine ABC — إدارة سياق قابلة للتوصيل (pluggable)</td></tr><tr><td><code>agent/context_compressor.py</code></td><td>المحرّك الافتراضي — خوارزمية تلخيص فاقدة (lossy)</td></tr><tr><td><code>agent/prompt_caching.py</code></td><td>علامات التخزين المؤقت لـ Anthropic prompt ومقاييس الذاكرة المؤقتة</td></tr><tr><td><code>agent/auxiliary_client.py</code></td><td>عميل LLM مساعد للمهام الجانبية (الرؤية، التلخيص)</td></tr><tr><td><code>tools/schemas.py</code>, <code>tools/calls.py</code></td><td>تجميع مخططات الأدوات، وتوزيع <code>handle_function_call()</code></td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="related-docs">وثائق ذات صلة</h2>
 <ul>
 <li><a href="/docs/developer-guide/provider-runtime">تحديد المزوّد وقت التشغيل (Provider Runtime Resolution)</a></li>

@@ -1,13 +1,41 @@
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="optional-service-installation">تثبيت الخدمة (اختياري)</h2>
+<p>الـ gateway العامل وخدمة نظام التشغيل المثبّتة شيئان مختلفان. ويعمل <code>hermes gateway run</code>
+دون خدمة، بما في ذلك دون ضبط أي منصة مراسلة.</p>
+<p>تسأل <code>hermes setup</code> والإعداد السريع و <code>hermes gateway setup</code> المستخدمين التفاعليين مرة واحدة:</p>
+<blockquote>
+<p>Install the gateway service so Hermes starts automatically at login and keeps scheduled jobs and messaging available?</p>
+</blockquote>
+<p>يخزّن <code>gateway.service_install_choice</code> الخاص بالـ profile القيمة <code>null</code> أو <code>install</code> أو <code>decline</code>.
+والقيمة غير المضبوطة ليست إذنًا بالتثبيت. ويسجّل الرفض القيمة <code>decline</code> دون إنشاء
+خدمة أو تفعيلها أو إزالتها. وفي معالج الـ gateway، يؤدي اختيار <strong>Start now</strong> مع رفض
+تثبيت الخدمة إلى تشغيل gateway غير مُدار؛ ولا يُنشئ خدمة معطلة.
+ومن دون استمرارية الخدمة، تتوقف المراسلة والأعمال المجدولة عند تسجيل الخروج/إعادة التشغيل. ولا يمكن للمهام
+أن تعمل بينما المضيف مطفأ.</p>
+<p>لا يثبّت الإعداد غير التفاعلي والاستيراد خدمة مفقودة، حتى لو قالت الإعدادات
+المستوردة <code>install</code>. وتبقى الخدمات المثبّتة الموجودة هي المرجع ويمكن تشغيلها
+بصرف النظر عن التفضيل المحفوظ. وللاشتراك صراحةً لاحقًا، نفّذ <code>hermes gateway install</code>؛
+ولا يُسجَّل الاختيار إلا بعد نجاح التثبيت. أما الخطوة التي تنفّذها المُثبّتات (installers) بعد الإعداد،
+<code>hermes gateway install --if-missing</code>، فليست اشتراكًا ثانيًا: فهي لا تثبّت شيئًا بعد
+رفض مسجَّل، وتطرح السؤال نفسه إذا لم يطرحه الإعداد من قبل. وللسؤال مجددًا أثناء الإعداد،
+أعد ضبط الاختيار عبر <code>hermes config set gateway.service_install_choice null</code>.</p>
+<p>يوجد تنسيق الإعداد في <code>hermes_cli/gateway_setup_service.py</code>. والمساعد
+<code>ensure_gateway_service</code> فيه ليس API عامًا لاكتشاف وقت التشغيل أو بدئه تلقائيًا:
+فلا تعيد الاستدعاءات العادية تثبيت خدمة مفقودة بناءً على التفضيل المخزن فقط.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="hermes-gateway-ensure"><code>hermes gateway ensure</code></h2>
 <p>يكتشف العملاء (Desktop و <code>hermes chat</code> و TUI) وقت تشغيل جلسات الـ profile أو يبدؤونه عبر
 <code>hermes gateway ensure --json --timeout 60</code>؛ والملخص في
 <a href="/docs/reference/cli-commands#local-runtime-discovery-and-startup">مرجع CLI</a>.</p>
-<p>المهلة موعد نهائي إجمالي محدود وموجب بالثواني (القيمة الافتراضية <code>60</code>، تكفي لإقلاع
-daemon بارد على مضيف مثقل). ويُنتظر أي حجز
-أو مالك قيد البدء قائم ولا يُستبدل. وعند التيقن من الغياب، تكون الأولوية لخدمة قائمة؛ ولا تُطلب
+<p>المهلة (timeout) هي موعد نهائي إجمالي محدود وموجب بالثواني (القيمة الافتراضية <code>60</code>، وتكفي لإقلاع
+daemon بارد على مضيف مثقل بالأحمال). ويُنتظر أي حجز
+أو مالك قيد البدء قائم ولا يُستبدل. وعند التيقن من الغياب تكون الأولوية للخدمة القائمة؛ ولا تُطلب
 عملية غير مُدارة إلا عند عدم العثور على أي خدمة. ولا يثبّت هذا الأمر أبدًا تعريفات الخدمة
-ولا يعيد كتابتها، ولا يفعّل linger، ولا يرفع الصلاحيات، ولا يمسح حواجز التحديث.
-وتفشل الملكية الملتبسة أو غير المتاحة فشلًا مغلقًا.</p>
+ولا يعيد كتابتها، ولا يفعّل linger، ولا يرفع الصلاحيات، ولا يمسح حواجز التحديث (update fences).
+وثمة استثناء واحد: ففي Windows يعيد توليد سكربتات مشغّل الـ gateway (ملف <code>.vbs</code> الذي تشغّله
+Scheduled Task وعنصر Startup، وملف <code>.cmd</code> المجاور له) عندما تكون
+من إنشاء المُثبّت نفسه للـ home الذي يخدم gateway الخاص به الـ profile (جذر الـ multiplexer
+للـ profile المخدوم) ولم يعد المفسّر (interpreter) الذي تسمّيه موجودًا، كما يحدث بعد
+تحديث من Microsoft Store. أما المهمة وعنصر Startup نفسهما
+فيبقيان دون تغيير. وتفشل الملكية الملتبسة أو غير المتاحة فشلًا مغلقًا (fail closed).</p>
 <p>قبل طلب بدء خدمة، يفحص <code>ensure</code> مجلد الـ profile المعتمد
 وحساب التنفيذ، لا اسم الوحدة/المهمة فقط. ويستخدم Linux الأمر والبيئة المحمّلين لدى المدير
 (بما في ذلك drop-ins الفعالة)، ويفحص macOS مهمة launchd
@@ -27,6 +55,10 @@ daemon بارد على مضيف مثقل). ويُنتظر أي حجز
 ولا يفسّر <code>ensure</code> مُطلِقات shell العشوائية ولا سكربتات مُطلِق Windows المعدّلة.
 أعد تعريفًا صريحًا مدعومًا عبر عملية إدارة خدمة
 مقصودة قبل إعادة المحاولة.</li>
+<li><code>profile_runs_elsewhere</code> (الحالة <code>inaccessible</code>): تشغّل إضافة (plugin) الواجهة الخلفية لهذا الـ profile
+في مكان آخر غير هذا المضيف وقد وسمته في
+<code>&lt;hermes root&gt;/profiles_run_elsewhere/&lt;profile&gt;.json</code>. ويسمّي الحقل <code>detail</code>
+الـ profile والإضافة. أوقفه في تلك الإضافة لتشغيل الـ profile هنا.</li>
 </ul>
 <p>لا تبدأ حالات الرفض هذه خدمة ولا تعيد كتابة الإعدادات ولا تُطلق
 بديلًا غير مُدار. وتبقى عمليات التثبيت الافتراضية والمخصصة الجذر المرتبطة صراحةً بالشكل القياسي
@@ -52,149 +84,135 @@ daemon بارد على مضيف مثقل). ويُنتظر أي حجز
 <p>استمرارية الخدمة اشتراك منفصل أثناء الإعداد. ولا يثبّت الاستيراد والإعداد غير التفاعلي
 خدمة مفقودة بناءً على تفضيل مستورد. راجع
 <a href="#optional-service-installation">تثبيت الخدمة (اختياري)</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="local-control-socket-public-client-contract">مقبس التحكم المحلي (عقد العميل العام)</h2>
+<p>يستمع كل gateway إلى مقبس تحكم محلي (local control socket). وبه يعثر عميل على الجهاز نفسه على
+الـ gateway الذي يخدم الـ profile الخاص به ويحصل على تذكرة WebSocket، دون تشغيل Python. ثلاثة أوامر
+عامة (verbs): <code>identify</code> (للقراءة فقط) و<code>resolve-profile</code> والصيغة العامة من <code>session-ticket</code>.
+أما كل أمر آخر، ووسيطا <code>session-ticket</code> المسمّيان <code>subject</code> و<code>scope</code>، وأي غرض (purpose) غير
+<code>interactive</code> فهي داخلية في Hermes (Desktop ولوحة التحكم والمحدِّث) وقد تتغير.
+ويبقى بدء الـ gateway أو استرداده عبر <code>hermes gateway attach --start</code> / <code>--recover</code>
+(<a href="#hermes-gateway-attach">أدناه</a>).</p>
+<p><strong>الغلاف (Envelope).</strong> يحمل الاتصال الواحد طلبًا واحدًا: كائن JSON واحدًا بترميز UTF-8 يتبعه <code>\n</code> (بحد أقصى
+64 KiB)، ثم سطر ردّ واحد (بحد أقصى 512 KiB)، ثم يغلق الخادم الاتصال. صيغة الطلب هي
+<code>{&quot;protocol&quot;: 1, &quot;id&quot;: 1, &quot;verb&quot;: &quot;&lt;verb&gt;&quot;, &quot;params&quot;: {...}}</code>، حيث <code>protocol</code> هو العدد الصحيح <code>1</code>
+و<code>id</code> عدد صحيح أو سلسلة نصية لا تزيد على 128 حرفًا. يرفض الأمران <code>resolve-profile</code> و<code>session-ticket</code>
+أي مفتاح آخر في المستوى الأعلى، وأي <code>params</code> ليس كائنًا. والردّ هو <code>{&quot;ok&quot;: true, &quot;protocol&quot;: 1, &quot;id&quot;: &lt;your id&gt;, &quot;result&quot;: {...}}</code> أو
+<code>{&quot;ok&quot;: false, &quot;protocol&quot;: 1, &quot;id&quot;: &lt;your id&gt;, &quot;error&quot;: &quot;&lt;text&gt;&quot;}</code>. وسلاسل <code>error</code> الواردة أدناه
+جزء من العقد.</p>
+<p>يأخذ <strong><code>resolve-profile</code></strong> القيمة <code>{&quot;home&quot;: &quot;&lt;absolute profile home&gt;&quot;}</code> ويردّ بالحكم (verdict) الذي
+يعطيه اكتشاف <code>hermes gateway attach</code> لذلك الـ home (والحكم الذي لا يمكن الارتباط به يبقى
+<code>ok: true</code>). أرسل مسارًا مطلقًا بسيطًا: فالمسار الذي يحوي مكوّنًا <code>.</code> أو <code>..</code> أو فاصلًا مكررًا أو
+فاصلًا في آخره يُرفض باعتباره معاملات غير صالحة. وتُحلّ الروابط الرمزية (symlinks) فيه.</p>
+<table><thead><tr><th>الحقل</th><th>المعنى</th></tr></thead><tbody><tr><td><code>resolve_protocol</code></td><td><code>1</code></td></tr><tr><td><code>state</code>, <code>reason_code</code>, <code>detail</code></td><td>حكم الاكتشاف: <code>ready</code> أو <code>draining</code> أو <code>starting</code> أو <code>absent</code> أو <code>inaccessible</code> أو <code>incompatible</code> أو <code>conflict</code>، مع رمزه المحدود وطريقة المعالجة</td></tr><tr><td><code>attachable</code></td><td><code>ready</code>، أو انتظار ما بعد الدور عند إعادة التشغيل (<code>draining</code>/<code>restart_wait</code>)</td></tr><tr><td><code>update_fenced</code></td><td>تحديث يملك التثبيت حاليًا. لن يعيد <code>hermes gateway attach --start</code> هذا الحكم كما هو، لذا يمرّ العميل الذي يريد البدء عبر CLI</td></tr><tr><td><code>control</code></td><td><code>self</code> (هذا هو مقبس الـ profile نفسه)، أو <code>host</code> (الـ multiplexer الذي يردّ نيابةً عن profile قد يخدمه)، أو <code>null</code> (home خارج جذر هذا الـ gateway)</td></tr><tr><td><code>message</code></td><td>عند عدم إمكان الارتباط: أسطر <code>gateway &lt;state&gt;: &lt;reason&gt;</code> التي يطبعها <code>attach --json</code></td></tr><tr><td><code>endpoint</code></td><td><code>null</code>، أو ما يطبعه <code>attach --json</code> في الحقل <code>endpoint</code> مضافًا إليه <code>ws_url</code> و<code>ws_protocol</code> و<code>ticket_protocol_prefix</code></td></tr><tr><td><code>install_code_sha</code></td><td>الـ commit المثبّت على القرص الآن. وعندما يختلف عن <code>endpoint.code_sha</code> فهذا يعني أن الـ gateway عمّر بعد <code>hermes update</code></td></tr></tbody></table>
+<p><strong>الصيغة العامة من <code>session-ticket</code>:</strong> <code>{&quot;profile_id&quot;: &lt;endpoint.profile_id&gt;, &quot;instance_id&quot;: &lt;endpoint.instance_id&gt;, &quot;purpose&quot;: &quot;interactive&quot;}</code>، مضافًا إليها <code>&quot;restart_wait&quot;: &quot;refuse&quot;</code> لأدوات الاستطلاع الآلية
+(machine pollers). أرسل <code>profile_id</code> تمامًا كما أعاده <code>resolve-profile</code> (إذ يقارنه الـ gateway
+على أنه سلسلة نصية) وعلى المقبس نفسه الذي ردّ. تحقق من أن الردّ يعيد <code>profile_id</code> و<code>instance_id</code>
+و<code>runtime_protocol: 1</code>؛ وتنتهي صلاحية <code>ticket</code> فيه بعد <code>expires_in_seconds</code> (30). ثم اتصل بـ
+<code>ws_url</code> مع البروتوكولات الفرعية <code>[ws_protocol, ticket_protocol_prefix + ticket]</code>، من loopback،
+ودون ترويسة <code>Origin</code>، وتحقق من أن الخادم اختار <code>ws_protocol</code>. وأنشئ تذكرة جديدة
+لكل اتصال ولكل إعادة اتصال.</p>
+<table><thead><tr><th>الحالة</th><th><code>error</code></th></tr></thead><tbody><tr><td><code>resolve-profile</code>: غلاف غير صالح</td><td><code>PermissionError: invalid resolve envelope</code></td></tr><tr><td><code>resolve-profile</code>: <code>params</code> غير <code>home</code> مطلق واحد</td><td><code>PermissionError: invalid resolve parameters</code></td></tr><tr><td>gateway أقدم من هذا الأمر (verb)</td><td><code>unknown verb: &#x27;resolve-profile&#x27;</code> (مع <code>supported_verbs</code>): استخدم <code>hermes gateway attach --json</code></td></tr><tr><td>لم يُتحقق من أن النظير (peer) هو مستخدم نظام التشغيل نفسه</td><td><code>PermissionError: authenticated runtime bootstrap unavailable</code></td></tr><tr><td><code>session-ticket</code>: غلاف غير صالح</td><td><code>PermissionError: invalid bootstrap envelope</code></td></tr><tr><td>معاملات مفقودة أو غير معروفة، أو <code>restart_wait</code> بقيمة غير <code>refuse</code></td><td><code>PermissionError: invalid bootstrap parameters</code> (ويردّ بها أيضًا مالك أقدم من <code>restart_wait</code>: أعد المحاولة مرة واحدة بدونه)</td></tr><tr><td>أُعيد تشغيل المالك منذ <code>resolve-profile</code></td><td><code>PermissionError: stale runtime instance</code>: أعد الحل (resolve) مجددًا</td></tr><tr><td>profile لا يخدمه هذا الـ gateway، أو غرض (purpose) غير معروف</td><td><code>PermissionError: bootstrap binding rejected</code></td></tr><tr><td>1024 تذكرة معلّقة</td><td><code>PermissionError: bootstrap capacity exhausted</code></td></tr></tbody></table>
+<p><strong>نقطة اللقاء (Rendezvous).</strong> عقدة المقبس (socket node) والمؤشر <code>gateway.sock.path</code> الخاص بها هما الملفان الوحيدان في
+home الـ profile اللذان يلمسهما العميل. وهما نقطة لقاء وليسا بيانات Hermes: فلا تقرأ أي قفل أو ملف حالة أو
+ملف إعدادات. جرّب home الـ profile، ثم، للـ profile المسمّى <code>&lt;root&gt;/profiles/&lt;name&gt;</code> (على ألا يبدأ الاسم
+بـ <code>.</code>)، جرّب الجذر الذي يردّ الـ multiplexer الخاص به عن الـ profiles التي يخدمها. ولكل مرشّح،
+بعد تحويله إلى الصيغة القانونية (canonicalized) مثل <code>Path.resolve</code> في Python:</p>
+<ul>
+<li><strong>POSIX (Linux وmacOS):</strong> يجب أن يكون المرشّح مجلدًا تملكه ولا يستطيع غيرك الكتابة فيه
+(أما الـ home القابل للكتابة من المجموعة فيحتاج إلى فحص خصوصية المجموعة الذي تجريه Python: استخدم CLI). استخدم
+<code>&lt;candidate&gt;/gateway.sock</code> عندما يكون موجودًا ويكون مقبسًا تملكه دون أي وصول للمجموعة أو للآخرين.
+أما المقبس المملوك الذي ما يزال عليه وصول للمجموعة أو للآخرين (كمجلد مشترك مثل bind mount في Docker Desktop
+يتجاهل chmod ولا يستطيع إزالة العقدة) فيُستعاض عنه بالمؤشر: فإذا اجتاز المؤشر المذكور أدناه كل الفحوص فاستخدم هدفه؛ وإلا فارفض
+مع إظهار خطأ الصلاحيات الخاص بالمقبس المباشر. وإن لم يوجد مقبس مباشر، فاقرأ <code>&lt;candidate&gt;/gateway.sock.path</code> (يُفتح دون تتبّع الروابط: ملف
+عادي تملكه، بصلاحيات 0600، وبحجم لا يزيد على 4096 بايت). ويجب أن يكون هدفه مسارًا مطلقًا وينتهي بـ
+<code>hermes-gw-&lt;sha256 of the canonical home, 16 hex&gt;/control.sock</code>، داخل مجلد بصلاحيات 0700 تملكه،
+وأن يكون مقبسًا بصلاحيات 0600 تملكه. ولا تقارن الجذر المؤقت (temp root) للهدف بقيمة <code>TMPDIR</code> لديك: فالـ
+gateway الذي يبدأه <strong>launchd</strong> له <code>$TMPDIR</code> خاص به (<code>/var/folders/…/T/</code>)، والمؤشر هو
+المرجع. وغياب العقدة، أو رفض الاتصال (بقايا gateway انهار)، يعني أن عليك تجربة
+المرشّح التالي. أما أي فحص آخر فاشل فهو رفض: توقف ولا تجرّب المرشّح التالي.</li>
+<li><strong>Windows:</strong> الأنبوب <code>\\.\pipe\hermes-gateway-&lt;sha256 of the normcased canonical home, 16 hex&gt;</code>.
+يجب على العميل أن يتحقق من أن خادم الأنبوب يعمل بمعرّف SID الخاص بك قبل الوثوق بردّه؛ أما العميل
+الذي لا يستطيع ذلك (Node) فيستخدم <code>hermes gateway attach --json</code> عند كل اتصال.</li>
+</ul>
+<p>اسأل أول مرشّح يردّ على <code>resolve-profile</code>. فإذا جاء <code>profile_mismatch</code> من مقبس الـ profile
+نفسه فجرّب المرشّح التالي؛ وإلا فذلك الردّ هو الحكم، وذلك المقبس
+هو الذي يُصدر التذكرة. وإذا لم يردّ أي مرشّح فهذا يعني أنه لا يعمل أي gateway.</p>
+<p><strong>نموذج الأمان.</strong> الحدّ الفاصل هو مستخدم نظام التشغيل نفسه على الجهاز نفسه؛ ولا يكون المقبس منفذ TCP أبدًا. في POSIX
+يكون المقبس بصلاحيات 0600 في home لا يستطيع غيرك الكتابة فيه (أو في مجلد خاص بصلاحيات 0700)، ويقرأ
+الـ gateway معرّف uid الخاص بالنظير من النواة عند كل اتصال (<code>SO_PEERCRED</code> في
+Linux و<code>getpeereid</code> في macOS): فلا يُصدر تذاكر إلا لمعرّف uid الخاص به، ولا يُصدر أي تذكرة
+حيثما لا تُبلغ المنصة عن بيانات اعتماد النظير. وفي Windows يملك الأنبوب DACL محميًا لا يمنح إلا
+معرّف SID للمستخدم، ويرفض العملاء البعيدين، ويحجز النسخة الأولى (first instance)، ويشترط أن يساوي SID
+في رمز العميل (token) معرّف الـ gateway. والتذكرة 256 بتًا عشوائيًا، تُخزَّن على هيئة hash فقط، وصالحة لمدة 30
+ثانية، وللاستخدام مرة واحدة، ومرتبطة بنسخة الـ gateway والـ profile والغرض (purpose)، وتُلغى عند
+إيقاف الـ gateway. وهي تصادق <code>/api/ws</code> فقط. ولا يسجّلها الـ gateway أبدًا؛ ويجب ألا يسجّلها العميل
+ولا قائمة البروتوكولات الفرعية ولا مخرجات stdout الخاصة بـ CLI، ولا يضعها في URL. ولا يحمل <code>resolve-profile</code> أي
+بيانات اعتماد ويردّ على أي نظير يستطيع الاتصال، مثل <code>identify</code>. ويفحص الـ home مقابل
+جذر الـ gateway المجيب قبل أن ينظر داخله: يجب أن يكون الـ home المحلول هو home
+الـ gateway نفسه أو profile مسمّى <code>&lt;root&gt;/profiles/&lt;name&gt;</code> تحته مباشرة، فالرابط الرمزي الذي يقود
+إلى خارج الجذر يُحَلّ إلى خارجه ويُرفض. وعندها فقط يتبع رابط <code>gateway.lock</code> الخاص بالطبقة الخاصة (private overlay)،
+ولا يتبعه إلا إلى home مالك يجتاز الفحص نفسه. وأي home آخر يحصل على
+<code>profile_mismatch</code> مع <code>control: null</code>، ولا يُفتح أو يُنشأ أو يُغيَّر أي شيء خارج الجذر
+(والاستدعاءان الوحيدان اللذان يصلان إلى الخارج هما حلّ مسار الـ home ورابط
+<code>gateway.lock</code> داخل الجذر). وبالنسبة إلى home يقبله فإنه يفعل ما يفعله الاكتشاف: قفل
+profile غير مخدوم يخص المستخدم نفسه تركه Hermes أقدم بصلاحيات 0644 يُضيَّق إلى 0600، كما
+يفعل <code>hermes gateway attach</code>. ولا شيء من هذا يحمي من كود يعمل أصلًا بصلاحيات مستخدمك،
+أو root.</p>
+<p>يُثبَّت هذا العقد بالملف <code>apps/shared/src/node/control-socket.vectors.json</code>: أزواج طلب وردّ
+يمكن لعميل بأي لغة إعادة تشغيلها، ويشغّلها <code>tests/gateway/test_control_socket_vectors.py</code>
+على الـ gateway.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="hermes-gateway-attach"><code>hermes gateway attach</code></h2>
+<p>الأمر <code>hermes gateway attach --json</code> هو خطوة الارتباط العامة لعميل محلي له واجهته الخاصة
+ويتصل بالـ gateway بنفسه. وهو يشغّل <code>hermes_cli/gateway_runtime_attach.py::attach_gateway</code>، وهي
+الدالة نفسها الكامنة وراء <code>ui-tui/scripts/gateway_bootstrap.py</code> الخاص بـ Ink TUI، فيحصل العميلان على
+الاكتشاف والبدء والاسترداد والأحكام نفسها.</p>
+<table><thead><tr><th>الخيار</th><th>المعنى</th></tr></thead><tbody><tr><td>(بلا خيار)</td><td>اكتشاف المالك الذي يخدم الـ profile النشط. لا يبدأ أي مالك أبدًا.</td></tr><tr><td><code>--start</code></td><td>ضمان وجود المالك، كما يفعل <code>ensure</code> (أول تشغيل للعميل).</td></tr><tr><td><code>--recover</code></td><td>اكتشاف؛ وعندما لا يكون المالك جاهزًا (انهار، أو أنهى نفسه بخروج الخمول، أو أُوقف، أو ردّ gateway من Hermes أقدم)، يُضمَن وجوده. قيّد عدد مرات استخدام العميل لهذا الخيار، كما يفعل Ink بـ <code>OWNER_RECOVERY_LIMIT</code>، كي لا يُعاد تشغيل مالك عالق في حلقة انهيار دون توقف.</td></tr><tr><td><code>--timeout S</code></td><td>مهلة البدء لـ <code>--start</code>/<code>--recover</code> (القيمة الافتراضية <code>60</code>). ويضيف الاكتشاف وإصدار التذكرة كلٌّ منهما 5 ثوانٍ على الأكثر. و<code>--start</code> و<code>--recover</code> متنافيان.</td></tr></tbody></table>
+<p>عندما لا تكون أي خدمة مثبّتة، يبدأ <code>attach</code> gateway غير مُدار مع خروج الخمول: فيوقف
+نفسه متى لم يعد أي عميل أو مهايئ (adapter) أو مهمة بحاجة إليه، ويبدأ <code>attach --start</code> التالي واحدًا جديدًا. أما
+الخدمة المثبّتة التي يبدأها <code>attach</code> فتبقى تعمل، كما مع <code>ensure</code>. وانتظار ما بعد الدور عند إعادة التشغيل
+(<code>draining</code>/<code>restart_wait</code>) يمكن الارتباط به، فيستطيع العميل مع ذلك الإجابة عن موجّه معلّق.
+وتنتمي سياسة الإطلاق (النموذج، والمزوّد، والـ toolsets، وcwd، ولوحة Kanban) إلى <code>session.create</code>؛
+ويزيل الأمر تلك المتغيرات من بيئته الخاصة قبل أن يبدأ daemon.</p>
+<p>عند النجاح (رمز الخروج <code>0</code>) يطبع سطر JSON واحدًا: حقول <code>ensure</code> (<code>state</code> و<code>reason_code</code> و<code>detail</code> و
+<code>endpoint</code> و<code>client_code_sha</code>) إضافةً إلى:</p>
+<div class="language-json codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="0"></x-keep></div></div>
+<p>يحوي <code>endpoint</code> الحقول <code>profile_id</code> و<code>instance_id</code> و<code>capabilities</code> و<code>code_sha</code> وبقية حقول
+الاكتشاف. اتصل بـ <code>url</code> مع <code>protocols</code> بوصفها البروتوكولات الفرعية لـ WebSocket، من loopback، مع <strong>عدم وجود
+ترويسة <code>Origin</code></strong>، وتحقق من أن الخادم اختار <code>protocol</code>. ثم تحدّث بالبروتوكول <code>hermes-gateway-v1</code>:
+استدعِ <code>runtime.describe</code> للحصول على عقد <code>session.create</code> الخاص بالمالك، ثم <code>session.create</code> أو
+<code>session.resume</code>. وعندما يختلف <code>client_code_sha</code> عن <code>endpoint.code_sha</code> فهذا يعني أن الـ gateway عمّر بعد
+<code>hermes update</code>: فأعد تشغيله (<code>hermes gateway restart</code>) بدلًا من الاستمرار في الارتباط بكود قديم.</p>
+<p>التذكرة هي بيانات الاعتماد الوحيدة لـ WebSocket. يُصدرها الأمر <code>session-ticket</code>
+في مقبس التحكم (الغرض <code>interactive</code>، والنطاق <code>profile</code>) عبر المقبس الخاص بالمستخدم نفسه، أو
+عبر named pipe المفحوص بـ SID في Windows؛ أما الـ profile الذي يخدمه الـ multiplexer الافتراضي فيحصل على تذكرته
+من مقبس تحكم الـ multiplexer. وهي للاستخدام مرة واحدة، ومرتبطة بـ profile المتصل وبـ
+<code>instance_id</code> الخاص بذلك المالك، وتنتهي صلاحيتها بعد 30 ثانية. يطبعها <code>attach</code> على stdout للعملية
+المستدعية فقط؛ ولا يسجّلها أبدًا. شغّل <code>attach</code> من جديد لكل اتصال جديد ولكل إعادة اتصال.
+والعميل الذي يتحدث مع مقبس التحكم بنفسه يحصل على الحكم والتذكرة نفسيهما دون إنشاء عملية فرعية (spawn):
+راجع <a href="#local-control-socket-public-client-contract">مقبس التحكم المحلي</a>.
+والعميل الذي يصل إلى المضيف عبر SSH يحتاج أيضًا إلى تذاكر HTTP، وإلى تذكرة WebSocket غير
+مرتبطة بـ profile واحد (<code>hermes gateway tickets</code>): راجع
+<a href="/docs/developer-guide/gateway-ssh-clients">Gateway عبر SSH: عقد العميل</a>.</p>
+<p>كل ردّ من <code>attach</code> لاستدعاء جرى تحليله، نجاحًا كان أو رفضًا، يحمل أيضًا
+<code>&quot;start_context&quot;: {&quot;windows_service_session&quot;: &lt;bool&gt;}</code>. وقيمته <code>true</code> عندما يعمل المستدعي بصلاحيات مرتفعة
+في جلسة Windows رقم 0، وهو ما يحصل عليه تسجيل دخول OpenSSH لمسؤول النظام، و<code>false</code> في كل موضع
+آخر، بما فيه خارج Windows. والـ gateway الذي يُنشئه تسجيل دخول كهذا يرث الاثنين، فتُرفض
+تطبيقات سطح المكتب الخاصة بالمستخدم نفسه بالخطأ <code>gateway_other_session</code> إلى أن ينتهي. أما Scheduled Task
+المسجَّلة فهي الاستثناء: إذ يشغّلها <code>--start</code>، وتبدأ الـ gateway في جلسة المستخدم المسجَّل دخوله بمستوى
+سلامة (integrity) عادي. ولا يزال <code>attach --start</code> يبدأ الـ gateway ويخرج كما كان، ويطبع تحذيرًا من سطر واحد على stderr
+قبل ذلك. وعلى العميل البعيد الذي
+يرى <code>true</code> أن يشغّل <code>attach</code> دون <code>--start</code> (فالـ gateway الذي بدأته جلسة المستخدم نفسه
+يخدم الاثنين)، وعندما لا يكون أي gateway قيد التشغيل أن يطلب من المستخدم بدء Hermes من نافذة عادية
+(غير مسؤول) على سطح مكتب ذلك الجهاز. ولا تقترح <code>hermes gateway install</code>
+هناك: فهو إذا اعتُمد عبر موجّه المسؤول فقد يبدأ الـ gateway بصلاحيات مرتفعة، وهو ما ترفضه النوافذ العادية
+أيضًا (<code>gateway_elevated</code>).</p>
+<p>عندما لا يوجد مالك للارتباط به، يضيف JSON الحقل <code>message</code> ولا يحوي <code>url</code> ولا <code>ticket</code>. و<code>message</code> هو
+الحكم الذي يعرضه Ink: <code>gateway &lt;state&gt;: &lt;reason_code&gt;</code> (<code>not ready</code> عند عدم وجود رمز)،
+ثم سطر <code>gateway &lt;state&gt;: …</code> واحد لكل سطر من طريقة معالجة الرفض، أو المخرجات
+المنقَّحة (redacted) لبدء فاشل. وينتقل النص نفسه إلى stderr. ورمز الخروج هو رمز <code>ensure</code> لذلك الحكم. وعندما
+كان المالك قابلًا للارتباط لكن تعذّر إصدار تذكرة (اختفى، أو رفض المنح)، يكون
+الحكم <code>inaccessible</code>/<code>ticket_unavailable</code> (رمز الخروج <code>7</code>) مع السبب المحدود، أو
+أمر الإصلاح المحلي، في <code>detail</code>؛ فشغّل <code>attach</code> من جديد. أما الوسائط غير الصالحة فتخرج برمز <code>2</code> مع سطر الخطأ المعتمد في <code>ensure</code>، وهو
+<code>invalid_invocation</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="architecture-overview">نظرة عامة على البنية المعمارية</h2>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="0"></x-keep></div></div>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="message-flow">تدفّق الرسائل</h2>
-<p>عند وصول رسالة من أي منصّة:</p>
-<ol>
-<li><strong>مهايئ المنصّة</strong> يستقبل الحدث الخام، ويوحّد صيغته إلى <code>MessageEvent</code></li>
-<li><strong>المهايئ الأساسي</strong> يتحقّق من حارس الجلسة النشطة:
-<ul>
-<li>إذا كان الوكيل يعمل بالفعل لهذه الجلسة → تُصفّ الرسالة في قائمة الانتظار، ويُضبط حدث مقاطعة</li>
-<li>إذا كانت <code>/approve</code>, <code>/deny</code>, <code>/stop</code> → تتجاوز الحارس (تُوزَّع مباشرة (inline))</li>
-</ul>
-</li>
-<li><strong>GatewayRunner._handle_message()</strong> يستقبل الحدث:
-<ul>
-<li>يحدّد مفتاح الجلسة عبر <code>_session_key_for_source()</code> (الصيغة: <code>agent:{namespace}:{platform}:{chat_type}:{chat_id}</code>؛ ويكون نطاق الأسماء <code>main</code> للـ profile الافتراضي، و <code>&lt;profile&gt;</code> عند تعدد الإرسال — راجع <a href="#multiplexed-profiles">Profiles متعددة الإرسال</a>)</li>
-<li>يتحقّق من التفويض (انظر التفويض أدناه)</li>
-<li>يتحقّق مما إذا كانت slash command → يوزّعها إلى معالِج الأوامر</li>
-<li>يتحقّق مما إذا كان الوكيل يعمل بالفعل → يعترض أوامر مثل <code>/stop</code>, <code>/status</code></li>
-<li>وإلا → ينشئ نسخة <code>AIAgent</code> ويشغّل المحادثة</li>
-</ul>
-</li>
-<li><strong>الاستجابة</strong> تُرسل عائدةً عبر مهايئ المنصّة</li>
-</ol>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="session-key-format">صيغة مفتاح الجلسة</h3>
-<p>تُرمّز مفاتيح الجلسات سياق التوجيه الكامل:</p>
 <div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="1"></x-keep></div></div>
-<p>على سبيل المثال: <code>agent:main:telegram:private:123456789</code> للـ profile الافتراضي، أو <code>agent:work:telegram:private:123456789</code> عندما يوجّه multiplexer تلك المحادثة إلى profile <code>work</code>
-(<code>gateway/session.py::_session_key_namespace</code>؛ ويُعلَّم profile اسمه حرفيًا <code>main</code> بـ <code>main~</code>).</p>
-<p>قد تُضمِّن المنصات المدركة للخيوط (Telegram forum topics ، Discord threads ، Slack threads) معرّفات الخيط ضمن جزء chat_id. <strong>لا تبنِ مفاتيح الجلسات يدويًا أبدًا</strong> — استخدم دائمًا <code>build_session_key()</code> من <code>gateway/session.py</code>.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="two-level-message-guard">حارس رسائل ثنائي المستوى</h3>
-<p>عندما يكون الوكيل قيد التشغيل فعليًا، تمرّ الرسائل الواردة عبر حارسَين متتاليين:</p>
-<ol>
-<li>
-<p><strong>المستوى 1 — المهايئ الأساسي</strong> (<code>gateway/platforms/base.py</code>): يتحقّق من <code>_active_sessions</code>. إذا كانت الجلسة نشطة، يضع الرسالة في قائمة انتظار <code>_pending_messages</code> ويضبط حدث مقاطعة. يلتقط هذا الرسائل <em>قبل</em> وصولها إلى مشغّل gateway.</p>
-</li>
-<li>
-<p><strong>المستوى 2 — مشغّل gateway</strong> (<code>gateway/run_inbound.py</code>): يتحقّق من <code>_running_agents</code>. يعترض أوامر محدَّدة (<code>/stop</code>, <code>/new</code>, <code>/queue</code>, <code>/status</code>, <code>/approve</code>, <code>/deny</code>) ويوجّهها بحسب الحاجة. أي شيء آخر يُطلق <code>running_agent.interrupt()</code>.</p>
-</li>
-</ol>
-<p>الأوامر التي يجب أن تصل إلى المشغّل أثناء انسداد الوكيل (مثل <code>/approve</code>) تُوزَّع <strong>مباشرة (inline)</strong> عبر <code>await self._message_handler(event)</code> — فهي تتجاوز نظام المهام الخلفية لتجنّب حالات التسابق (race conditions).</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="authorization">التفويض</h2>
-<p>يستخدم gateway تحقّق تفويض متعدّد الطبقات، يُقيَّم بالترتيب التالي:</p>
-<ol>
-<li><strong>علامة السماح للجميع الخاصة بكل منصّة</strong> (مثل <code>TELEGRAM_ALLOW_ALL_USERS</code>) — إذا ضُبطت، يُفوَّض جميع المستخدمين على تلك المنصّة</li>
-<li><strong>قائمة السماح الخاصة بالمنصّة</strong> (مثل <code>TELEGRAM_ALLOWED_USERS</code>) — معرّفات مستخدمين مفصولة بفواصل</li>
-<li><strong>اقتران DM</strong> — يمكن للمستخدمين المصادَق عليهم اقتران مستخدمين جدد عبر رمز اقتران</li>
-<li><strong>السماح للجميع عالميًا</strong> (<code>GATEWAY_ALLOW_ALL_USERS</code>) — إذا ضُبطت، يُفوَّض جميع المستخدمين عبر كل المنصات<code>gateway.allow_all_users</code> في <code>config.yaml</code>، ويُربط بمتغير البيئة بواسطة <code>gateway/config_loader.py::bridge_core_env_settings</code>) — إذا ضُبط، يُصرّح لكل المستخدمين عبر كل المنصات</li>
-<li><strong>الافتراضي: الرفض</strong> — يُرفض المستخدمون غير المفوَّضين</li>
-</ol>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="dm-pairing-flow">تدفّق اقتران DM</h3>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="2"></x-keep></div></div>
-<p>تُحفظ حالة الاقتران في <code>gateway/pairing.py</code> وتنجو من إعادة التشغيل.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="slash-command-dispatch">توزيع Slash Commands</h2>
-<p>تمرّ كل الـ slash commands في gateway عبر خط أنابيب الحسم نفسه:</p>
-<ol>
-<li><code>resolve_command()</code> من <code>hermes_cli/commands.py</code> المُدخل بالاسم الأساسي (تعالج الأسماء البديلة، ومطابقة البادئات)</li>
-<li>يُتحقّق من الاسم الأساسي مقابل <code>GATEWAY_KNOWN_COMMANDS</code></li>
-<li><code>_handle_message()</code> (<code>gateway/run_inbound.py</code>) عن المعالِج بالاسم — <code>_handle_&lt;name&gt;_command</code> في mixins الخاصة بـ <code>gateway/slash_commands_*.py</code> — عبر <code>_command_handler_table</code> فوق <code>_IDLE_COMMANDS</code> / <code>_PLAIN_COMMANDS</code> في <code>gateway/run_busy.py</code>؛ ولا توجد سلسلة <code>if canonical == ...</code> السلسلة</li>
-<li>بعض الأوامر مقيَّدة بحسب الإعدادات (<code>gateway_config_gate</code> على <code>CommandDef</code>)</li>
-</ol>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="running-agent-guard">حارس الوكيل قيد التشغيل</h3>
-<p>تُرفض الأوامر التي يجب ألا تُنفَّذ أثناء معالجة الوكيل مبكرًا:</p>
-<p>أثناء وجود <code>_quick_key in self._running_agents</code>, <code>_dispatch_busy_slash_command()</code> في <code>gateway/run_busy.py</code> كل أمر معروف حسب <code>CommandDef.busy_policy</code> / <code>busy_handler</code> الخاصة به: نسخة أثناء التشغيل (<code>_busy_&lt;key&gt;_command</code>) إن وُجدت، وإلا المعالِج العادي عندما تسمح <code>busy_policy</code> بذلك، وإلا رسالة رفض (&quot;⏳ Agent is running — <code>/model</code> can&#x27;t run mid-turn…&quot;).</p>
-<p>أوامر التجاوز (<code>/stop</code>, <code>/new</code>, <code>/approve</code>, <code>/deny</code>, <code>/queue</code>, <code>/status</code>) لها معالِجات أثناء التشغيل وتُوزَّع مباشرة (inline).</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="config-sources">مصادر الإعدادات</h2>
-<p>يقرأ gateway الإعدادات من مصادر متعدّدة:</p>
-<table><thead><tr><th>المصدر</th><th>ما يوفّره</th></tr></thead><tbody><tr><td><code>~/.hermes/.env</code></td><td>مفاتيح API ، وتوكنات البوت، وبيانات اعتماد المنصات</td></tr><tr><td><code>~/.hermes/config.yaml</code></td><td>إعدادات النموذج، وإعداد الأدوات، وخيارات العرض</td></tr><tr><td>متغيرات البيئة</td><td>تتجاوز أيًا مما سبق</td></tr></tbody></table>
-<p>خلافًا لـ CLI (الذي يستخدم <code>load_cli_config()</code> بقيم افتراضية مثبَّتة في الكود)، يقرأ gateway ملف <code>config.yaml</code> مباشرةً عبر محمِّل YAML. هذا يعني أن مفاتيح الإعدادات الموجودة في قاموس افتراضيات CLI ولكن غير الموجودة في ملف إعدادات المستخدم قد تتصرّف بشكل مختلف بين CLI و gateway.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="platform-adapters">مهايئات المنصات</h2>
-<p>تُشحن كل منصة مراسلة كمهايئ إضافة تحت <code>plugins/platforms/&lt;name&gt;/</code>؛ ويحتفظ <code>gateway/platforms/</code> بالفئة الأساسية ومهايئات دخول HTTP (<code>api_server</code> و <code>webhook</code> و <code>msgraph_webhook</code>). وتمتد جميعها من <code>BasePlatformAdapter</code> في <code>gateway/platforms/base.py</code>:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="3"></x-keep></div></div>
-<p><strong>التحميل المؤجَّل:</strong> تسجّل إضافات <code>kind: platform</code> المضمّنة محمِّلات <code>register_deferred</code> منخفضة التكلفة في <code>gateway/platform_registry.py</code> (عبر <code>hermes_cli/plugins.py</code>) بحيث لا تُستورد SDKs المنصات إلا عندما يبدأ gateway أو يُسلّم أو يشغّل الإعداد/الحالة — وليس عند تنفيذ <code>hermes chat</code> العادي. يحمّل الحسم مهايئًا واحدًا عند البحث؛ ويشغّل التعداد الكامل المحمِّلات المعلّقة فقط في المسارات التي تحتاج كل منصّة.</p>
-<p>تستخدم منصات موصولات الاختبار التجريبية (connector-backed) المهايئ العام للترحيل (relay) في <code>gateway/relay/</code> بدلًا من وحدة منصّة مباشرة. عند ضبط <code>GATEWAY_RELAY_URL</code> أو <code>gateway.relay_url</code>، يسجّل gateway منصّة <code>relay</code>، ويطلب الموصول عبر WebSocket صادر، ويستقبل إطارات <code>descriptor</code>, <code>inbound</code> و<code>interrupt_inbound</code> على نفس المقبس (socket). يعلن الموصول عن <code>CapabilityDescriptor</code>؛ ويمكن لـ Hermes إرسال ردود صادرة عادية، وعمليات <code>follow_up</code> بدون توكن، وإطارات مقاطعة عائدة عبر relay. يعيش عقد السلك (wire contract) المستند إلى المصدر في <a href="/docs/developer-guide/relay-connector-contract">عقد Relay ↔ Connector</a>.</p>
-<p>تنفّذ المهايئات واجهة مشتركة:</p>
-<ul>
-<li><code>connect()</code> / <code>disconnect()</code> — إدارة دورة الحياة</li>
-<li><code>send()</code> — تسليم الرسائل الصادرة</li>
-<li>تُوحَّد الأحداث الواردة إلى <code>MessageEvent</code> وتُمرَّر عبر <code>handle_message()</code></li>
-</ul>
-<p>يستخدم التنشيط (wake) الداخلي عبر الدفع <code>gateway.wake.admit_internal_event</code>: لا تزال
-<code>handle_message()</code> العامة تعيد <code>None</code>، لكن إيصال <code>_gateway_accepted</code> المحلي للعملية الخاص بالحدث
-لا يُضبط إلا بعد الجدولة أو الإدراج في قائمة الانتظار.
-المعالِج المفقود، أو مفتاح الجلسة الصريح غير المطابق، أو إسقاط بسبب سقف قائمة الانتظار ليست
-قبولًا. يجب على المهايئات المخصّصة التي تتجاوز الاستقبال (ingress) تفويض الأحداث الداخلية إلى
-<code>BasePlatformAdapter.handle_message()</code> (أو تسجيل القبول الفعلي صراحةً)،
-لا معادلة رد نداء استُهلِك/أُسقِط بالقبول. هذا الإيصال منفصل
-عن محاسبة تنفيذ نبضات الجلسة (heartbeat)، ولا يتجاوز التفويض أو الإيقاف الطارئ
-أو حواجز تحضير الدور اللاحقة.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="token-locks">أقفال التوكن</h3>
-<p>تستدعي المهايئات التي تتصل ببيانات اعتماد فريدة <code>acquire_scoped_lock()</code> في <code>connect()</code> و<code>release_scoped_lock()</code> في <code>disconnect()</code>. يمنع هذا وجود profile اثنين يستخدمان نفس توكن البوت في آن واحد.</p>
-<p>يُصدَر تعارض القفل باسم <code>{scope}_lock</code> مع <code>retryable=True</code> بحيث يمكن لإعادة اتصال <strong>أثناء التشغيل</strong> أن تسترجع عملها بمجرد خروج الحائز الآخر. أما عند <strong>بدء التشغيل</strong>، فإن وجود حائز أجنبي حيّ يُعدّ تعارض إعداد: تتعرّف <code>gateway/restart.py::is_global_startup_conflict()</code> على عائلات رموز <code>*_lock</code> / <code>lock_conflict</code>، ويوقف موجّه بدء التشغيل المنصّة بشكل <code>fatal</code> بدلًا من وضعها في قائمة إعادة المحاولة. وإن لم يكن هناك شيء آخر متصل، يخرج gateway بالرمز <code>78</code> (<code>EX_CONFIG</code>, <code>gateway_state=startup_failed</code>) كي يتوقف supervisor عن إعادة تشغيله: systemd عبر <code>RestartPreventExitStatus=78</code>، و s6 عبر finish→125، و launchd عبر <code>KeepAlive.SuccessfulExit=false</code> بعد أن يحوّل wrapper stderr الرمز 78→0. وبجانب فشل نظير مؤقت فعلًا، يبقى الـ gateway حيًا ويعيد النظير وحده المحاولة.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="delivery-path">مسار التسليم</h2>
-<p>تتعامل التسليمات الصادرة (<code>gateway/delivery.py</code>) مع:</p>
-<ul>
-<li><strong>الرد المباشر</strong> — إرسال الاستجابة عائدةً إلى المحادثة الأصلية</li>
-<li><strong>التسليم إلى قناة رئيسية (home channel)</strong> — توجيه مخرجات مهام cron والنتائج الخلفية إلى قناة رئيسية مضبوطة</li>
-<li><strong>التسليم إلى هدف صريح</strong> — يحدّد محرّك الإرسال هدفًا مثل <code>telegram:-1001234567890</code>، مكشوفًا عبر <a href="/docs/guides/pipe-script-output"><code>hermes send</code> CLI</a> لسكربتات الـ shell وعبر أهداف <code>deliver:</code> في cron</li>
-<li><strong>التسليم عبر منصات مختلفة</strong> — التسليم إلى منصّة مختلفة عن منصّة الرسالة الأصلية</li>
-</ul>
-<p>تسليمات مهام cron لا تُرآى (mirror) في سجل جلسة gateway — بل تعيش في جلسة cron الخاصة بها فقط. هذا قرار تصميم متعمَّد لتجنّب انتهاكات تناوب الرسائل.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="hooks">Hooks</h2>
-<p>hooks الخاصة بـ gateway وحدات Python تستجيب لأحداث دورة الحياة:</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="gateway-hook-events">أحداث hooks الخاصة بـ Gateway</h3>
-<table><thead><tr><th>الحدث</th><th>وقت الإطلاق</th></tr></thead><tbody><tr><td><code>gateway:startup</code></td><td>بدء عملية gateway</td></tr><tr><td><code>session:start</code></td><td>بدء جلسة محادثة جديدة</td></tr><tr><td><code>session:end</code></td><td>اكتمال الجلسة أو انتهاء مهلتها</td></tr><tr><td><code>session:reset</code></td><td>يعيد المستخدم ضبط الجلسة بـ <code>/new</code></td></tr><tr><td><code>agent:start</code></td><td>يبدأ الوكيل معالجة رسالة</td></tr><tr><td><code>agent:step</code></td><td>يُكمل الوكيل تكرارًا واحدًا لاستدعاء أداة</td></tr><tr><td><code>agent:end</code></td><td>ينهي الوكيل عمله ويعيد الاستجابة</td></tr><tr><td><code>command:*</code></td><td>تنفيذ أي slash command</td></tr></tbody></table>
-<p>تُكتشَف hooks من <code>gateway/builtin_hooks/</code> (نقطة توسعة — فارغة حاليًا في التوزيعة المُشحَنة؛ <code>_register_builtin_hooks()</code> جذع (stub) بلا عملية) ومن <code>&lt;profile home&gt;/hooks/</code> (مثبّتة من المستخدم؛ <code>~/.hermes/hooks/</code> للـ profile الافتراضي، ودليل لكل profile مخدوم عند تعدد الإرسال — تُحدّد المسارات وقت الاستدعاء، لا عند الاستيراد مطلقًا). وكل hook دليل به <code>HOOK.yaml</code> و<code>handler.py</code>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="memory-provider-integration">تكامل مزوّد الذاكرة</h2>
-<p>عندما تكون إضافة مزوّد ذاكرة (مثل Honcho) مفعّلة:</p>
-<ol>
-<li>ينشئ gateway نسخة <code>AIAgent</code> لكل رسالة بمعرّف الجلسة</li>
-<li>تُهيّئ <code>MemoryManager</code> المزوّد بسياق الجلسة</li>
-<li>تُوجَّه أدوات المزوّد (مثل <code>honcho_profile</code>, <code>viking_search</code>) عبر:</li>
-</ol>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="4"></x-keep></div></div>
-<ol start="4">
-<li>عند انتهاء الجلسة أو إعادة ضبطها، تُطلق <code>on_session_end()</code> للتنظيف وتفريغ البيانات النهائي</li>
-</ol>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="memory-flush-lifecycle">دورة حياة تفريغ الذاكرة</h3>
-<p>حدود المحادثة الصريحة (مثل <code>/new</code>, <code>/reset</code> أو <code>/resume</code>) تفرّغ الجلسة الصادرة وتُنهيها. أما وقت الخمول والحدود اليومية فلا تُنهيها أبدًا.</p>
-<p>إخلاء TTL الخاص بالموارد فقط، و LRU ، وإخلاء ضغط الذاكرة، يودِعون النسخة المخزَّنة مؤقتًا من المحادثة لدى مزوّدي الذاكرة المضبوطين قبل تحرير عملاء الوكيل. وهذا لا يُغلق المحادثة الدائمة: يعيد الدور التالي تحميل نفس المحادثة والهوية.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="background-maintenance">الصيانة الخلفية</h2>
-<p>يشغّل gateway صيانة دورية جنبًا إلى جنب مع معالجة الرسائل:</p>
-<ul>
-<li><strong>نبض cron</strong> — يتحقّق من جداول المهام ويطلق المهام المستحقة</li>
-<li><strong>تدبير الجلسات</strong> — يستعيد الموارد المخزَّنة مؤقتًا دون إنهاء المحادثات</li>
-<li><strong>تفريغ الذاكرة</strong> — يودِع الذاكرة قبل الإخلاء المؤقت اللين</li>
-<li><strong>تحديث الذاكرة المؤقتة (cache)</strong> — يحدّث قوائم النماذج وحالة المزوّدين</li>
-</ul>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="process-management">إدارة العمليات</h2>
-<p>يعمل gateway كعملية طويلة الأمد، تُدار عبر:</p>
-<ul>
-<li><code>hermes gateway start</code> / <code>hermes gateway stop</code> — تحكّم يدوي</li>
-<li><code>systemctl</code> (على لينكس) أو <code>launchctl</code> (على macOS) — إدارة الخدمات</li>
-<li>ملف PID في <code>~/.hermes/gateway.pid</code> — تتبّع عمليات محدَّد بـ profile</li>
-</ul>
-<p><strong>محدَّد بـ profile مقابل عالمي</strong>: <code>start_gateway()</code> يستخدم ملفات PID ضمن نطاق الـ profile. في التشغيل المستقل (gateway لكل profile)، <code>hermes -p x gateway stop</code> يوقف gateway الخاص بذلك الـ profile فقط. عند تعدد الإرسال يوجد gateway واحد لكل مضيف، يملكه الـ profile الذي أطلقه (<code>gateway/host_rendezvous.py</code> ينشر PID والموطن ومجموعة الـ profiles المخدومة؛ و <code>gateway/host_attach.py</code> هو قرار الاتصال/إعادة المسح/الرفض الذي يمر عبره كل أمر لدورة الحياة): يُسقط <code>hermes gateway stop</code> على المالك كل الـ profiles المخدومة، ويرفض <code>hermes -p x gateway stop</code> للـ profile الثانوي المخدوم برمز خروج 78 (لأنه لا يملك gateway خاصًا به). ويتصل <code>gateway run</code> ثانٍ لـ profile مخدوم ثم يخرج بـ 0 — أما تحت supervisor للخدمات فيخرج بـ 75 (EX_TEMPFAIL)، كي تُعاد محاولة الوحدة الزائدة بدل تعليقها: &quot;someone else serves me right now&quot; ملاحظة وقت تشغيل تنتهي بانتهاء تلك العملية، وسيترك 78 (الذي تعامله systemd و s6 و launchd كحالة دائمة) الـ profile عالقًا. يتطلب ATTACH إجابة <code>identify</code> حية من المالك؛ فسجل الالتقاء الذي لا توجد وراءه استجابة يثبت وجود مالك، لا أنه يخدمك، لذا ينتج رفضًا مؤقتًا (خروج 75)، لا اتصالًا مطلقًا. والمالك الذي يجيب بـ <code>multiplex: False</code> لإعادة المسح هو gateway <em>مستقل</em> للـ profile الآخر، وليس multiplexer استبعدك: يبدأ الأمر gateway الخاص بهذا الـ profile بجواره (بنية عملية واحدة لكل profile)، ولا يرفض — فالرفض هناك كان يخرج بـ 78 ويعلّق كل وحدات launchd عدا أول وحدة استحوذت على قفل المضيف. <code>hermes gateway stop --all</code> فحص <code>ps aux</code> للبحث عن كل عمليات gateway وقتلها (يُستخدم أثناء التحديثات). ويُحدَّد كون العملية حية بواسطة <code>gateway.status.live_gateway_pid_for_home</code> (PID + بصمة وقت البدء)، لا مجرد وجود PID مطلقًا.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="background-process-notifications">إشعارات عمليات الخلفية</h2>
-<p><code>terminal(background=true, notify_on_complete=true)</code> يبدأ مراقب gateway يرصد الإكمال ويفعّل دورًا جديدًا للوكيل. مستوى التفصيل: <code>display.background_process_notifications</code> (أو <code>HERMES_BACKGROUND_NOTIFICATIONS</code>): <code>concise</code> (الافتراضي؛ سطر واحد، وتضيف الإخفاقات نهاية المخرجات)، <code>all</code> (تحديثات أثناء التشغيل + المخرجات الخام النهائية)، <code>result</code> (المخرجات الخام النهائية فقط)، <code>error</code> (المخرجات الخام النهائية فقط عند الخروج غير الصفري)، <code>off</code>.</p>
-<p>يُفعَّل المراقب على حلقة الـ gateway وقت التسجيل (<code>terminal_tool_background.py:: _register_completion_watcher</code> → <code>run_notifications.py::arm_process_watcher</code>); <code>pending_watchers</code> ليس إلا البديل للعمليات المسجلة قبل أن يبدأ الـ gateway الخدمة (استعادة checkpoint) أو أثناء توقفه، وتُصرف عند البدء وبعد الدور. لا ترسل مراقبات agent-notify إقرارًا للمستخدم (فالدور التالي للوكيل هو التقرير)، إلا إذا كان الدور الذي أطلق العملية ما زال يعمل عند خروجها — حينها لا يُدرج الحقن إلا متابعة لاحقة، فيُرسل الإقرار الموجز فورًا.</p>
-<p>يصرف مراقب الإكمال الخامل أيضًا <code>watch_match</code> / <code>watch_disabled</code>؛ ولا تلزم متابعة من المستخدم. ويصرف وضع تعطيل الإشعار هذه العناصر دون إيقاظ. تُعاد محاولة إخفاقات النقل؛ ولا تستهلك الجهات المالكة/وسائل النقل الدائمة غير المتاحة محاولات تسليم. تحتفظ أحداث العمليات ضمن نطاق أسماء الـ profile بالـ adapter المالك لها، بما في ذلك إشعارات التقدم/النتيجة الخام. وقبول adapter يعني قبول الإدخال مرة واحدة على الأقل، لا دليلًا على اكتمال دور نموذج أو رد صادر نهائي. وتبقى الإكمالات غير المتزامنة لخادم API صفوف تسليم دائمة، لا أدوار نموذج جديدة مستقلة مطلقًا. اشترط إقرار <code>admit_internal_event</code> لحقن الإكمال/المراقبة: عودة المعالج بـ None ليست قبولًا. يعيد رفض الإدخال كل عناصر الدفعة الشقيقة المطالب بها دون استهلاك محاولة؛ وتحتفظ أخطاء التسليم الفعلية بسياسة إعادة المحاولة المحدودة. تُحدَّد مسارات API الخام المعروفة بعد مصادر المراسلة المحفوظة، وتؤجّل بصمت عند عدم الإتاحة؛ أما المسارات المشوهة فما زالت تحذّر.</p>
-<p>تندمج الإكمالات (completions) التي تصل أثناء انشغال الجلسة في دور واحد في الطابور
-(<code>session_automation.py::_admit_folded_completion</code>): فإذا كان لمسار الإكمال أصلًا
-إكمال ينتظر في نهاية طابور FIFO تمامًا، فإنه يستبدل به قبولًا مدمجًا (النصّان معًا،
-وهوية كل منتِج، وترويسة &quot;N background process results&quot;)، ويلغي الصف المنتظر في
-المعاملة نفسها. ولا يندمج إلا الذيل، لذا يحتفظ prompt وُضع في الطابور بعد إكمال بمكانه
-بينهما؛ أما الصف المنتظر الذي جرت المطالبة به أولًا فيترك الإكمال الجديد ينتظر وحده في الطابور.</p>
-<p>لتنفيذ cron جلسة خاصة. قد تعكس التسليمات المؤهلة للاستمرار المحادثة المواجهة للرد أو تهيئها: المصدر، أو بديل الموطن دون مصدر، أو موطن المنصة المجرد الذي كتبه المستخدم، أو أهداف صريحة مختارة. ولا تمنح توسعات <code>all</code> أهلية العكس إلى الموطن. وتكون الملخصات المعكوسة أدوار مستخدم معلَّمة تُلحق عند حد الدور، مع الحفاظ على تناوب الأدوار (<code>cron/AGENTS.md</code>).</p>

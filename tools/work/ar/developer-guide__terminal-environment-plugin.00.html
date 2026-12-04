@@ -1,7 +1,7 @@
 <header><h1>إضافات مزوّدي بيئة Terminal</h1></header>
 <p>يشغّل Hermes أوامر الـ shell عبر مجموعة قابلة للإضافة من <strong>terminal backends</strong>.
 تعيش الـ backends المدمجة (المحلي، وDocker، وModal، وDaytona، وVercel Sandbox، وSSH)
-في المستودع الأساسي تحت <code>tools/environments/</code>. وتُعدّ
+في المستودع الأساسي تحت <code>terminal_backends/</code>. وتُعدّ
 <a href="https://github.com/NousResearch/hermes-official-plugins/tree/main/singularity" data-ext>إضافة Singularity/Apptainer</a> الرسمية
 مثالًا تطبيقيًا كاملًا لهذه الصفحة. أما مزوّدو الصناديق الرملية (sandbox)
 من طرف ثالث فيتكاملون <strong>كإضافات</strong> بدلًا من ذلك — مستودع إضافة مستقل
@@ -49,6 +49,24 @@
 </ul>
 <p>يُنصَح بالاشتقاق من <code>BaseEnvironment</code> (فهذا يمنحك الآليات المشتركة لمزامنة الملفات
 والعمليات الخلفية) لكنه ليس مطلوبًا.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="background-processes-and-cleanup">العمليات في الخلفية و<code>cleanup()</code></h2>
+<p>يُستطلَع الأمر الذي يعمل في الخلفية (<code>terminal(background=true)</code>) على backend غير محلي
+عبر كائن البيئة (environment) الذي أطلقه. وحين يفكّك Hermes تلك
+البيئة (عبر <code>cleanup()</code> عند إغلاق الجلسة، أو تنظيف البيئات الخاملة، أو الإخلاء بعد
+فشل الاتصال)، يعلّم تلك العمليات بالحالة <code>lost</code> كي تتوقف أدوات الاستطلاع الخاصة بها.
+ولا يفعل ذلك إلا بعد أن تعود <code>cleanup()</code> دون أن ترفع استثناءً (أو تبلّغ بأن
+الـ sandbox زال بالفعل، أي 404 / &quot;not found&quot;)، لأن التنظيف الفاشل قد يترك
+الـ sandbox قيد التشغيل.</p>
+<p>إذا كانت <code>cleanup()</code> لديك تقطع الاتصال فقط بينما تواصل المهام عملها في مكان
+يظل كائن البيئة نفسه قادرًا على الوصول إليه (فالـ backend المدمج لـ SSH
+يعيد الاتصال عند <code>execute()</code> التالية)، فصرّح بذلك كي يواصل المُستطلِع جمع
+رمز الخروج الحقيقي:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="3"></x-keep></div></div>
+<p>القيمة الافتراضية هي <code>True</code>: فبمجرد عودة <code>cleanup()</code>، تكون العمليات قد زالت بالنسبة إلى
+كائن البيئة هذا (انتهت مع الـ sandbox، أو لم يعد الوصول إليها ممكنًا عبره).
+وينطبق ذلك أيضًا على البيئات ذات الـ duck typing التي لا تصرّح بهذه الخاصية. لذا
+ارفع استثناءً من <code>cleanup()</code> فقط ما دام الـ sandbox قد يكون حيًّا؛ وبعد
+تدميره، سجّل أي إخفاق لاحق (مسك دفاتر اللقطات، أو إغلاق العميل) بدلًا من رفعه.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="file-tools-and-the-host-filesystem">أدوات الملفات ونظام ملفات المضيف</h2>
 <p>تمر <code>read_file</code> و <code>write_file</code> و <code>patch</code> و <code>search_files</code> عبر
 <code>execute()</code> في بيئتك، فترى بالضبط الملفات التي تراها أوامرك.
@@ -61,7 +79,7 @@ ripgrep المضمّن، وتفحص (stat) المسارات على المضيف�
 أو sandbox آخر على المضيف يخفي المسارات أو يركّبها للقراءة فقط أو
 يمنح الأوامر <code>$TMPDIR</code> خاصًا بها) يرث القيمة <code>True</code> ويجب أن يعطّلها، وإلا
 تتجاوز أدوات الملفات الـ sandbox:</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="3"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="4"></x-keep></div></div>
 <p>اتركها دون ضبط في الـ backends التي لا ترث من <code>LocalEnvironment</code>؛ فالقيمة الافتراضية
 هي <code>False</code>. أما Hermes v0.22.5 وما قبله فتتجاهل هذه الخاصية وتستخدم مسار المضيف
 السريع لكل صنف فرعي من <code>LocalEnvironment</code>، لذا ثبّت <code>requires_hermes</code> على إصدار أحدث
@@ -77,12 +95,12 @@ ripgrep المضمّن، وتفحص (stat) المسارات على المضيف�
 <p>بدون <code>default_cwd</code>، يبدأ backend الإضافة في <code>/root</code>، ويُستبدل <code>terminal.cwd</code> الذي يبدو مسارًا على المضيف
 بـ <code>/root</code> عند ضبط <code>is_container</code>. أعد مسارًا
 مطلقًا داخل sandbox لتبدأ في مكان آخر:</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="4"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="5"></x-keep></div></div>
 <p>وعندما لا يُعرف دليل home إلا بعد تشغيل sandbox، أعد <code>&quot;~&quot;</code>
 بدلًا من ذلك. عندها يمرر Hermes القيمة <code>cwd=&quot;~&quot;</code> إلى <code>create_environment()</code> (ولا
 يوسّعها أبدًا على المضيف)، وتضبط بيئتك <code>self.cwd</code> على دليل home
 المطلق الذي حلّته:</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="5"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="6"></x-keep></div></div>
 <p>يُبقي Hermes القيمة <code>~</code> افتراضيةً للـ backend، فيحلّ كل sandbox جديد
 دليل home الخاص به، ويسجّل المسار الذي حلّته كل بيئة على تلك البيئة.
 ويمكن أيضًا أن تصل الأوامر مع <code>cwd=&quot;~&quot;</code>؛ وينفّذ <code>BaseEnvironment</code> الأمر <code>cd</code>
@@ -107,7 +125,7 @@ stdout مفتوحين. ويمكن لـ backend من إضافة أن يشارك �
 ويحتاج sandbox إلى <code>bash</code>. يحدد <code>user</code> الحساب الذي يجري التشغيل بموجبه؛ تجاهله إذا كان
 الـ backend الخاص بك لا يستطيع تبديل المستخدمين. أعد قائمة، لا سلسلة أمر واحدة.</li>
 </ol>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="6"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="7"></x-keep></div></div>
 <p>ما زالت صورة sandbox تحتاج إلى حزمة سطح المكتب (Xvnc و Xfce و Chromium و
 <code>cua-driver</code>)؛ والصورة <code>nousresearch/hermes-sandbox:desktop</code> تحتوي عليها. يحتفظ Bot Desktop و
 المتصفح بملفاتهما المؤقتة تحت
@@ -125,3 +143,72 @@ Desktop أي backend يعلن <code>supports_streams</code> بالطريقة ن�
 صندوق رملي خاصة بها بدلًا من مشاركة واحدة — وبدون هذا، يمكن لتشغيلين
 مستقلين مؤقتين الاتصال بآلة افتراضية حية واحدة وحذفها من تحت
 أحدهما الآخر.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="hosted-scopes">النطاقات المستضافة (Hosted scopes)</h2>
+<p>يشغّل النشر المستضاف (hosted) وكلاء عدة مستأجرين (tenants) في عملية Hermes واحدة، ويعيش
+كل ما يخص كل وكيل من أوامر وشيفرة وعمليات خلفية وملفات في
+sandbox بعيد خاص بذلك الوكيل. والـ backend الذي يوفّر تلك الـ sandboxes يضبط
+<code>serves_hosted_scopes = True</code>. وعند ربط <code>hermes_scope.Scope</code> مستضاف
+(أي tenant غير <code>local</code>)، يرفض Hermes كل backend لا يملك هذه الخاصية، بما فيها
+المدمجة، فلا يعمل أي شيء يشغّله وكيل مستضاف على مضيف Hermes أبدًا.</p>
+<p><strong>الهوية.</strong> الـ sandbox ملك للوكيل، لا للمهمة ولا للجلسة:
+<code>SandboxIdentity(scope.tenant, scope.agent)</code> من
+<code>terminal_backends/hosted_scope.py</code>، وليس وسيط أداة ولا معرّف مهمة ولا
+مسار profile. تتشارك جميع جلسات الوكيل sandbox واحدًا؛ ولا يتشاركه وكيلان أبدًا،
+حتى لو حمل الوكيلان الاسم نفسه في tenants مختلفة. ويتلقى <code>create_environment</code>
+إضافةً إلى ذلك <code>scope=</code> (النطاق المربوط) و<code>sandbox=</code> (الهوية)، ويكون <code>task_id</code> هو <code>sandbox.key</code>. أنشئ أو استأنف الـ sandbox الذي
+يسمّيه <code>sandbox</code> ولا شيء غيره.</p>
+<p><strong>الحارس.</strong> يغلّف Hermes البيئة التي تعيدها في
+<code>ScopedEnvironment</code>. وكل استدعاء يمرّ عبره يتحقق أولًا من أن النطاق
+المربوط يسمّي الوكيل نفسه، ويرفع <code>CrossAgentHandleRefused</code> وإلا
+(بما في ذلك حين لا يكون أي نطاق مربوطًا)، ثم يمرّر ذلك النطاق إلى دالتك بالوسيط
+<code>scope=</code>. ويجب أن تنفّذ بيئتك واجهة العمليات المستضافة:
+<code>execute</code> و<code>cleanup</code> و<code>stop_idle</code> و<code>start_process</code> و<code>attach_process</code> و<code>stop_process</code>، إضافةً إلى <code>fetch_file</code> و<code>fetch_realpath</code> و<code>get_temp_dir</code> متى وُجدت لديها، على أن تقبل كل منها <code>scope=</code> (معاملًا مسمّى أو <code>**kwargs</code>). والبيئة
+التي تفتقر إلى واحدة منها، أو التي قد تُسقط النطاق، تُرفض بالاستثناء
+<code>HostedSandboxRequired</code> عند إنشائها. ويعمل منظّف البيئات الخاملة دون أي نطاق
+مربوط: فاستدعاءا <code>stop_idle</code> (التعليق: إبقاء مساحة العمل واستئنافها عند الاستدعاء التالي)
+و<code>cleanup</code> (التدمير) يعملان ضمن النطاق الذي أنشأ الـ sandbox. وأي
+sandbox مستضاف خامل يُعلَّق دائمًا بـ <code>stop_idle</code> ولا يُدمَّر بدلًا من ذلك؛
+أما الـ sandbox الذي لا تزال فيه عملية خلفية تعمل فلا يُنظَّف أبدًا.</p>
+<p><strong>الأدوات.</strong> في النطاق المستضاف تمرّ الطرفية، و<code>execute_code</code> (دائمًا النواة (kernel)
+البعيدة، لا نواة المضيف)، والعمليات الخلفية، وأدوات الملفات (القراءة،
+والكتابة، والتعديل patch، والبحث) كلها عبر بيئتك. ولا تسلك أدوات الملفات
+مسارًا سريعًا على المضيف أبدًا، ولا تفتح المسار المطلوب أو تكتبه أو تسرد محتواه أو تستعلم عن حالته (stat) أو تتبع روابطه على المضيف أبدًا: فسياسات المسارات لديها (قوائم الحظر للبيانات الاعتمادية،
+والملفات المحمية) تحكم على الصيغة اللفظية للمسار. أما الوسائط التي يسمّيها الوكيل (مراجع الرؤية vision
+والفيديو وتوليد الصور) فتُقرأ داخل الـ sandbox، ونتيجة الأداة
+كبيرة الحجم تُكتب داخله، لا على المضيف. وتحمل العمليات الخلفية،
+وأحداث الإكمال والمراقبة والنبض (heartbeat) التي تنتجها، مفتاح
+sandbox الخاص بالوكيل؛ وعملية وكيل آخر لا تتميّز عن عملية
+غير موجودة، وتبقى أحداثها في الطابور له.</p>
+<p><strong>المرفوض في النطاق المستضاف.</strong> الأدوات التي لا مسار لها بعد إلى الـ sandbox تفشل بإغلاق آمن (fail closed)
+قبل أي إعداد أو ملف أو عملية (<code>tools/context.py</code>): أدوات
+المتصفح، وcomputer use وواجهة سطح المكتب، وتوليد الصور/الفيديو، وتحويل النص إلى
+كلام، والمهارات، ومهام cron وسكربتاتها، والتفويض، وkanban، وإدارة الكتالوج
+والاتصالات، والإعداد الأولي (onboarding)، وكل خادم MCP من
+إعدادات الـ profile (ولا تُشغَّل خوادم stdio أبدًا). وكذلك المسارات خارج سجل الأدوات
+التي قد تؤثر في المضيف: نقاط الحفظ checkpoints والتراجع، وshell المضمّن في
+المهارات، والمراجع المبدوءة بـ <code>@</code>، وفحص git لمساحة العمل، وتسليم الوسائط بمسار المضيف،
+ومدخلات ملفات الموصّلات (connectors)، واستخراج المستندات، وتفريغ الصوت إلى نص.</p>
+<p><strong>العمليات طويلة العمر.</strong> وتنفّذ البيئة المستضافة أيضًا:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="8"></x-keep></div></div>
+<p>يحمل <code>ProcessStream</code> (من <code>sandbox_scope</code>) أنبوبَي البايتات <code>stdin</code> و<code>stdout</code>
+ودالة <code>poll()</code> تعيد حالة الخروج أو <code>None</code>. والتدفق الذي يعيده Hermes
+يغلّف تدفقك: فكل عملية على الأنابيب و<code>poll()</code> تتحقق من النطاق المربوط، لذا
+يُرفض أي حامل آخر للتدفق الذي حصل عليه وكيل ما. وأي استدعاء لاحق في الجلسة نفسها يتصل
+بالـ <code>ProcessRef</code> الصادر عن التدفق الأول؛ والمرجع الذي
+يسمّي sandbox وكيل آخر يُرفض قبل تشغيل دالتك. وتنفّذ الـ backends
+المدمجة هذه أيضًا (<code>terminal_backends/environment_processes.py</code>: الـ backend
+المحلي على هذا المضيف، وdocker/ssh وإضافات <code>supports_streams</code> عبر
+بادئة exec الخاصة بها). أما تعليق الـ sandbox بعد إيقاف عملياته الخاملة،
+والعزل الشبكي بين الـ sandboxes، فمن مسؤوليتك.</p>
+<p><strong>بيانات الاعتماد</strong> لا تصل أبدًا إلى sandbox مستضاف بوصفها قيمًا من مخزن الأسرار.
+ولا يوجد بعدُ وسيط لبيانات الاعتماد (credential broker)، لذا لا يمرّر Hermes أيًّا منها.</p>
+<p><strong>المطابقة (Conformance).</strong> يحوي <code>terminal_backends/conformance.py</code>
+فحوص العزل التي يشغّلها Hermes على الـ backend الوهمي المسجِّل لديه
+(<code>tests/tools/test_sandbox_scope_conformance.py</code>): أدوات A تخاطب sandbox
+A فقط؛ والمقبض (handle) الذي يسمّي وكيلًا آخر يُرفض؛ ولا تمسّ أي أداة ملفات أو قراءة وسائط
+نظام ملفات المضيف (يُتحقَّق من ذلك بملف مضيف وsymlink مزروعين، وبـ audit hook
+ومراقبة <code>stat</code>/<code>lstat</code>/<code>readlink</code>)؛ والعملية الخلفية
+التي يبدؤها A، وأحداثها، غير مرئية لـ B؛ والنتيجة كبيرة الحجم تبقى في
+الـ sandbox؛ والعمل الجاري يُبقي الـ sandbox حيًّا، والـ sandbox الخامل يُعلَّق
+ضمن نطاق مالكه؛ والأدوات المقتصرة على المضيف تُرفض. شغّل الفحوص نفسها
+على مزوّدك.</p>

@@ -32,15 +32,25 @@
 <p>يوجد تسجيل القنوات في R2 ضمن <code>releases/channels/NAME.json</code>، لا في خريطة قنوات محفوظة في المستودع. تحدّد حزم القنوات هذا السجل وبيان build المرتبط ببصمته قبل اختيار خلاصة أصلية غير قابلة للتغيير. يحافظ الطلب المقبول على ثبات هوية التطبيق عبر البُنى، ويسجّل commit المصدر منفصلًا عن إصدار الحزمة الأصلي المتزايد.</p>
 <p>تحتفظ العملاء الحالية ذات الوسوم بعناوين URL لخلاصاتها الأصلية. يحسب محوّل <code>apps/desktop/update-feed.cjs</code> العام هذه المسارات القديمة؛ ولا يسجّل القنوات. تكتب أداة البناء URL القديم في <code>app-update.yml</code>؛ ويمكن لـ <code>updates.desktop_feed_base_url</code> توفير URL صريح لقاعدة حاوية التخزين.</p>
 <ul>
-<li>Stable: <code>releases/darwin/stable/stable-mac.yml</code></li>
+<li>Stable: <code>releases/darwin/stable/stable-mac.yml</code> (وكذلك الاسم المستعار غير المرتبط برقم إصدار لملف DMG الخاص بـ Apple Silicon في <code>releases/darwin/stable/HermesBundled-mac-arm64.dmg</code>، ويُحدَّث أثناء ترقية سطح المكتب المستقر مع <code>Cache-Control: no-store</code><bdi>)</bdi></li>
 <li>Canary: <code>releases/darwin/canary/canary-mac.yml</code></li>
 <li>Light: المسارات نفسها مع <code>light/</code> بين <code>darwin/</code> والقناة.</li>
 <li>النواتج: <code>releases/tag/TAG/FILENAME</code>، وتستخدمها روابط التنزيل والخلاصات معًا.</li>
 <li>نواتج بناء القنوات والبيانات الوصفية الأصلية: <code>releases/channel-builds/BUILD_ID/</code>.</li>
 </ul>
 <p>الإيقاف التدريجي عملية تختلف عن التحديث الأصلي: تشير القناة القديمة إلى وجهة رسمية مؤهلة، لا إلى حزمة ذات اسم مختلف ضمن خلاصتها الأصلية. يجب أن يحافظ إجراء الانتقال الصريح على حالة المستخدم ويتحقق من جاهزية الوجهة قبل إزالة تطبيق المعاينة. يتيح إبقاء بيان الجهة المستقبلة المؤهلة غير قابل للتغيير انتقال معاينة غير متصلة حتى بعد تقدم قناة الوجهة؛ وتتولى الوجهة التحديثات بعد ذلك.</p>
-<p>يبني سير العمل الحالي النسخة bundled على بيئات تشغيل ARM64 و Intel. ولـ Light توجيه منفصل للعملاء والخلاصات، لكن هذا التغيير لا يتضمن مسارًا له في مصفوفة الإصدار.</p>
-<p><code>python -m scripts.releases.r2 finalize</code> يتطلب ملف بيانات وصفية لكل معمارية، باسم <code>arm64-CHANNEL-mac.yml</code> و <code>x64-CHANNEL-mac.yml</code>. ويرفض الإصدارات والنسخ والمعماريات والبصمات الخاطئة وحقول المسارات القديمة غير المتسقة. يُجلب كل ZIP/DMG مشار إليه كتدفق ويُفحص مقابل SHA-512 والحجم الخاصين به. يتحقق النشر من الإصدار المباشر، ويستبدل ETag الخاص به بشروط، ثم يقرأ الخلاصة الناتجة للتحقق. لا يمكن استبدال نواتج macOS ذات الوسم نفسه ببايتات مختلفة. تستخدم الخلاصات القابلة للتغيير <code>Cache-Control: no-store</code>. تحمي سياسة الاحتفاظ بـ canary النواتج و blockmaps التي تشير إليها الخلاصات المباشرة. وتمنع الخلاصة غير القابلة للقراءة عملية التنظيف.</p>
+<p>يبني سير العمل الحالي النسخة المضمّنة <bdi class="term">(bundled)</bdi> على runners بمعمارية ARM64 فقط؛ فلا
+توجد مرحلة لـ Intel <bdi class="term">(x64)</bdi>. أما النسخة Light فلها توجيه منفصل للعميل والخلاصة <bdi class="term">(feed)</bdi>، لكن ليس لها
+مرحلة في مصفوفة الإصدار ضمن هذا التغيير.</p>
+<p>يتطلب <code>python -m scripts.releases.r2 finalize</code> ملف بيانات وصفية واحدًا بالضبط،
+باسم <code>arm64-CHANNEL-mac.yml</code>. ويرفض الإصدارات
+والنسخ والمعماريات والبصمات الخاطئة وحقول المسارات القديمة غير المتسقة.
+يُجلب كل ZIP/DMG مشار إليه كتدفق ويُفحص مقابل SHA-512 والحجم الخاصين به.
+يتحقق النشر من الإصدار المباشر، ويستبدل ETag الخاص به بشروط،
+ثم يقرأ الخلاصة الناتجة للتحقق. لا يمكن استبدال نواتج macOS ذات الوسم نفسه
+ببايتات مختلفة. تستخدم الخلاصات القابلة للتغيير <code>Cache-Control: no-store</code>.
+تحمي سياسة الاحتفاظ بـ canary النواتج و blockmaps التي تشير إليها الخلاصات المباشرة.
+وتمنع الخلاصة غير القابلة للقراءة عملية التنظيف.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="client-lifecycle">دورة حياة العميل<a href="#client-lifecycle" class="hash-link" aria-label="رابط مباشر إلى دورة حياة العميل" title="رابط مباشر إلى دورة حياة العميل" translate="no">​</a></h2>
 <p>لا تُنزّل عمليات التحقق شيئًا تلقائيًا. يعيد التطبيق التحقق من الإصدار وينزّله، وينتظر قبول Squirrel.Mac للتطبيق الموقّع. وعندئذٍ فقط يوقف Hermes الـ backends التابعة للتطبيق ويطلب التثبيت وإعادة التشغيل. ولا تؤدي عمليات الإنهاء غير المرتبطة إلى التثبيت. وتترك حالات فشل التنزيل والتحقق الأصلي الـ backends تعمل. ولا يمكن لعمليات التحقق المتزامنة استبدال هدف عملية التطبيق. ولا يعدّل مُحدِّث النسخة المسحوبة الحالي حزمة التطبيق المغلقة.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="release-environment">بيئة الإصدار<a href="#release-environment" class="hash-link" aria-label="رابط مباشر إلى بيئة الإصدار" title="رابط مباشر إلى بيئة الإصدار" translate="no">​</a></h2>
@@ -51,7 +61,18 @@
 <li><code>CLOUDFLARE_R2_ACCOUNT_ID</code>، <code>CLOUDFLARE_R2_ACCESS_KEY_ID</code>، <code>CLOUDFLARE_R2_SECRET_ACCESS_KEY</code>: أسرار الوصول إلى حاوية التخزين.</li>
 <li><code>CLOUDFLARE_R2_BUCKET</code>، <code>CLOUDFLARE_R2_PUBLIC_URL</code>: متغيرات المستودع/البيئة.</li>
 </ul>
-<p>يتطلب النشر بيانات اعتماد Apple. يتولى hook الحالي الذي يلي التوقيع التوثيق، لذا يُعطّل مسار التوثيق الثاني في electron-builder. تتحقق بوابة النشر من التوقيع والتذكرة المرفقة وتقييم Gatekeeper. وتنتظر مهمة النشر على Darwin اكتمال البناءين الأصليين وتنفّذ عمليات الكتابة إلى القناة بالتتابع.</p>
+<p>يتطلب النشر بيانات اعتماد Apple. يتولى hook الخاص بـ <code>afterSign</code> توثيق <bdi class="term">(notarization)</bdi> ملف <code>.app</code>
+(ولذلك عُطِّل مسار التوثيق الثاني في electron-builder)، ويتولى
+<code>artifactBuildCompleted</code><bdi> (</bdi><code>scripts/notarize-dmg.mjs</code>) توقيع ملف <code>.dmg</code> الخارجي
+باستخدام <code>--timestamp</code>، ثم توثيقه وإلصاق تذكرة التوثيق به <bdi class="term">(stapling)</bdi>، والتحقق من <code>codesign</code> و <code>stapler</code>
+و <code>spctl -t open --context context:primary-signature</code>، ثم تحديث
+<code>.dmg.blockmap</code> وتجزئات الخلاصة <bdi class="term">(feed)</bdi> انطلاقًا من البايتات بعد الإلصاق. وتتحقق بوابة النشر
+واختبار smoke على macOS من ملف <code>.dmg</code> الخارجي ومن <code>.app</code> الموجود بداخله معًا.
+يرفض تسجيل البناء ملف ZIP للتحديث بحجم 1 GiB (1,073,741,824 بايت) أو
+أكثر: فإصدارات Squirrel.Mac السابقة لـ Electron 44.7، ومنها ما يأتي مع v0.22.0، تقرأ ملف ZIP كاملًا
+في الذاكرة وتنهار عند تنزيل ملف بهذا الحجم
+(<a href="https://github.com/electron/electron/issues/55089" target="_blank" rel="noopener noreferrer">electron/electron#55089</a>).
+ينتظر job النشر الخاص بـ Darwin اكتمال بناء arm64 واختبار smoke الخاص به، ويُسلسل عمليات الكتابة على القنوات <bdi class="term">(channels)</bdi>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="verification-limits">حدود التحقق<a href="#verification-limits" class="hash-link" aria-label="رابط مباشر إلى حدود التحقق" title="رابط مباشر إلى حدود التحقق" translate="no">​</a></h2>
 <p>تختبر اختبارات الأدوات المساعدة الاستراتيجية وترتيب الأحداث الأصلية والتحقق من الخلاصة والنشر المشروط والاحتفاظ. ولا تثبت تثبيتًا موقّعًا أو استبدال التطبيق فعليًا.</p>
 <p>تندرج مشغّلات تحديث الحزم الأصلية على macOS ضمن <a href="https://github.com/NousResearch/hermes-agent/blob/main/tests/install/BUNDLED_UPDATES.md" target="_blank" rel="noopener noreferrer">عائلة التثبيت/التحديث</a> الحالية. تتطلب بوابة stable انتقالات بين حزم موقّعة على كلتا المعماريتين. ويحتاج كل ادعاء قبول إلى تشغيل أصلي ناجح لزوج الحزمتين القديمة والجديدة المعني تحديدًا. ولا تثبت تعريفات سير العمل ونتائج الأدوات المساعدة التاريخية قبول رأس الـ branch الحالي. راجع <a href="../developer-guide/pm-audit-status.html">حالة تدقيق PM</a> للاطلاع على سجلات الإثبات المحددة النطاق.</p></div><footer class="theme-doc-footer docusaurus-mt-lg"><div class="row margin-top--sm theme-doc-footer-edit-meta-row"><div class="col noPrint_WFHX"><a href="https://github.com/NousResearch/hermes-agent/edit/main/website/docs/developer-guide/macos-bundle-updates.md" target="_blank" rel="noopener noreferrer" class="theme-edit-this-page"><svg fill="currentColor" height="20" width="20" viewBox="0 0 40 40" class="iconEdit_Z9Sw" aria-hidden="true"><g><path d="m34.5 11.7l-3 3.1-6.3-6.3 3.1-3q0.5-0.5 1.2-0.5t1.1 0.5l3.9 3.9q0.5 0.4 0.5 1.1t-0.5 1.2z m-29.5 17.1l18.4-18.5 6.3 6.3-18.4 18.4h-6.3v-6.2z"></path></g></svg>تعديل هذه الصفحة</a></div><div class="col lastUpdated_JAkA"></div></div></footer></article><nav class="docusaurus-mt-lg pagination-nav" aria-label="صفحات الوثائق"><a class="pagination-nav__link pagination-nav__link--prev" href="../developer-guide/stable-releases.html"><div class="pagination-nav__sublabel">السابق</div><div class="pagination-nav__label">قبول الإصدارات المستقرة وترقيتها</div></a><a class="pagination-nav__link pagination-nav__link--next" href="../developer-guide/pm-audit-status.html"><div class="pagination-nav__sublabel">التالي</div><div class="pagination-nav__label">حالة معالجة ملاحظات تدقيق إدارة الحِزم</div></a></nav></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#feed-contract" class="table-of-contents__link toc-highlight">عقد الخلاصة</a></li><li><a href="#client-lifecycle" class="table-of-contents__link toc-highlight">دورة حياة العميل</a></li><li><a href="#release-environment" class="table-of-contents__link toc-highlight">بيئة الإصدار</a></li><li><a href="#verification-limits" class="table-of-contents__link toc-highlight">حدود التحقق</a></li></ul></div></div></div></div></main></div></div></div>

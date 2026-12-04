@@ -74,10 +74,11 @@ Portal)</bdi>. هذا مطلوب لأن <code>client_id</code> وروابط إع
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="capability-detection--fallback">اكتشاف القدرات والاحتياط<a href="#capability-detection--fallback" class="hash-link" aria-label="رابط مباشر إلى اكتشاف القدرات والاحتياط" title="رابط مباشر إلى اكتشاف القدرات والاحتياط" translate="no">​</a></h2>
 <p>يقرأ سطح المكتب نقطة نهاية gateway العامة <code>/api/status</code>، التي تعلن
 مصفوفة <code>auth_flows</code>:</p>
-<table><thead><tr><th>قيمة <code>auth_flows</code></th><th>المعنى</th></tr></thead><tbody><tr><td><code>[&quot;cookie&quot;, &quot;native_pkce&quot;]</code></td><td>يدعم gateway تسجيل الدخول الأصلي ← يستخدمه التطبيق</td></tr><tr><td><code>[&quot;cookie&quot;]</code></td><td>يدعم gateway التدفّق القديم فقط ← يستخدم التطبيق webview المضمَّن</td></tr><tr><td><em>(الحقل غائب)</em></td><td>gateway أقدم ← يستخدم التطبيق webview المضمَّن</td></tr></tbody></table>
-<p>إذا أُعلِن دعم تسجيل الدخول الأصلي لكنه فشل لسبب محلي — مثل أن أداة أمان
-تحجب مستمِع loopback، أو أغلقت تبويب المتصفح — يعود
-التطبيق <strong>تلقائيًا إلى التدفّق المضمَّن</strong> حتى تتمكّن من تسجيل الدخول رغم ذلك.</p>
+<table><thead><tr><th>قيمة <code>auth_flows</code></th><th>المعنى</th></tr></thead><tbody><tr><td><code>[&quot;cookie&quot;, &quot;native_pkce&quot;]</code></td><td>يدعم الـ gateway تسجيل الدخول الأصلي <bdi class="term">(native sign-in)</bdi> → يستخدمه التطبيق عندما يكون مزوّد واحد على الأقل من المزوّدين المُعلَن عنهم غير معتمد على كلمة المرور فقط</td></tr><tr><td><code>[&quot;cookie&quot;]</code></td><td>يدعم gateway التدفّق القديم فقط ← يستخدم التطبيق webview المضمَّن</td></tr><tr><td><em>(الحقل غائب)</em></td><td>gateway أقدم ← يستخدم التطبيق webview المضمَّن</td></tr></tbody></table>
+<p>إذا أُعلن عن تسجيل الدخول الأصلي لكنه فشل لسبب محلي — مثل أن
+تحجب أداة أمان مستمِع loopback، أو أن تغلق تبويب المتصفح —
+فإن التطبيق يعرض الخطأ بدلًا من فتح نافذة تسجيل دخول ثانية مضمَّنة؛ فكل نقرة
+على تسجيل الدخول تفتح نافذة واحدة على الأكثر.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="token-lifecycle">دورة حياة الرمز <bdi class="term">(Token)</bdi><a href="#token-lifecycle" class="hash-link" aria-label="رابط مباشر إلى دورة حياة الرمز (Token)" title="رابط مباشر إلى دورة حياة الرمز (Token)" translate="no">​</a></h2>
 <ul>
 <li><strong>رمز الوصول <bdi class="term">(Access token)</bdi></strong>: قصير العمر (دقائق). يُرسَل كـ <code>Authorization: Bearer</code> في
@@ -92,16 +93,23 @@ Portal)</bdi>. هذا مطلوب لأن <code>client_id</code> وروابط إع
 قديم لذلك gateway.</li>
 </ul>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="for-gateway-operators">لمشغّلي gateway<a href="#for-gateway-operators" class="hash-link" aria-label="رابط مباشر إلى لمشغّلي gateway" title="رابط مباشر إلى لمشغّلي gateway" translate="no">​</a></h2>
-<p>يتوفّر تسجيل الدخول الأصلي تلقائيًا على أي gateway مُقيَّد لديه
+<p>يتوفّر تسجيل الدخول الأصلي تلقائيًا على أي gateway مُقيَّد <bdi class="term">(gated)</bdi> لديه
 مزوّد جلسة تفاعلية مسجَّل. لا حاجة لأي إعداد — مسارات
 <code>/auth/native/*</code> وإعلان <code>auth_flows</code> جزء من نظام مصادقة لوحة
 التحكم الفرعي. يتوسّط مزوّدو OAuth (مثل مزوّد <strong>Nous</strong> المضمَّن)
-إعادة التوجيه إلى مزوّد الهوية الأعلى؛ أما مزوّدو كلمة المرور (مثل إضافة
-<strong>basic-auth</strong> المضمَّنة) فيُنزلون متصفح النظام على نموذج بيانات اعتماد
-<code>/login</code> الخاص بـ gateway بدلًا من ذلك — وهذا ما يتيح لمديرات كلمات مرور
-نظام التشغيل (macOS Passwords، إلخ) ملء النموذج تلقائيًا، وهو أمر لا يستطيع أي
-webview مضمَّن في سطح المكتب تقديمه. بيانات الاعتماد المعتمِدة على رمز فقط (مثل drain) ليست
+إعادة التوجيه إلى مزوّد الهوية الأعلى <bdi class="term">(IDP)</bdi>؛ أما مزوّدو كلمة المرور (مثل إضافة
+<strong>basic-auth</strong> المضمَّنة) فيمكنهم إنزال متصفح النظام لدى العميل الأصلي على نموذج بيانات اعتماد
+<code>/login</code> الخاص بالـ gateway بدلًا من ذلك، حيث يمكن لمديري كلمات مرور
+نظام التشغيل (macOS Passwords، إلخ) ملؤه تلقائيًا. أما Hermes Desktop نفسه فيختار حاليًا
+نافذة تسجيل الدخول المضمَّنة عندما يكون كل مزوّد مُعلَن عنه معتمدًا على كلمة المرور فقط (انظر
+أدناه). وبيانات الاعتماد المعتمِدة على token فقط (مثل drain) ليست
 تسجيلات دخول تفاعلية ولا تعلن <code>native_pkce</code>.</p>
+<p>من تطبيق سطح المكتب، يختار زر تسجيل الدخول في نموذج Remote gateway
+(<strong>Sign in with <code>&lt;provider&gt;</code></strong>، أو <strong>Sign in</strong> العام في gateway
+يعتمد على كلمة المرور فقط) المسار بحسب فحص القدرات: فالـ gateway الذي يعلن
+<code>native_pkce</code> <strong>و</strong>يوفّر مزوّدًا لا يعتمد على كلمة المرور يشغّل مسار PKCE هذا
+عبر متصفح النظام، بينما يختار Desktop مع backend يعتمد على كلمة المرور فقط نافذة تسجيل الدخول
+المضمَّنة التي تعرض نموذج <code>/login</code> نفسه. انظر <a href="../user-guide/desktop.html#connecting-to-a-remote-backend">الاتصال بـ backend بعيد</a>.</p>
 <p>نقاط النهاية ذات الصلة (كلها عامة، وضمن التمهيد قبل المصادقة، مثل مسارات
 <code>/auth/*</code> الخاصة بـ OAuth الموجودة):</p>
 <ul>

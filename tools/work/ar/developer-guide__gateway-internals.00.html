@@ -41,6 +41,9 @@ true: يحلّ <code>canonical_session</code> العنوان <code>Bot Chat</cod
 وتتطلب قراءات الـ subagent سلسلة الأسلاف الحية للكائن الأب الحالي، لا مجرد تساوي
 معرّفات الجلسات؛ وتُحدّ الذيول بـ 16 KiB. وتعيد الأبناء المفقودة أو المسحوبة
 <code>available: false</code>. وهذه قراءات، لا ضوابط توجيه الأبناء أو إيقافهم.</p>
+<p>تحمل صفوف <code>subagent.list</code> أيضًا الحقل <code>child_session_id</code>: وهو معرّف الجلسة المخزّنة الخاصة بالـ subagent الفرعي
+(ويكون <code>null</code> إلى أن تكون له جلسة). والنص المخزّن لجلسة الـ subagent، سواء كان جاريًا أو منتهيًا، يُقرأ عبر
+<code>session.transcript</code> مع <code>subagent_id</code> (راجع <a href="/docs/developer-guide/gateway-local-sessions">الجلسات المحلية في Gateway</a>).</p>
 <p>تعيد سياسات العمّال المُدارين <code>unsupported_projection</code> لقراءات العمليات/الـ subagents:
 فسجل المالك المحلي للعملية لا يستطيع وصف مفسّر آخر بصدق.
 ولا تفعّل إسقاطات القراءة هذه تعديلات التحكم (<code>session.control</code>) ولا تعديلات العمليات ولا توجيه الـ subagents.</p>
@@ -95,19 +98,20 @@ true: يحلّ <code>canonical_session</code> العنوان <code>Bot Chat</cod
 تفويض المرسل والارتباط المحتفظ به بالموصّل/الـ profile، ويترك الصفوف
 مصطفة عند عدم توفر مسار أو نقل أو تفويض. ويسمح استعادة تلك
 الإعدادات بالاسترداد في بدء تشغيل لاحق.</p>
-<p>يصبح القبول المنقطع الذي كان قد بدأ <code>unknown</code> ويوقف طابور FIFO لجلسته؛
-ولا تعمل توابعه تلقائيًا. وتُستبعد أدوار إعادة التشغيل الاصطناعية القديمة
+<p>يصبح القبول (admission) المنقطع الذي كان قد بدأ بالحالة <code>unknown</code> ويوقف طابور FIFO الخاص بجلسته مؤقتًا؛
+ولا تعمل الإدخالات التابعة له تلقائيًا. وتُستبعد أدوار إعادة التشغيل الاصطناعية القديمة
 من الجلسات التي لها سجل قبول معتمد، فلا يمكنها التسابق مع الطابور
-الدائم أو تجاوز إيقاف مجهول. ولا يُعاد استدلال المدخلات المكتملة عند إعادة التشغيل.
-وتحت <code>gateway.multiplex_profiles</code> ينشئ الإقلاع سلطة جلسات واحدة لكل
-home profile مخدوم (الافتراضي إضافةً إلى كل مجلد تحت <code>profiles/</code>)، ترتبط كل منها
-بـ <code>state.db</code> الخاص بذلك الـ home وتدخل ضمن نطاق وقت التشغيل لذلك الـ profile. وكل
-مسار قبول (رسالة بوت، API و webhook بالصيغة <code>/p/&lt;profile&gt;/</code>، إطلاق cron، إرسال
-kanban، ارتباط CLI/Desktop/ACP الأصلي) يحلّ سلطته من home الـ profile
-الموجَّه إليه، لذا يصح الاسترداد وترتيب FIFO والتسوية لمرة واحدة بالضبط لكل profile،
-ولا تصل صفوف الثانوي أبدًا إلى سجل الافتراضي. ويكتشف عملاء الـ profile الثانوي المخدوم
+الدائم أو تجاوز إيقاف الحالة المجهولة. ولا يُعاد استدلال (infer) المدخلات المكتملة عند إعادة التشغيل.
+وتحت <code>gateway.multiplex_profiles</code> تُنشئ عملية الإقلاع (bootstrap) سلطة جلسات واحدة لكل
+home لـ profile مخدوم (الـ profile الافتراضي إضافةً إلى كل مجلد تحت <code>profiles/</code>)، وترتبط كل سلطة
+بملف <code>state.db</code> الخاص بذلك الـ home وتدخل ضمن نطاق وقت التشغيل (runtime scope) لذلك الـ profile. وكل
+مسار قبول (رسالة بوت، وAPI وwebhook بالصيغة <code>/p/&lt;profile&gt;/</code>، وإطلاق cron، وإرسال
+kanban، وارتباط CLI/Desktop/ACP الأصلي) يحلّ سلطته من home الـ profile
+الموجَّه إليه، لذا يصحّ الاسترداد وترتيب FIFO والتسوية لمرة واحدة بالضبط (exactly-once) لكل profile،
+ولا تصل صفوف الـ profile الثانوي أبدًا إلى سجل الـ profile الافتراضي. ويكتشف عملاء الـ profile الثانوي المخدوم
 المُجمِّع (multiplexer) عبر واصف الـ home الافتراضي
-(<code>served_profiles</code>) ويرتبطون بمقبس التحكم الخاص به بـ <code>profile_id</code> الخاص بهم.</p>
+(<code>served_profiles</code>) ويرتبطون بمقبس التحكم (control socket) الخاص به بالـ <code>profile_id</code> الخاص بهم
+(<a href="#local-control-socket-public-client-contract">مقبس التحكم المحلي</a>).</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="shared-authority-local-slash-commands">أوامر slash المحلية للسلطة المشتركة</h2>
 <p>تقبل الجلسات المحلية الموثّقة <code>slash.exec({session_id, command})</code> و
 <code>command.dispatch({session_id, name, arg})</code>. وكلاهما يستخدم سجل الأوامر الحالي
@@ -115,10 +119,10 @@ kanban، ارتباط CLI/Desktop/ACP الأصلي) يحلّ سلطته من hom
 ويجب أن يطابق المحدِّد الاختياري <code>profile</code> الـ profile الخاص بالـ daemon المالك. وتُرفض
 مصادر المستدعي وتجاوزات التوجيه؛ ولا يمكن لفاعل موثّق آخر تشغيل
 الجلسة.</p>
-<p>أوامر القراءة المدعومة هي <code>/help</code> و <code>/commands</code> و <code>/status</code> و <code>/context</code> و <code>/version</code>
-و <code>/whoami</code> (<code>session:read</code>). ويتطلب <code>/title</code> الصلاحية <code>session:control</code> حتى للاستعلام،
-ويحتفظ برفض الانشغال الحالي. وتعمل الأسماء المستعارة في السجل. وتستخدم نتائج المعالجات
-<code>{type: &quot;exec&quot;, output}</code>.</p>
+<p>أوامر القراءة المدعومة هي <code>/help</code> (بما فيها <code>/help &lt;page&gt;</code>) و<code>/status</code> و<code>/context</code> و<code>/version</code>
+و<code>/whoami</code> (<code>session:read</code>). ويتطلب <code>/title</code> الصلاحية <code>session:control</code> حتى عند الاستعلام فقط،
+ويحتفظ برفض حالة الانشغال (busy) الحالي. وتعمل الأسماء المستعارة (aliases) في السجل. وتستخدم نتائج المعالجات
+الصيغة <code>{type: &quot;exec&quot;, output}</code>.</p>
 <p>تُحلّ أسماء المهارات والأسماء المستعارة للأوامر السريعة المهيأة التي تشير إلى أوامر أو مهارات مدعومة
 في profile المالك. ويتطلب حل المهارات <code>session:submit</code> ويعيد
 <code>{type: &quot;skill&quot;, name, message, display}</code>. ويرسل Desktop/Ink الرسالة
@@ -196,6 +200,31 @@ profile الـ daemon المملوك؛ ويُرفض محدِّد profile آخر.
 <p>يفصل عارضو ACP وCLI المنتهي نفسهم مع إشعار استرداد صريح إذا أصبح مدخل
 مقبول محجوبًا خلف تنفيذ مجهول. ويبقى المدخل المقبول
 في الطابور: احسم الدور المفقود قبل المتابعة بدلًا من إعادة إرساله.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="private-control-request-workers">عمّال طلبات التحكم الخاصة (Private control request workers)</h2>
+<p>يملك مستمع التحكم في POSIX مجمّعَي تنفيذ (executors) خاصين به: أحدهما لطلبات المنتجين المستضافين (hosted producers)
+والآخر لكل طلبات التحكم الأخرى. تستدعي عملية <code>hosted-producer</code>
+بصورة متزامنة <code>hosted-attest</code> و<code>identify</code>، ثم تنتظر عمل الجلسة
+المعتمد (canonical) على حلقة المالك، ولذلك يجب ألا تنتظر استدعاءاتها المرتدة خلف
+المنتجين الذين ينتظرونها، ولا يشغل أيٌّ من المجمّعَين المنفّذَ الافتراضي للحلقة
+الذي يستخدمه عمل الجلسات. وعدد العمّال في كل مجمّع هو القيمة الافتراضية لـ
+<code>ThreadPoolExecutor</code> وطابوره غير محدود: فعدد كافٍ من الطلبات البطيئة المتزامنة من النوع نفسه
+ما يزال ينتظر بعضه خلف بعض؛ والفصل يزيل فقط
+دورة الاعتماد بين المنتج والاستدعاء المرتد. ولا تحلّ جدولة الطلبات محل
+فحوص النظير (peer) والغلاف (envelope) القائمة.</p>
+<p>يؤدي إيقاف المستمع إلى إلغاء العمل المنتظر في الطابور وإنهاء المجمّعَين. أما المعالجات
+التي بدأت العمل بالفعل فتحتفظ بمهل RPC القائمة لها؛ وأي مستمع يُعاد تشغيله يحصل على
+مجمّعات جديدة. ويحتفظ مستمع named pipe في Windows بدورة حياة العمّال الأصلية الخاصة به.</p>
+<p>تعالج عملية استرداد الغرفة المستضافة (hosted-room recovery) عمليات الإيقاف المحفوظة قبل عمل نقطة فحص السياسة (policy checkpoint). ولا يُحسم أي
+محاولة معتمدة (canonical) غير مؤكدة إلا لأجل Stop محفوظ يسمّي المهمة
+وجيل التنفيذ (execution generation) بدقة، وفقط عندما يُبلغ العضو بأنه غير نشط.
+ويجب أن يقرّ الطابور المعتمد لدى العضو بالإلغاء قبل أن تُعلَّم مهمة الغرفة
+بأنها ملغاة؛ فالمحاولة <code>unknown</code> غير النشطة ليست بحد ذاتها إقرارًا.
+ويُبلغ حسمها بالنتيجة التي أتمّها طابور العضو فعليًا: فإذا كان
+ذلك المالك ما يزال يحتفظ بالإجابة المنتهية للدور (وفشلت كتابة تسويتها فقط)،
+فتُعتمد الإجابة وتسوّيها الغرفة وتنشرها مرة واحدة بدلًا من
+إلغاء المهمة. ويتبع تجاهل (discard) المحاولة غير المحسومة القاعدة نفسها.
+وهذا يحفظ السجل ويتيح للمدخل الجماعي التالي المتابعة دون إعادة تشغيل
+الدور المفقود.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="private-native-http-authentication">مصادقة HTTP الأصلية الخاصة</h2>
 <p>يقبل الـ daemon صاحب السلطة <strong>منحة HTTP جديدة لمرة واحدة لكل طلب</strong> من
 مقبس التحكم الخاص بالمستخدم نفسه. أرسل <code>session-ticket</code> مع
@@ -263,25 +292,4 @@ Origin نفسها. وتتلقى منح <code>native-http</code> العادية 4
 <p>تعمل موافقة CLI على التكلفة/تدريب البيانات قبل اكتشاف الـ gateway وإنشاء الجلسة،
 بما في ذلك عمليات الإطلاق الأحادية على المستوى الأعلى. ولا تتحول إلى خيار على مستوى العملية كلها.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="key-files">الملفات الرئيسية</h2>
-<table><thead><tr><th>الملف</th><th>الغرض</th></tr></thead><tbody><tr><td><code>gateway/run.py</code></td><td><code>GatewayRunner</code> — تجمع mixins الشقيقة في <code>gateway/run_*.py</code> (البدء، المهايئات، الوارد، الدور، الانشغال، الأهداف، الإشعارات، الإيقاف، …) ومعالِجات <code>gateway/slash_commands_*.py</code> المعالجات</td></tr><tr><td><code>gateway/session.py</code></td><td><code>SessionStore</code> — استمرارية المحادثة وبناء مفتاح الجلسة</td></tr><tr><td><code>gateway/delivery.py</code></td><td>تسليم الرسائل الصادرة إلى المنصات/القنوات المستهدفة</td></tr><tr><td><code>gateway/pairing.py</code></td><td>تدفّق اقتران الرسائل المباشرة (DM) لتفويض المستخدم</td></tr><tr><td><code>gateway/channel_directory.py</code></td><td>يربط معرّفات المحادثات بأسماء مقروءة للتسليم عبر cron</td></tr><tr><td><code>gateway/hooks.py</code></td><td>اكتشاف الـ hooks وتحميلها وتوزيع أحداث دورة الحياة</td></tr><tr><td><code>gateway/mirror.py</code></td><td>مرآة الرسائل عبر الجلسات لأجل <code>send_message</code></td></tr><tr><td><code>gateway/status.py</code></td><td>إدارة أقفال التوكن لنسخ gateway المحدَّدة بـ profile</td></tr><tr><td><code>gateway/builtin_hooks/</code></td><td>نقطة توسعة للـ hooks المسجَّلة دائمًا (لا شيء مُضمَّن حاليًا)</td></tr><tr><td><code>gateway/platform_registry.py</code></td><td>سجل المهايئات، والمصانع (factories)، ومحمِّلات مؤجَّلة (lazy) لإضافات المنصات المضمّنة</td></tr><tr><td><code>plugins/platforms/&lt;name&gt;/</code></td><td>مهايئات المراسلة المضمّنة (معظم المنصات: <code>adapter.py</code> + <code>plugin.yaml</code>)</td></tr><tr><td><code>gateway/platforms/</code></td><td>مشترَك <code>base.py</code> المشترك بالإضافة إلى مهايئات قديمة/مباشرة (Signal وخادم API والـ webhooks ، …)</td></tr></tbody></table>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="optional-service-installation">تثبيت الخدمة (اختياري)</h2>
-<p>الـ gateway العامل وخدمة نظام التشغيل المثبّتة شيئان مختلفان. ويعمل <code>hermes gateway run</code>
-دون خدمة، بما في ذلك دون ضبط أي منصة مراسلة.</p>
-<p>تسأل <code>hermes setup</code> والإعداد السريع و <code>hermes gateway setup</code> المستخدمين التفاعليين مرة واحدة:</p>
-<blockquote>
-<p>Install the gateway service so Hermes starts automatically at login and keeps scheduled jobs and messaging available?</p>
-</blockquote>
-<p>يخزّن <code>gateway.service_install_choice</code> الخاص بالـ profile القيمة <code>null</code> أو <code>install</code> أو <code>decline</code>.
-والقيمة غير المضبوطة ليست إذنًا بالتثبيت. ويسجّل الرفض القيمة <code>decline</code> دون إنشاء
-خدمة أو تفعيلها أو إزالتها. وفي معالج الـ gateway، يؤدي اختيار <strong>Start now</strong> مع رفض
-تثبيت الخدمة إلى تشغيل gateway غير مُدار؛ ولا يُنشئ خدمة معطلة.
-ومن دون استمرارية الخدمة، تتوقف المراسلة والأعمال المجدولة عند تسجيل الخروج/إعادة التشغيل. ولا يمكن للمهام
-أن تعمل بينما المضيف مطفأ.</p>
-<p>لا يثبّت الإعداد غير التفاعلي والاستيراد خدمة مفقودة، حتى لو قالت الإعدادات
-المستوردة <code>install</code>. وتبقى الخدمات المثبّتة الموجودة هي المرجع ويمكن تشغيلها
-بصرف النظر عن التفضيل المحفوظ. وللاشتراك صراحةً لاحقًا، نفّذ <code>hermes gateway install</code>؛
-ولا يُسجَّل الاختيار إلا بعد نجاح التثبيت. وللسؤال مجددًا أثناء الإعداد،
-أعد ضبط الاختيار عبر <code>hermes config set gateway.service_install_choice null</code>.</p>
-<p>يوجد تنسيق الإعداد في <code>hermes_cli/gateway_setup_service.py</code>. والمساعد
-<code>ensure_gateway_service</code> فيه ليس API عامًا لاكتشاف وقت التشغيل أو بدئه تلقائيًا:
-فلا تعيد الاستدعاءات العادية تثبيت خدمة مفقودة بناءً على التفضيل المخزن فقط.</p>
+<table><thead><tr><th>الملف</th><th>الغرض</th></tr></thead><tbody><tr><td><code>gateway/run.py</code></td><td><code>GatewayRunner</code> — تجمع mixins الشقيقة في <code>gateway/run_*.py</code> (البدء، المهايئات، الوارد، الدور، الانشغال، الأهداف، الإشعارات، الإيقاف، …) ومعالِجات <code>gateway/slash_commands_*.py</code> المعالجات</td></tr><tr><td><code>gateway/session.py</code></td><td><code>SessionStore</code> — استمرارية المحادثة وبناء مفتاح الجلسة</td></tr><tr><td><code>gateway/delivery.py</code></td><td>تسليم الرسائل الصادرة إلى المنصات/القنوات المستهدفة</td></tr><tr><td><code>gateway/pairing.py</code></td><td>تدفّق اقتران الرسائل المباشرة (DM) لتفويض المستخدم</td></tr><tr><td><code>gateway/channel_directory.py</code></td><td>يربط معرّفات المحادثات بأسماء مقروءة للتسليم عبر cron</td></tr><tr><td><code>gateway/hooks.py</code></td><td>اكتشاف الـ hooks وتحميلها وتوزيع أحداث دورة الحياة</td></tr><tr><td><code>gateway/mirror.py</code></td><td>مرآة الرسائل عبر الجلسات لأجل <code>send_message</code></td></tr><tr><td><code>gateway/status.py</code></td><td>إدارة أقفال التوكن لنسخ gateway المحدَّدة بـ profile</td></tr><tr><td><code>gateway/platform_registry.py</code></td><td>سجل المهايئات، والمصانع (factories)، ومحمِّلات مؤجَّلة (lazy) لإضافات المنصات المضمّنة</td></tr><tr><td><code>plugins/platforms/&lt;name&gt;/</code></td><td>مهايئات المراسلة المضمّنة (معظم المنصات: <code>adapter.py</code> + <code>plugin.yaml</code>)</td></tr><tr><td><code>gateway/platforms/</code></td><td>مشترَك <code>base.py</code> المشترك بالإضافة إلى مهايئات قديمة/مباشرة (Signal وخادم API والـ webhooks ، …)</td></tr></tbody></table>

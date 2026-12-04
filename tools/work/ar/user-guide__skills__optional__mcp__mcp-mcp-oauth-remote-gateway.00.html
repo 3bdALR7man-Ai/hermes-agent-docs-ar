@@ -13,9 +13,9 @@
 لكنه يتعطّل تمامًا حين يعمل Hermes بوصفه gateway بعيدًا (حاوية، VPS،
 بوت مراسلة)، لأن متصفح المستخدم يحلّ <code>127.0.0.1</code> إلى جهاز المستخدم
 المحمول نفسه، لا إلى الحاوية البعيدة — فلا يصل رمز التفويض إلى Hermes أبدًا.</p>
-<p>تُنفّذ هذه المهارة خطوات OAuth يدويًا وتكتب الرموز (tokens) الناتجة في نفس
-الملفات التي يتوقعها تخزين الرموز في Hermes، بحيث يجد أمر <code>/reload-mcp</code>
-اللاحق رموزًا مخزّنة مسبقًا (cached) ويتخطى تدفق المتصفح كليًا.</p>
+<p>تُنفّذ هذه المهارة خطوات OAuth يدويًا وتكتب الرموز (tokens) الناتجة في الملفات نفسها
+التي يتوقعها تخزين الرموز في Hermes، بحيث يجد الأمر اللاحق <code>/reload mcp</code>
+رموزًا مخزّنة مسبقًا ويتخطى تدفق المتصفح كليًا.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="when-to-use">متى تُستخدم</h2>
 <p>استخدم هذه المهارة عندما تتحقق <strong>كل</strong> الشروط التالية:</p>
 <ol>
@@ -25,30 +25,30 @@
 </ol>
 <p>لا تستخدمها فيما يلي:</p>
 <ul>
-<li><strong>Hermes كـ CLI محلي</strong> — فقط اضبط <code>auth: oauth</code> في <code>mcp_servers.&lt;name&gt;</code> ونفّذ <code>/reload-mcp</code>. يفتح التدفق المدمج متصفحًا ويلتقط الاستدعاء (callback) على localhost. يعمل بشكل ممتاز.</li>
+<li><strong>Hermes كـ CLI محلي</strong> — اضبط <code>auth: oauth</code> فقط في <code>mcp_servers.&lt;name&gt;</code> ثم نفّذ <code>/reload mcp</code>. يفتح التدفق المدمج متصفحًا ويلتقط الاستدعاء (callback) على localhost. ويعمل بشكل ممتاز.</li>
 <li><strong>الخوادم التي تقبل رمز Bearer ثابت (مفتاح API)</strong> — فضّل دائمًا <code>headers.Authorization: &quot;Bearer &lt;token&gt;&quot;</code> إذا كان المستخدم موافقًا. أبسط، ولا حاجة لدورة تحديث (refresh).</li>
 <li><strong>GitHub Copilot MCP</strong> (<code>api.githubcopilot.com/mcp/</code>) — لا يوفّر GitHub آلية DCR. استخدم PAT أو تطبيق OAuth مُسجّلًا مسبقًا (انظر النقطة الحرجة 12).</li>
 </ul>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="why-the-built-in-oauth-flow-fails-on-a-remote-gateway">لماذا يفشل تدفق OAuth المدمج على gateway بعيد</h2>
-<p>عميل OAuth الأصلي لـ MCP في Hermes (<code>tools/mcp_oauth.py</code>):</p>
+<p>عميل OAuth الأصلي لـ MCP في Hermes (<code>tools/mcp/oauth.py</code>):</p>
 <ol>
 <li>يختار منفذًا (port) محليًا حرًا <code>P</code>.</li>
 <li>يسجّل عميل OAuth ديناميكيًا لدى خادم التفويض (AS)، مرسلًا <code>redirect_uri = http://127.0.0.1:P/callback</code>.</li>
 <li>يشغّل خادم HTTP على <code>127.0.0.1:P</code> <strong>داخل عملية Hermes نفسها</strong>.</li>
 <li>يطبع رابط التفويض وينتظر وصول الرمز عند نقطته المحلية.</li>
 </ol>
-<p>عندما يعمل Hermes بعيدًا، فإن <code>127.0.0.1</code> في <code>redirect_uri</code> يشير إلى
-loopback الحاوية البعيدة، لا إلى جهاز المستخدم. فبعد التفويض، يُعاد توجيه
-متصفح المستخدم (302) إلى <code>http://127.0.0.1:P/callback?code=...</code> ، وهو ما يحلّ إلى
-جهاز المستخدم نفسه ويفشل في الاتصال. لا يصل الاستدعاء إلى عملية Hermes أبدًا،
-وينتهي مهلة التدفق (timeout)، ويعيد <code>/reload-mcp</code> رسالة &quot;No MCP tools available&quot; بلا أي تفاصيل.</p>
+<p>عندما يعمل Hermes عن بُعد، فإن <code>127.0.0.1</code> في <code>redirect_uri</code> هو عنوان
+loopback الخاص بالحاوية البعيدة، لا الخاص بجهاز المستخدم. فبعد التفويض، يُعيد متصفح المستخدم التوجيه (302)
+إلى <code>http://127.0.0.1:P/callback?code=...</code>، وهو عنوان يشير إلى
+جهاز المستخدم نفسه فيفشل الاتصال. لا يصل الاستدعاء (callback) إلى عملية Hermes أبدًا،
+وتنتهي مهلة التدفق، ويعيد <code>/reload mcp</code> الرسالة &quot;No MCP tools available&quot; دون أي تفاصيل.</p>
 <p>الأعراض التي تدل على ذلك: عمليات <code>[xdg-open] &lt;defunct&gt;</code> تحت مستخدم hermes، ومجلد
 رموز فارغ أو غير موجود (<code>$HERMES_HOME/mcp-tokens/</code>)، وإعادة تحميل تستجيب دون أي سطر
 &quot;Added/Reconnected: X&quot; في <code>change_detail</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="cheap-first-fallbacks-the-built-in-flows-own-escape-hatches">الحلول الاحتياطية الأولى الرخيصة: مخارج التدفق المدمج نفسه</h2>
-<p>قبل أي عملية يدوية على الرموز، تحقق ما إذا كانت الحلول الاحتياطية الخاصة
-بالتدفق المدمج تغطي بالفعل طريقة النشر. عندما يكتشف Hermes جلسة بعيدة، يطبع
-خيارين إلى جانب رابط التفويض (<code>tools/mcp_oauth.py</code>):</p>
+<p>قبل أي تدخّل يدوي في الرموز، تحقق مما إذا كانت الحلول الاحتياطية (fallbacks) في
+التدفق المدمج تغطي طريقة النشر لديك. عندما يكتشف Hermes جلسة بعيدة فإنه يطبع
+خيارين إلى جانب رابط التفويض (<code>tools/mcp/oauth.py</code>):</p>
 <ol>
 <li><strong>اللصق اليدوي (Paste-back)</strong> — على طرفية تفاعلية (TTY)، تتسابق قراءة من stdin مع
 مستمع HTTP. يُفوّض المستخدم، يفشل المتصفح في الاتصال بـ
@@ -57,9 +57,9 @@ loopback الحاوية البعيدة، لا إلى جهاز المستخدم. 
 <li><strong>إعادة توجيه منفذ عبر SSH</strong> — <code>ssh -N -L &lt;port&gt;:127.0.0.1:&lt;port&gt; &lt;user&gt;@&lt;host&gt;</code>
 يجعل إعادة التوجيه تصل إلى المستمع البعيد بشكل طبيعي.</li>
 </ol>
-<p>يتطلّب كلا الخيارين طرفية تفاعلية متصلة بمضيف Hermes. أما بقية هذه المهارة
-فهي للحالة التي لا توجد فيها TTY تفاعلية إطلاقًا — عندما يعمل Hermes كمجرد
-gateway/بوت مراسلة يُشغّل فيها <code>/reload-mcp</code> التدفق دون وجود أحد أمام موجّه.</p>
+<p>كلا الخيارين يتطلب طرفية تفاعلية إلى مضيف Hermes. أما بقية هذه المهارة
+فهي للحالة التي لا توجد فيها TTY تفاعلية — أي عندما يعمل Hermes كمجرد
+gateway/بوت مراسلة يُطلق فيه <code>/reload mcp</code> التدفق دون وجود أحد أمام موجّه الأوامر.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="preferred-front-door-the-hermes-dashboard-try-this-before-manual-token-surgery">الباب الأمامي المفضّل: لوحة تحكم Hermes (جرّب هذا قبل التعديل اليدوي على الرموز)</h2>
 <p>غالبًا ما يشغّل Hermes gateway البعيد أيضًا واجهة الويب <strong>dashboard</strong> بوصفها عملية
 منفصلة (مثلًا <code>hermes dashboard --host 0.0.0.0 --port &lt;port&gt;</code> ؛ تحقق بـ
@@ -91,8 +91,8 @@ CLI/التدفق اليدوي. لذا فإن ترتيب التصعيد الصح�
 اعتماده بعد إعادة التشغيل) وأي شيء يقرأ بيانات الاعتماد من <code>$HERMES_HOME/.env</code>. هذه
 خارج نطاق لوحة التحكم في كل الأحوال.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-workaround">الحل البديل (Workaround)</h2>
-<p>نفّذ خطوات OAuth يدويًا، ثم اكتب الرموز الناتجة في نفس الملفات التي كانت
- <code>HermesTokenStorage</code> في Hermes ستكتبها، بحيث يجد Hermes عند <code>/reload-mcp</code>
+<p>نفّذ خطوات OAuth يدويًا، ثم اكتب الرموز الناتجة في الملفات نفسها التي
+كانت <code>HermesTokenStorage</code> في Hermes ستكتبها، بحيث يجد Hermes عند <code>/reload mcp</code>
 رموزًا مخزّنة مسبقًا ويتخطى تدفق المتصفح كليًا.</p>
 <p>نفّذ أوامر الـ shell أدناه عبر أداة <code>terminal</code> على مضيف gateway، ونفّذ
 خطوات Python (توليد PKCE، تبادل الرموز، كتابة الملفات) عبر
@@ -100,8 +100,8 @@ CLI/التدفق اليدوي. لذا فإن ترتيب التصعيد الصح�
 نفس كتلة الكود التي تنفّذ فيها تبادل الرمز (انظر النقطة الحرجة 16).</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="1-confirm-its-a-remote-gateway">1. تأكّد أنه gateway بعيد</h3>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="1"></x-keep></div></div>
-<p>عدم وجود شاشة عرض + مؤشر بُعد = gateway بعيد. تستخدم الدالة <code>tools/mcp_oauth.py::_can_open_browser()</code>
-نفس متغيرات البيئة هذه، فإذا قال الكشف التلقائي لـ Hermes نفسه إنه &quot;headless&quot;،
+<p>عدم وجود شاشة عرض + مؤشر بُعد = gateway بعيد. تستخدم الدالة <code>tools/mcp/oauth.py::_can_open_browser()</code>
+متغيرات البيئة نفسها، فإذا قال الكشف التلقائي في Hermes نفسه إن البيئة &quot;headless&quot;،
 فلن يعمل التدفق المدمج.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="2-find-hermes_home-and-the-config-path">2. حدّد HERMES_HOME ومسار الإعدادات</h3>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="2"></x-keep></div></div>
@@ -161,8 +161,8 @@ OAuth 2.0 المحمية). يخبرك ترويسة <code>WWW-Authenticate</code>
 <li>تحتوي الاستجابة على <code>access_token</code> و <code>refresh_token</code> و <code>token_type</code> و <code>expires_in</code> و <code>scope</code>.</li>
 </ol>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="8-write-tokens-in-hermes-exact-schema">8. اكتب الرموز بصيغة Hermes بالضبط</h3>
-<p>تتوقّع <code>tools/mcp_oauth.py::HermesTokenStorage</code> ملفين تحت
- <code>$HERMES_HOME/mcp-tokens/</code> (أنشئ المجلد بصلاحيات <code>0o700</code> ، والملفات بصلاحيات <code>0o600</code>):</p>
+<p>تتوقّع <code>tools/mcp/oauth.py::HermesTokenStorage</code> ملفين تحت
+<code>$HERMES_HOME/mcp-tokens/</code> (أنشئ المجلد بصلاحيات <code>0o700</code> والملفات بصلاحيات <code>0o600</code>):</p>
 <p><strong><code>&lt;server_name&gt;.json</code></strong> — نموذج pydantic الخاص بـ <code>OAuthToken</code>:</p>
 <div class="language-json codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="7"></x-keep></div></div>
 <p><strong><code>&lt;server_name&gt;.client.json</code></strong> — نموذج <code>OAuthClientInformationFull</code>:</p>
@@ -181,7 +181,7 @@ Cloudflare قبل أن يشعر المستخدم بالحيرة من رسالة 
 تحتوي على <code>serverInfo</code> و <code>capabilities</code>. <strong>لا تستخدم <code>urllib</code> بوكيله
 الافتراضي</strong> — سيرفض Cloudflare طلبك بـ 403 حتى وإن كان Hermes (الذي يستخدم httpx) سينجح.
 يُشغّل <code>scripts/diagnose-oauth-mcp.py</code> هذا الاختبار السريع تلقائيًا.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="11-tell-the-user-to-run-reload-mcp">11. اطلب من المستخدم تنفيذ <code>/reload-mcp</code></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="11-tell-the-user-to-run-reload-mcp">11. اطلب من المستخدم تنفيذ <code>/reload mcp</code></h3>
 <p>عند إعادة التحميل، يرى Hermes <code>auth: oauth</code> ، ويستدعي <code>HermesTokenStorage.get_tokens()</code> ،
 ويجد رموزك المخزّنة مسبقًا، ويتخطى تدفق المتصفح، ويسجّل أدوات
  <code>mcp_&lt;name&gt;_*</code>. يحدث التحديث (refresh) تلقائيًا قبل انقضاء <code>expires_in</code>.</p>

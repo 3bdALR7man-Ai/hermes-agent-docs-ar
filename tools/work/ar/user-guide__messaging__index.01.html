@@ -1,26 +1,52 @@
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="per-room-intentional-silence">الصمت المتعمَّد لكل غرفة</h2>
-<p>في الغرف متعددة الوكلاء، قد يختار النموذج إنهاء دوره بعلامة صمت صريحة مثل
-<code>NO_REPLY</code> أو <code>[SILENT]</code>. ولكي يبقى الدور الناجح المكوَّن من العلامة وحدها صامتًا حتى لو ذُكر Hermes أو خوطب مباشرةً،
-فعّل <code>allow_silence</code> لتلك الغرفة في ملف
-<code>config.yaml</code> الخاص بالـ profile الذي يخدمها:</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="per-channel-model--system-prompt-overrides">تجاوزات النموذج و system prompt لكل قناة</h2>
+<p>يمكن لقنوات مختلفة تشغيل نماذج وشخصيات مختلفة من <strong>gateway واحد</strong> — مثلًا نموذج سريع ورخيص في <code>#daily</code> ونموذج متقدم بـ prompt متخصص في <code>#dev</code>. اضبط <code>channel_overrides</code> تحت المنصة في <code>~/.hermes/config.yaml</code>:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="5"></x-keep></div></div>
+<p>تفاصيل:</p>
+<ul>
+<li>الحقول <code>model</code> و<code>provider</code> و<code>system_prompt</code> اختيارية. والحقول غير المضبوطة تعود إلى القيم الافتراضية العامة. ويمكن للغرفة أيضًا ضبط الصمت المتعمَّد عبر <code>allow_silence</code>، وهو يتجاوز <code>allow_silence</code> الخاص بالمنصة (انظر أدناه).</li>
+<li>ترتيب البحث هو معرّف القناة/المسار الفرعي الدقيق أولًا، ثم معرّف القناة/المنتدى <strong>الأصل (parent)</strong> — بحيث ترث مسارات Discord الفرعية تجاوز قناتها الأصل تلقائيًا.</li>
+<li>أولوية تحديد النموذج هي: تجاوز <code>/model</code> للجلسة ← <code>channel_overrides</code> ← الإعدادات العامة. المستخدم الذي يشغّل <code>/model</code> في محادثة يظل له الأولوية على افتراضي القناة.</li>
+<li>يستبدل تجاوز <code>system_prompt</code> prompt الـ gateway العام لتلك القناة (وهو مؤقت — يُحقَن في كل دور، ولا يُخزَّن في السجل).</li>
+<li>يضبط <code>idle_compact_after_seconds</code> القيمة <a href="/docs/user-guide/configuration#context-compression"><code>compression.idle_compact_after_seconds</code></a> لتلك القناة وحدها: فالقيمة الموجبة تضغط محادثات هذه القناة الخاملة بعد انقضاء هذا العدد من الثواني (في الخلفية، قبل الرسالة التالية)، بينما تُوقف القيمة <code>0</code> الضغط عند الخمول هناك حتى لو كانت القيمة العامة مفعّلة. وعدم الضبط يُبقي القيمة العامة. وهي سياسة على مستوى القناة، لذا تسري أيضًا بعد <code>/new</code>؛ وكما في بقية حقول <code>channel_overrides</code>، يسري أي تعديل بعد إعادة تشغيل gateway.</li>
+</ul>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="per-platform-and-per-room-intentional-silence">الصمت المتعمَّد لكل منصة ولكل غرفة</h2>
+<p>في المحادثات المشتركة، قد يختار النموذج إنهاء دوره بعلامة صمت صريحة مثل
+<code>NO_REPLY</code> أو <code>[SILENT]</code> حين لا تكون الرسالة موجّهة إليه. ولكي يبقى الدور الناجح الذي لا يحوي سوى العلامة
+صامتًا حتى لو ذُكر Hermes أو خوطب مباشرةً أو تعذّر على المحوّل (adapter) التمييز (على
+سبيل المثال متابعة دون إشارة في سلسلة Slack، أو أحاديث مجموعات WhatsApp)، فعّل
+<code>allow_silence</code> في ملف <code>config.yaml</code> الخاص بالـ profile الذي يخدم المحادثة، إما لمنصة كاملة وإما لغرفة واحدة:</p>
 <div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="6"></x-keep></div></div>
+<p>يعمل الشكل ذو الكتلة العليا <code>slack:</code> / <code>whatsapp:</code> بالطريقة نفسها. وتستخدم المحادثة التي تمرّ عبر relay كتلة المنصة الأساسية التابعة لها (<code>platforms.slack</code> لـ Slack عبر الـ relay)، كما تفعل
+<code>channel_overrides</code> الخاصة بها.</p>
 <p>القيمة الافتراضية هي سياسة الردّ القائمة: فإذا حُذف الحقل أو كانت قيمته <code>null</code> أو <code>false</code> بقي التحذير المرئي
-حين تحتاج رسالة بشرية إلى ردّ (أو حين يتعذّر على المحوّل (adapter) التمييز). وتحتفظ الإشعارات الداخلية،
+حين تحتاج رسالة بشرية إلى ردّ (أو حين يتعذّر على المحوّل التمييز). وتحتفظ الإشعارات الداخلية،
 ونبضات القلب المجدولة (heartbeats)، والرسائل المعروف أنها غير موجَّهة إلى البوت، باستثناءات الصمت القائمة لها،
-حتى مع <code>allow_silence: false</code>. وهذا تجاوز على مستوى الغرفة، وليس إعدادًا على مستوى الـ profile كله.
-ويستخدم بحث chat ID → thread ID → parent ID نفسه الذي تستخدمه تجاوزات القنوات الأخرى؛ وتكون الغلبة لأول
-مُدخل مطابق، بما في ذلك <code>false</code> الصريحة. والمُدخل الذي يضبط مفاتيح أخرى فقط (كسلسلة
-تحوي <code>model:</code> وحده) يطابق أولًا أيضًا، فكرّر <code>allow_silence</code> هناك للإبقاء على
-اشتراك الأصل (parent).</p>
-<p>أعد تشغيل الـ gateway بعد تعديل الإعدادات لكي تستخدم كل الـ profiles الخادمة الإعدادات المحدّثة.
-ويؤثر التجاوز في التسليم النهائي فقط: فهو لا يتراجع عن إجراءات الأدوات، ولا يسحب التقدّم المُرسل
-سلفًا، ولا يوجّه النموذج إلى اختيار الصمت. أما النتائج الفارغة والفاشلة والجزئية والمقاطَعة فلا
-تكتسب إذنًا بالاختفاء. وتبقى الردود العادية وسجل المحادثة دون تغيير. وحين
-يكتب النموذج ردًّا إلى جانب استدعاء أداة للأعمال المساعدة فقط (الذاكرة، أو قائمة المهام، أو إدارة المهارات
-أو البحث في الجلسات) ثم ينهي دورًا مكتملًا بعلامة مجرّدة، فإن ذلك الردّ يُسلَّم بوصفه
-الإجابة النهائية، في الغرف المشتركة أيضًا.
-ولا يحترم استرداد الأعطال قرار الكبت إلا بعد حفظه لذلك الردّ النهائي بعينه؛
-أما العطل قبل تلك النقطة فيُبقي على ضمانة الدور البشري.</p>
+حتى مع <code>allow_silence: false</code>.</p>
+<p>يتجاوز <code>allow_silence</code> الخاص بالغرفة ما تضبطه المنصة. يبحث Hermes عن الغرفة بالترتيب chat ID ← thread ID ←
+parent ID، كما في تجاوزات القنوات الأخرى، وتكون الغلبة لأول مُدخل مطابق، بما في ذلك
+<code>false</code> الصريحة. والمُدخل الذي يضبط مفاتيح أخرى فقط (كسلسلة تحوي <code>model:</code> وحده) يطابق أولًا أيضًا،
+فيأخذ قيمة المنصة لا قيمة قناته الأصل: فكرّر <code>allow_silence</code>
+هناك للإبقاء على اشتراك الأصل في الغرفة. وتُعدّ القيمة <code>&quot;false&quot;</code> المقتبسة بمنزلة <code>false</code>؛ أما الاشتراك فيتطلب <code>true</code> حقيقية.
+وإذا لم يُضبط شيء في أي موضع، تسري سياسة الردّ الافتراضية. ويجب أن تطابق معرّفات الغرف chat ID تمامًا: فمجموعة WhatsApp تكون
+<code>&lt;id&gt;@g.us</code>، بينما قد تصل المحادثة المباشرة بالشكل <code>&lt;number&gt;@s.whatsapp.net</code> أو <code>&lt;id&gt;@lid</code>.</p>
+<p>عند تفعيل <code>display.suppress_warning_notifications</code> لمنصة المحادثة، يُخفى الإشعار نفسه
+في المحادثات الجماعية والقنوات والسلاسل (threads) ومصادر webhook، فيبقى الدور السليم الذي لا يحوي سوى العلامة صامتًا هناك حيث
+لم يُضبط <code>allow_silence</code> (انظر
+<a href="#warning-and-error-notifications-opt-in-suppression">إشعارات التحذير والخطأ</a>). أما <code>allow_silence: false</code>
+الصريحة، سواء على الغرفة أو على المنصة، فتُبقي الإشعار هناك.
+ولا يُسكِت الكتم الرسائل المباشرة أبدًا: فالإشعار فيها هو الجواب الوحيد الذي يتلقاه السائل،
+لذا تبقى الرسالة المباشرة صامتة فقط حيث يُضبط <code>allow_silence: true</code> لها أو لمنصتها.</p>
+<p>يشمل إعداد المنصة الرسائل المباشرة أيضًا. وفيها، السؤال الذي يجيب عنه النموذج بعلامة وحدها لا يتلقى أي ردّ على الإطلاق، لذا اضبط <code>allow_silence: false</code> على أي رسالة مباشرة أو قناة يجب أن تحصل دائمًا
+على إجابة.</p>
+<p>أعد تشغيل gateway بعد تعديل الإعدادات كي تستخدم جميع الـ profiles التي يخدمها القيم المحدَّثة.
+يؤثر الإعداد في التسليم النهائي فقط: فهو لا يتراجع عن إجراءات الأدوات، ولا يسحب تقدّمًا
+أُرسل بالفعل، ولا يوجّه النموذج إلى اختيار الصمت. والنتائج الفارغة والفاشلة والجزئية والمقاطَعة
+لا تكتسب إذنًا بالاختفاء. أما الردود العادية وسجل المحادثة فتبقى دون تغيير. وحين
+يكتب النموذج ردًّا إلى جانب استدعاء أداة للصيانة الداخلية فقط (الذاكرة، أو قائمة المهام todo، أو إدارة المهارات
+أو البحث في الجلسات) ثم ينهي دورًا مكتملًا بعلامة مجرّدة، يُسلَّم ذلك الرد بوصفه
+الإجابة النهائية، حتى في المنصات والغرف المشتركة في الصمت.
+ولا تحترم عملية استعادة الحالة بعد الانهيار قرار الكتم إلا بعد حفظه لذلك الرد النهائي بعينه؛
+فإذا وقع الانهيار قبل ذلك ظلّ إجراء الحماية الخاص بالأدوار البشرية قائمًا.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="security">الأمان</h2>
 <p><strong>بشكل افتراضي، يرفض الـ gateway جميع المستخدمين غير المدرجين في قائمة سماح (allowlist) أو غير المقترنين عبر رسالة مباشرة (DM).</strong> هذا هو الإعداد الافتراضي الآمن لبوت له وصول إلى الطرفية.</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="7"></x-keep></div></div>
@@ -28,6 +54,10 @@
 <p>بدلًا من إعداد معرّفات المستخدمين يدويًا، يتلقى المستخدمون غير المعروفين رمز اقتران لمرة واحدة عند مراسلة البوت مباشرة (DM). البريد الإلكتروني هو الاستثناء: يُتجاهل مرسلو البريد الإلكتروني غير المعروفين ما لم يُفعَّل الاقتران عبر البريد الإلكتروني صراحةً.</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="8"></x-keep></div></div>
 <p>تنتهي صلاحية رموز الاقتران بعد ساعة واحدة، وهي محدودة المعدل، وتستخدم عشوائية تشفيرية.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="other-bots-in-a-chat">بوتات أخرى في المحادثة</h3>
+<p>يعامل Hermes المرسِل بوصفه بوتًا حين تفيد المنصة بذلك (Discord وSlack وTelegram وFeishu وQQ guild وحسابات بوتات Mattermost). وعلى منصة لا تحمل أحداثها علامة بوت (Matrix وSignal وIRC وبوتات Mattermost ذات personal-access-token، …)، أدرج معرّفات مستخدمي النظير تحت <code>bot_users</code> الخاص بتلك المنصة في <code>config.yaml</code>:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="9"></x-keep></div></div>
+<p>لا يُقبل مرسِل البوت إلا عبر إعداد <code>*_ALLOW_BOTS</code> الخاص بتلك المنصة. ولا يرسل إليه Hermes أبدًا إشعارات وقت التشغيل (إقرارات الانشغال والمقاطعة، والتقدّم، وتلميحات &quot;not processed&quot; وإعادة المحاولة، وتحذيرات الرجوع إلى نموذج احتياطي وعدم النشاط، وإشعارات التفويض الفاشل)، بل يرسل ردّ النموذج فقط، وقد يُردّ على بوت يخاطبه بالصمت. ويُنهي <code>gateway.bot_loop_guard</code> التبادل: <code>max_hops</code> (الافتراضي 4) رسائل بوت بعد آخر رسالة منك، مع احتساب الرسالة المكرَّرة مرة واحدة، ولا يُجاب بوت يردّ على رسالة سلّمها Hermes إليه ما لم يُضبط <code>bot_replies_expect_reply: true</code>. وبعد فشل دور بسبب الفوترة أو المصادقة (HTTP 402، أو مفتاح منتهي أو مُلغى)، لا تبدأ أي رسالة من بوت دورًا في تلك المحادثة إلى أن يكتب إنسان (أو ينجح دور هناك)، مهما طال الانتظار، لأن كل واحد منها سيفشل بالطريقة نفسها؛ أما حدّ الاستخدام الذي يذكر موعد إعادة تعيينه (نافذة خطة Nous) فيسري حتى ذلك الموعد فقط؛ ويُوقف <code>enabled: false</code> هذه القواعد.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="admins-vs-regular-users">المديرون (Admins) مقابل المستخدمين العاديين</h3>
 <p>تجيب قوائم السماح عن سؤال &quot;هل يستطيع هذا الشخص الوصول إلى البوت أصلًا؟&quot;. أما <strong>تقسيم admin / user</strong> فيجيب عن سؤال &quot;بما أنه دخل، فماذا يُسمح له بفعله؟&quot;</p>
 <p>يقع كل مستخدم مسموح له في إحدى فئتين لكل نطاق (DM مقابل مجموعة/قناة):</p>
@@ -39,10 +69,12 @@
 <p><strong>ما تقيّده الفئتان اليوم:</strong> slash commands. يعمل التقسيم عبر سجل الأوامر الحي، لذا يغطي الأوامر المدمجة والأوامر المسجّلة من الإضافات دون ربط يدوي لكل ميزة. المحادثة العادية غير متأثرة — لا يزال بإمكان غير الإداريين التحدث مع الوكيل.</p>
 <p><strong>ما قد يُقيَّد مستقبلًا:</strong> ستُضاف أسطح قدرات أخرى (الوصول إلى الأدوات، تبديل النموذج، العمليات المكلفة) إلى نفس تمييز admin / user كلما أضفناها. ضبط هذا التقسيم الآن يعني أن تلك القيود المستقبلية ستُطبَّق بسلاسة دون أن تحتاج إلى إعادة تحديد من هو admin.</p>
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="configuration">الإعدادات</h4>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="9"></x-keep></div></div>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="10"></x-keep></div></div>
 <p><strong>التوافق الرجعي:</strong> إذا لم يُضبط <code>allow_admin_from</code> لنطاق ما، فإن تقسيم الفئات يُعطَّل لذلك النطاق ويحصل كل مستخدم مسموح له على وصول كامل. تستمر التثبيتات الحالية بالعمل دون أي تغيير — فعّل هذا الخيار عندما ترغب في التمييز.</p>
+<p><strong>للصيغ المدمجة مفتاحها الخاص.</strong> السماح بأمر لا يعني السماح بهذه الصيغ منه: <code>goal-add</code> (<code>/goal add</code> و<code>/goal remove</code> و<code>/goal subgoals</code>)، و<code>model-runtime</code> (<code>/model --runtime</code>)، و<code>status-egress</code> (كتلة egress في <code>/status</code>)، و<code>help-pages</code> (<code>/help &lt;page&gt;</code>). والقائمة التي ما زالت تذكر الأمر القديم (<code>subgoal</code> أو <code>codex-runtime</code> أو <code>egress</code> أو <code>commands</code>) تمنح مفتاحه الجديد، ويمنح <code>topup</code> المفتاح <code>billing</code>.</p>
+<p><strong>الرد على المطالبات يُعدّ تشغيلًا للأمر.</strong> فالرد على موافقة أمر خطير يكون بـ <code>/approve</code> أو <code>/deny</code>، والرد على تأكيد slash command (<code>/reset</code> و<code>/reload mcp</code> و…) يشغّل ذلك الأمر. لذا في نطاق مقيَّد لا يستطيع غير admin الرد عليها بأي طريقة أخرى كذلك: فكتابة <code>yes</code> / <code>always</code> مجرّدة، أو ردّ تأكيد مكتوب، أو الضغط على زر أصلي (Telegram وDiscord وSlack وMatrix وFeishu وTeams وWhatsApp Cloud وQQ Bot وrelay) تُعطي الملاحظة نفسها <em>⛔ /approve is admin-only here</em> وتبقى المطالبة معلّقة لدى admin. وإضافة <code>approve</code> (أو <code>deny</code>، أو الأمر المطلوب تأكيده) إلى <code>user_allowed_commands</code> تتيح للأعضاء الرد، تمامًا كما تتيح لهم كتابته. أما أسئلة التوضيح (clarify) فليست أوامر ولا تتأثر. ويتقدّم <a href="/docs/user-guide/security#who-can-answer-an-approval-in-a-shared-chat-approvalsapprovers"><code>approvals.approvers</code></a> المضيَّقة على هذا الإعداد: فعندها يجيب صاحب الطلب والمعرّفات المدرجة وadmin.</p>
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="inspecting-your-access">فحص صلاحية وصولك</h4>
-<p>استخدم <code>/whoami</code> من أي منصة لمعرفة النطاق النشط وفئتك (admin / user / غير مقيّد) والـ slash commands التي يمكنك تشغيلها. عند ضبط قائمة admin، يعرض <code>/help</code> و <code>/commands</code> لغير المسؤول الأوامر التي يمكنه تشغيلها فعلًا فقط (<code>/help</code>, <code>/whoami</code>، بالإضافة إلى <code>user_allowed_commands</code>)؛ أما المسؤولون فيرون الكتالوج الكامل. راجع صفحتَي <a href="/docs/user-guide/messaging/telegram#slash-command-access-control">Telegram</a> و<a href="/docs/user-guide/messaging/discord#slash-command-access-control">Discord</a> للاطلاع على أمثلة خاصة بكل منصة.</p>
+<p>استخدم <code>/whoami</code> من أي منصة لمعرفة النطاق النشط وفئتك (admin / user / غير مقيّد) والـ slash commands التي يمكنك تشغيلها. وعند ضبط قائمة admin، يعرض <code>/help</code> و<code>/help &lt;page&gt;</code> لغير المسؤول الأوامر التي يمكنه تشغيلها فعلًا فقط (<code>/help</code> و<code>/whoami</code>، بالإضافة إلى <code>user_allowed_commands</code>)؛ أما المسؤولون فيرون الكتالوج الكامل. راجع صفحتَي <a href="/docs/user-guide/messaging/telegram#slash-command-access-control">Telegram</a> و<a href="/docs/user-guide/messaging/discord#slash-command-access-control">Discord</a> للاطلاع على أمثلة خاصة بكل منصة.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="redirecting-the-agent">إعادة توجيه الوكيل</h2>
 <p>أرسل رسالة أثناء عمل الوكيل لتصحيح الدور الجاري:</p>
 <ul>
@@ -57,8 +89,10 @@
 <li><code>queue</code> — تنتظر رسائل المتابعة وتُنفَّذ كدور تالٍ بعد انتهاء المهمة الحالية. لكل رسالة متابعة (نص أو ملاحظة صوتية أو فيديو أو مستند) دور خاص بها بترتيب الوصول؛ ولا تُدمَج إلا مجموعة الصور السريعة في دور ألبوم واحد.</li>
 <li><code>steer</code> — تُحقن رسائل المتابعة في التشغيل الحالي عبر <code>/steer</code>، فتصل إلى الوكيل بعد استدعاء الأداة التالي. لا مقاطعة ولا دور جديد. ويعود إلى سلوك <code>queue</code> إذا لم يكن الوكيل قد بدأ بعد.</li>
 </ul>
+<p>يحمل أمر steer النص فقط، لذا فالرسالة التي تتضمن مرفقًا (صورة أو ملفًا أو فيديو، بما في ذلك ما يحمل تعليقًا <code>/steer ...</code>) تُوضع في الطابور مع مرفقها بوصفها الدور التالي بدلًا من ذلك. وحين لا يكون هناك وكيل يعمل، فإن وضع <code>/queue</code> أو <code>/steer</code> تعليقًا لمرفق (وحده أو مع نص) يرسل المرفق كرسالة عادية.</p>
+<p>يُدرَج الملف النصي الصغير عادةً داخل الرسالة نفسها. وعندما يكون تعليقه slash command (<code>/goal summarize this</code>)، يُرفق الملف دون إدراج نصه كي يعمل الأمر، ويُبلَّغ الوكيل بقراءة الملف المحفوظ.</p>
 <p>تحمل عمليات التوجيه في gateway (بما فيها <code>/steer</code> الصريح) وعمليات إعادة توجيه الدور الجاري ما يتوفر من معرّفات الحدث الطالب — المنصة والمحادثة والسلسلة (thread) والمرسل والرسالة والـ profile والنطاق — كسياق JSON مرفق بكل رسالة. ومع <code>privacy.redact_pii: true</code>، تُجزَّأ (hashing) المعرّفات الموجودة في هذا السياق المرئي للنموذج على المنصات المدعومة، بما في ذلك المعرّفات البديلة والأصلية، بينما تبقى معرّفات الحدث الأصلية داخلية لأغراض التوجيه. وفي غير ذلك تُحفظ المعرّفات كما هي تمامًا. ولا يغيّر أيٌّ من الوضعين الـ system prompt الخاص بالجلسة، ولا يختار وجهة رد احتياطية. فهذا السياق بيانات توجيه، وليس تفويضًا ولا ضمانًا للتسليم التلقائي.</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="10"></x-keep></div></div>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="11"></x-keep></div></div>
 <p>تُقرأ المفاتيح الأربعة كلها من <code>config.yaml</code> الخاص بكل profile، لذا تحتفظ الـ profiles المجمّعة بسياسات انشغال مستقلة؛ ولا يوجد تجاوز عبر بيئة العملية.</p>
 <p>في المرة الأولى التي تراسل فيها وكيلًا مشغولًا على أي منصة، يُلحق Hermes بإشعار الانشغال (busy-ack) تذكيرًا من سطر واحد يشرح هذا الخيار (<code>&quot;💡 First-time tip — …&quot;</code>). ويظهر التذكير مرة واحدة لكل تثبيت — إذ يثبّته علَم (flag) ضمن <code>onboarding.seen.busy_input_prompt</code>. احذف هذا المفتاح لترى النصيحة مجددًا.</p>
 <p>إذا وجدت إشعار الانشغال مزعجًا، فاضبط <code>display.busy_ack_enabled: false</code>. لا تتغير طريقة معالجة الإدخال؛ وتُخفى رسالة التأكيد فقط.</p>
@@ -71,7 +105,8 @@
 <p>تعمل أسئلة الاختيار الفردي كما في السابق: اختر خيارًا واحدًا بالرقم أو الزر أو النص، أو اكتب إجابتك الخاصة عبر مسار &quot;Other&quot;.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="tool-progress-notifications">إشعارات تقدّم الأدوات</h2>
 <p>تحكّم في مقدار نشاط الأدوات المعروض من خلال <code>~/.hermes/config.yaml</code>:</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="11"></x-keep></div></div>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="12"></x-keep></div></div>
+<p>القيمة غير المعروفة لـ <code>tool_progress</code> — كخطأ إملائي، أو وضع منسوخ من أداة أخرى — لا تُفهم على أنها طلب لمزيد من المخرجات: يسجّلها gateway مرة واحدة ويُبقي القيمة الافتراضية الخاصة بالمنصة، فتبقى محادثة Telegram التي مستواها <code>off</code> هادئة.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="log-mode--audit-file-instead-of-chat-messages"><code>log</code> — ملف تدقيق بدلًا من رسائل المحادثة</h3>
 <p>يؤدي ضبط <code>display.tool_progress: log</code> إلى عدم إرسال <strong>أي</strong> فقاعات تقدّم إلى المحادثة. وبدلًا من ذلك، يُلحق كل استدعاء أداة كسطر في <code>~/.hermes/logs/tool_calls.log</code> — وهو ملف تدقيق دوّار (5 MB × 3 نسخ احتياطية) يمر عبر مُنسِّق حجب الأسرار نفسه المستخدم في السجلات العادية، فلا تُكتب بيانات الاعتماد على القرص أبدًا. استخدمه عندما تريد سجلًا كاملًا لاستدعاءات الأدوات دون أي ضجيج في المحادثة.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="configurable-status-phrases">عبارات الحالة القابلة للتخصيص</h3>
@@ -80,7 +115,7 @@
 <li><code>~/.hermes/status_phrases.yaml</code> أو أي ملف <code>*.yaml</code> داخل <code>~/.hermes/status_phrases/</code> (مسارات اصطلاحية تُحمَّل تلقائيًا)، أو</li>
 <li>وجّه الإعدادات إلى مسار نسبي:</li>
 </ul>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="12"></x-keep></div></div>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="13"></x-keep></div></div>
 <p>تربط ملفات العبارات كل سطح عرض (<code>status</code>، <code>generic</code>) بقائمة من النصوص (بحد أقصى 80 عبارة لكل سطح، و160 حرفًا لكل عبارة). وتُتجاهل المسارات المطلقة ومحاولات الخروج عبر <code>..</code> حتى تبقى الإعدادات قابلة للنقل بين الـ profiles. ولا تُستخدم إلا نصوص العبارات التي ضبطتها — فلا تُدرج أبدًا وسائط الأدوات الخام أو الأوامر أو نص الاستدلال داخل عبارة الحالة.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="message-timestamps-in-model-context">الطوابع الزمنية للرسائل في سياق النموذج</h3>
 <p>معطّلة افتراضيًا. عند تفعيلها، يضيف Hermes طابعًا زمنيًا مقروءًا
@@ -88,17 +123,17 @@
 سياق النموذج</em> ليعرف الوكيل متى أُرسلت الرسائل — وهذا مفيد
 للاستدلال الزمني (&quot;you asked this morning…&quot;، أو ملاحظة فجوة زمنية طويلة). و<strong>لا</strong>
 يُضاف إلى رسائل المساعد ولا إلى الـ system prompt.</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="13"></x-keep></div></div>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="14"></x-keep></div></div>
 <p>تبقى النصوص المحفوظة للمحادثات نظيفة دائمًا — إذ يُخزَّن الطابع الزمني كبيانات وصفية
 للرسالة بغض النظر عن هذا الخيار، لذا فإن تفعيله لاحقًا يُظهر أيضًا
 أوقات إرسال الرسائل السابقة، ولا تتراكم البادئات المكررة عند إعادة التشغيل (replay) أبدًا.</p>
 <p>عند التفعيل، يرسل البوت رسائل حالة أثناء عمله:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="14"></x-keep></div></div>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="15"></x-keep></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="background-sessions">الجلسات في الخلفية</h2>
 <p>شغّل prompt في جلسة خلفية منفصلة ليعمل عليه الوكيل باستقلالية بينما تبقى محادثتك الرئيسية مستجيبة:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="15"></x-keep></div></div>
-<p>يؤكد Hermes الاستلام فورًا:</p>
 <div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="16"></x-keep></div></div>
+<p>يؤكد Hermes الاستلام فورًا:</p>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="17"></x-keep></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-it-works">آلية العمل</h3>
 <p>يُنشئ كل prompt يُرسل عبر <code>/bg</code><strong>نسخة وكيل منفصلة</strong> تعمل بشكل غير متزامن:</p>
 <ul>
@@ -109,10 +144,10 @@
 </ul>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="background-process-notifications">إشعارات العمليات في الخلفية</h3>
 <p>عندما يستخدم الوكيل العامل في جلسة خلفية <code>terminal(background=true)</code> لبدء عمليات طويلة التشغيل (خوادم، عمليات بناء، إلخ)، يمكن لـ gateway إرسال تحديثات الحالة إلى محادثتك. تحكّم في ذلك عبر <code>display.background_process_notifications</code> في <code>~/.hermes/config.yaml</code>:</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="17"></x-keep></div></div>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="18"></x-keep></div></div>
 <table><thead><tr><th>الوضع</th><th>ما تتلقاه</th></tr></thead><tbody><tr><td><code>concise</code></td><td>رسالة حالة من سطر واحد عند الاكتمال؛ وفي حالات الفشل يُلحق بها ذيل قصير من المخرجات (الافتراضي)</td></tr><tr><td><code>all</code></td><td>تحديثات المخرجات أثناء التشغيل <strong>و</strong> رسالة الحالة النهائية مع الجزء الأخير من المخرجات</td></tr><tr><td><code>result</code></td><td>رسالة الحالة النهائية وحدها مع الجزء الأخير من المخرجات (بغض النظر عن رمز الخروج)</td></tr><tr><td><code>error</code></td><td>رسالة الحالة النهائية وحدها مع الجزء الأخير من المخرجات عندما يكون رمز الخروج غير صفري</td></tr><tr><td><code>off</code></td><td>لا توجد رسائل من مراقب العمليات مطلقًا. يلتزم CLI و TUI و Desktop بذلك أيضًا: لا يؤدي اكتمال العمليات الخلفية ونبضاتها إلى إيقاظ الوكيل بعد الآن (أما نتائج subagent فما زالت تفعل ذلك)</td></tr></tbody></table>
 <p>يمكنك أيضًا ضبط ذلك عبر متغير بيئة:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="18"></x-keep></div></div>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="19"></x-keep></div></div>
 <p>عند استخدام <code>terminal(background=true, notify_on_complete=true)</code>، تبدأ العملية المكتملة دورًا جديدًا للوكيل، ويبلّغ الوكيل بالنتيجة بنفسه، لذلك لا يُرسل سطر حالة منفصل. الاستثناء هو العملية التي تنتهي بينما لا يزال الدور الذي أطلقها قيد التنفيذ: يُدرَج الاكتمال في الطابور بوصفه دور الوكيل التالي، وتتلقى حالة <code>concise</code> من سطر واحد فورًا (ما لم يكن الوضع <code>off</code> أو <code>error</code> مع رمز خروج صفر)، بدل الصمت حتى انتهاء ذلك الدور.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="use-cases">حالات الاستخدام</h3>
 <ul>
@@ -121,4 +156,4 @@
 <li><strong>مهام البحث</strong> — &quot;/bg ابحث عن أسعار المنافسين ولخّصها في جدول&quot;</li>
 <li><strong>عمليات الملفات</strong> — &quot;/bg رتّب الصور في ~/Downloads داخل مجلدات حسب التاريخ&quot;</li>
 </ul>
-<div class="theme-admonition theme-admonition-tip admonition_xJq3 alert alert--success"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="38"></x-keep></span>نصيحة</div><div class="admonitionContent_BuS1"><p>المهام الخلفية على منصات المراسلة من نوع &quot;أطلِق وانسَ&quot; (fire-and-forget) — فلا حاجة إلى انتظارها أو متابعتها. تصل النتائج إلى المحادثة نفسها تلقائيًا عند انتهاء المهمة.</p></div></div>
+<div class="theme-admonition theme-admonition-tip admonition_xJq3 alert alert--success"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="40"></x-keep></span>نصيحة</div><div class="admonitionContent_BuS1"><p>المهام الخلفية على منصات المراسلة من نوع &quot;أطلِق وانسَ&quot; (fire-and-forget) — فلا حاجة إلى انتظارها أو متابعتها. تصل النتائج إلى المحادثة نفسها تلقائيًا عند انتهاء المهمة.</p></div></div>

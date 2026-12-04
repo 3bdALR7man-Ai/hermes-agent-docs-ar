@@ -8,7 +8,7 @@
 <a href="/docs/developer-guide/gateway-local-sessions">جلسات الـ gateway المحلية</a>). أما العمّال المُدارون خارج العملية
 فيكتبون عبر ذلك المالك (RPC الخاص بـ <code>RuntimeSessionStore</code>)، ولا يفتحون أبدًا
 <code>state.db</code> بأنفسهم لكتابة النص الكامل للمحادثة.</p>
-<p>ملفات المصدر: <code>hermes_state.py</code> (الواجهة الأمامية) بالإضافة إلى ملفات <code>hermes_state_*.py</code> المجاورة (المخطط، و fts، والبحث، والضغط، وقابلية النقل، و gateway، وغيرها)</p>
+<p>ملفات المصدر: عقود التخزين في <code>persistence/</code>، ونقطة الدخول <code>persistence_assembly.py</code> (<code>open_persistence</code> و<code>open_persistence_reader</code>)، وواجهة SQLite الخلفية (backend) في <code>persistence/sqlite/</code> (المخطط، وFTS، والبحث، والضغط، وقابلية النقل، والـ gateway، وغيرها)</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="hermes-home-and-profile-isolation">مجلد Hermes الرئيسي وعزل profiles</h2>
 <p><code>get_hermes_home()</code> هي الدالة المعتمدة لتحديد مسارات الحالة والإعدادات في نظام الملفات. تستخدم أولًا تجاوزًا محليًا للسياق، ثم متغير البيئة <code>HERMES_HOME</code>، ثم القيمة الافتراضية للمنصة (<code>~/.hermes</code> على macOS و Linux؛ و <code>%LOCALAPPDATA%/hermes</code> على Windows). ولذلك تكون قاعدة البيانات الافتراضية دائمًا <code>get_hermes_home() / &quot;state.db&quot;</code>، لا مسارًا ينبغي أن يكتبه المستدعون صراحةً مثل <code>~/.hermes/state.db</code>.</p>
 <p>profiles المسمّاة مجلدات معزولة: فمثلًا يستخدم profile المسمّى <code>coder</code> مجلد <code>&lt;default Hermes root&gt;/profiles/coder/</code>، ولذلك يملك ملف <code>state.db</code> وإعدادات وسجلات وحالة أخرى خاصة بنطاقه. يجب أن تحتفظ العملية التي تنشئ قاعدة بيانات، أو تقرأ الإعدادات، أو تبدأ عملية فرعية لـ profile بقيمة <code>HERMES_HOME</code> الخاصة به أو تمرّرها؛ فالرجوع إلى الجذر الافتراضي يخلط حالة profile غير المقصود في العملية.</p>
@@ -71,6 +71,12 @@ arbitration)، وليس تسليمًا شاملاً لمرة واحدة بالض
 من الخدمة في المعاملة نفسها، ويُرفض ما دام العمل جاريًا أو بحالة <code>unknown</code>. والمدخل الذي
 كان <code>started</code> عند موت مالكه يصبح <code>unknown</code> عند بدء المالك التالي ولا يُعاد
 تشغيله أبدًا؛ وتنتظر مدخلاته اللاحقة إلى أن يُحسم (<code>prompt.resolve_unknown</code>).</p>
+<p>الصف <code>runtime_epoch</code> هو حاجز المالك (owner fence) الخاص بالمخزن: يلتقطه الـ gateway مرة واحدة عند الإقلاع
+ويُفحص كل تعديل كتابة مقابله، ولذلك فإن زيادته تُعدّ استيلاءً على المخزن. لا يجوز الاستيلاء عليه إلا لحامل قفل الـ profile —
+إذ ترفض <code>begin_runtime_epoch()</code> الزيادة ما دامت عملية أخرى
+تحتفظ بقفل flock الخاص بالملف <code>gateway.lock</code> للـ profile، لأن أي زيادة عَرَضية تترك الـ gateway العامل
+خلف الحاجز بصورة دائمة: فتفشل كل عملية كتابة على ذلك المخزن بالخطأ <code>stale_epoch</code> إلى أن
+يُعاد تشغيله، ولا يعالج الأمر <code>/reset</code> هذه الحالة (#142330).</p>
 <p>ينسخ <code>hermes sessions recover</code> الجداول أعلاه التي تحمل صفوفًا إلى قاعدة البيانات
 المُستعادة (يُعاد توليد فهارس FTS و <code>schema_version</code>)، بما في ذلك سجلّ (ledger)
 <code>delivery_obligations</code> المُنشأ بشكل كسول (lazily) عندما يمتلك المصدر واحدًا — يُتحقّق من
@@ -89,13 +95,28 @@ arbitration)، وليس تسليمًا شاملاً لمرة واحدة بالض
 </ul>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="sqlite-schema">Schema الخاص بـ SQLite</h2>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="sessions-table">جدول الجلسات (Sessions)</h3>
-<p>مُختصر — راجع <code>SCHEMA_SQL</code> في <code>hermes_state_common.py</code> (المُطبَّق بواسطة <code>hermes_state_schema.py</code>)
-للاطلاع على قائمة الأعمدة الكاملة الحالية (والتي تتضمن أيضًا بيانات توجيه gateway
-الوصفية مثل <code>session_key</code> و <code>chat_id</code> و <code>chat_type</code> و <code>thread_id</code> و <code>display_name</code> و
-<code>origin_json</code> و <code>expiry_finalized</code>، وحقول بيئة العمل <code>cwd</code> / <code>git_branch</code> / <code>git_repo_root</code>،
-وحقول التسليم (handoff) وفشل الضغط، و <code>profile_name</code>, <code>transport_profile</code> (البوت في وضع تعدد profiles الذي استقبل المسار؛ يقبل القيمة null)، <code>rewind_count</code> و <code>archived</code>,
-<code>auto_archived</code> (لا تضبطه إلا عملية تنظيف الخمول؛ ويلغي الاستئناف أو استمرار الضغط الأرشفة الناتجة عن التنظيف وحدها، لا الأرشفة المتعمدة)، و <code>pinned</code>):</p>
+<p>مُختصر — راجع <code>SCHEMA_SQL</code> في <code>persistence/sqlite/_schema_ddl.py</code> (المُطبَّق بواسطة <code>persistence/sqlite/_schema.py</code>) للاطلاع على قائمة الأعمدة الكاملة الحالية
+(والتي تتضمن أيضًا بيانات توجيه gateway الوصفية مثل <code>session_key</code> و<code>chat_id</code> و
+<code>chat_type</code> و<code>thread_id</code> و<code>display_name</code> و<code>origin_json</code> و<code>expiry_finalized</code>،
+وحقول مساحة العمل <code>cwd</code> / <code>git_branch</code> / <code>git_repo_root</code>، وحقول التسليم (handoff) و
+فشل الضغط، و<code>profile_name</code> و<code>transport_profile</code> (البوت في وضع تعدد الإرسال (multiplex)
+الذي استقبل المسار؛ يقبل القيمة null) و<code>rewind_count</code> و<code>archived</code> و
+<code>auto_archived</code> (لا يضبطه إلا تنظيف الخمول (idle sweep)؛ ويلغي الاستئناف أو استمرار الضغط الأرشفةَ الناتجة عن التنظيف وحده، لا الأرشفة المتعمدة)، و
+<code>pinned</code>):</p>
 <div class="language-sql codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="1"></x-keep></div></div>
+<p><code>prompt_cache_clock</code> عمود JSON يقبل القيمة null: يحوي المسار (provider، وعنوان base URL بعد التطبيع، والنموذج)، وطبقات التخزين المؤقت
+المطلوبة والممنوحة، وموعدًا نهائيًا واحدًا للتغطية لكل طبقة، والنهايتين المضمونة والمقدَّرة،
+ومستوى الثقة، ووقت الإرسال، وجيل السياق (context generation) للجلسة عندما قرأ آخر طلب
+ذاكرة prompt cache الخاصة بالمزوّد أو كتب فيها. ويسافر مع دفعة عدّ الـ tokens المصطفّة نفسها التي تحمل عدّادات الاستخدام (فلا
+توجد كتابة إضافية في حلقة الدور). وجيل السياق هو عدد الصفوف التي أرشفها الضغط (compaction) أو التقليم (prune)
+(<code>active = 0, compacted = 1</code>): وهو لا يزيد إلا، ولذلك فإن ساعةً محفوظة سُجّلت قبل ضغط في موضعه
+لا تُعتمد بعد إعادة التشغيل؛ وبالنسبة إلى worker مُدار، يختم المالك هذا العدد
+على الساعة داخل إيصال الاستخدام الذي يحمله. ويستعيد الوكيل المستأنَف الساعة قبل تسجيل أول
+استجابة له، وتقرؤها كذلك الدالة <code>session.context_breakdown</code> التي لا تحتاج إلى وكيل، وتفحصها مقابل
+النموذج المحفوظ في الصف ومزوّد/base URL في <code>model_config</code>، بحيث يعطي التبديل عبر <code>/model</code>
+القيمة <code>unknown</code>. وكل قراءة للساعة استشارية فقط: فإخفاق قراءة المخزن يعطي <code>unknown</code> ولا يُفشل
+الدور أبدًا. أما الجلسات المخزّنة
+قبل إضافة العمود فترجع إلى الطابع الزمني لأحدث صف للمساعد (<code>assumed</code>، وليس مضمونًا أبدًا).</p>
 <p><code>user_id</code> هي هوية الطرف الآخر في الجلسة: تخزّن محوّلات المراسلة معرّف المرسل على المنصة، وتخزّن جلسات <code>desktop</code> / لوحة التحكم المفتوحة عبر <code>hermes serve</code> مُصادَق عليه (OAuth أو مزوّد اسم المستخدم/كلمة المرور الأساسي) تسجيل الدخول بالشكل <code>&lt;provider&gt;:&lt;user id&gt;</code> (مثل <code>basic:alice</code>). أما الجلسات التي لا يوجد شخص وراءها — الاستخدام المجهول عبر loopback، و <code>subagent</code>, <code>cron</code>, <code>kanban</code> — فتبقيها فارغة. تُضبط القيمة عند إنشاء الصف ولا تُستنتج لاحقًا مطلقًا.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="messages-table">جدول الرسائل (Messages)</h3>
 <p>مُختصر — يتضمن schema الكامل أيضًا <code>effect_disposition</code> و
@@ -119,11 +140,11 @@ arbitration)، وليس تسليمًا شاملاً لمرة واحدة بالض
 </ul>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="fts5-full-text-search">البحث النصي الكامل FTS5</h3>
 <div class="language-sql codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="3"></x-keep></div></div>
-<p>يُبقَى جدول FTS5 متزامنًا عبر ثلاثة مُشغِّلات (triggers) تُفعَّل عند INSERT وUPDATE وDELETE
-على جدول <code>messages</code>. تُقيَّد المُشغِّلات الحالية بعلامتَي <code>fts_rebuild_high_water</code> /
+<p>يُبقَى جدول FTS5 متزامنًا عبر ثلاثة مُشغِّلات (triggers) تُفعَّل عند INSERT وUPDATE
+وDELETE على جدول <code>messages</code>. تُقيَّد المُشغِّلات الحالية بعلامتَي <code>fts_rebuild_high_water</code> /
 <code>fts_rebuild_progress</code> في <code>state_meta</code> (بحيث يمكن لإعادة بناء FTS في الخلفية المتابعة
 دون فهرسة مزدوجة) وتغطّي الأعمدة الثلاثة المفهرَسة كلها — راجع <code>SCHEMA_SQL</code> في
-<code>hermes_state_common.py</code> للاطلاع على SQL الدقيق.</p>
+<code>persistence/sqlite/_schema_ddl.py</code> للاطلاع على SQL الدقيق.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="dashboard-browsing-and-owner-maintenance">تصفح لوحة التحكم وصيانة المالك</h2>
 <p>يفتح تصفح الجلسات <code>state.db</code> للقراءة فقط. ولا يُنشئ سرد GET والبحث والتفاصيل والرسائل
 والإحصاءات والتصدير قاعدة بيانات غائبة أبدًا، ولا تعزل ملفًا صفري البايتات، ولا توفّق مخططًا قديمًا،
@@ -147,20 +168,5 @@ backend المستقل <code>serve</code> بعامل المواءمة الحال
 الفهرس/FTS التي يتعذّر التعبير عنها تصريحيًا:</p>
 <table><thead><tr><th>الإصدار</th><th>التغيير</th></tr></thead><tbody><tr><td>1</td><td>Schema الأولي (sessions، messages، FTS5)</td></tr><tr><td>2</td><td>إضافة عمود <code>finish_reason</code> إلى messages</td></tr><tr><td>3</td><td>إضافة عمود <code>title</code> إلى sessions</td></tr><tr><td>4</td><td>إضافة فهرس فريد على <code>title</code> (القيم NULL مسموحة، وغير NULL يجب أن تكون فريدة)</td></tr><tr><td>5</td><td>إضافة أعمدة الفوترة: <code>cache_read_tokens</code>، <code>cache_write_tokens</code>، <code>reasoning_tokens</code>، <code>billing_provider</code>، <code>billing_base_url</code>، <code>billing_mode</code>، <code>estimated_cost_usd</code>، <code>actual_cost_usd</code>، <code>cost_status</code>، <code>cost_source</code>، <code>pricing_version</code></td></tr><tr><td>6</td><td>إضافة أعمدة الاستدلال إلى messages: <code>reasoning</code>، <code>reasoning_details</code>، <code>codex_reasoning_items</code></td></tr><tr><td>7</td><td>إضافة عمود <code>reasoning_content</code> إلى messages</td></tr><tr><td>8</td><td>إضافة عمود <code>api_call_count</code> إلى sessions</td></tr><tr><td>9</td><td>إضافة عمود <code>codex_message_items</code> إلى messages لإعادة تشغيل معرّف/مرحلة رسائل Codex Responses</td></tr><tr><td>10</td><td>إضافة جدول <code>messages_fts_trigram</code> الافتراضي (مُرمِّز trigram للبحث بالأحرف الصينية/اليابانية/الكورية وبالسلاسل الجزئية) وتعبئة الصفوف الموجودة بأثر رجعي</td></tr><tr><td>11</td><td>إعادة فهرسة <code>messages_fts</code> و <code>messages_fts_trigram</code> لتغطية <code>tool_name</code> + <code>tool_calls</code> والتحويل من المحتوى الخارجي إلى الوضع المضمَّن (inline)؛ إسقاط المُشغِّلات القديمة وتعبئة كل صف رسالة بأثر رجعي</td></tr><tr><td>16</td><td>وسم صفوف subagent المفوَّضة في <code>model_config</code> (<code>$._delegate_from</code>) لإبقاء منتقيات الجلسات نظيفة بعد أن يجعلها حذف الوالد يتيمة</td></tr><tr><td>18</td><td>توحيد بيانات gateway الوصفية — تعبئة <code>display_name</code> / <code>origin_json</code> / <code>expiry_finalized</code> بأثر رجعي من <code>sessions.json</code></td></tr><tr><td>20</td><td>إسناد الاستخدام لكل نموذج — بذر صفوف <code>session_model_usage</code> من إجماليات المجموع التاريخية لكل جلسة</td></tr><tr><td>22</td><td>إسناد الاستخدام ببُعد المهمة (task) — إعادة بناء <code>session_model_usage</code> بحيث يشارك عمود <code>task</code> في PRIMARY KEY</td></tr><tr><td>23</td><td>إعادة تصميم تخزين FTS — استبدال جداول FTS ذات المحتوى الخارجي لنسخ الوضع المضمَّن في الإصدار 11 (انتقال اختياري لقواعد البيانات الموجودة)</td></tr><tr><td>29</td><td>تخرج جلسات cron من فهرس trigram (البحث بالسلاسل الجزئية/CJK)؛ عرض (view) <code>messages_fts_trigram_src</code> ومُشغِّلاته تُصفّي بناءً على <code>sessions.source</code>، وإعادة بناء لمرة واحدة تُطهّر الصفوف التاريخية</td></tr><tr><td>30</td><td>تخرج جلسات subagent المفوَّضة (delegate-child) أيضًا من فهرس trigram — <code>source=&#x27;subagent&#x27;</code> أو علامة <code>$._delegate_from</code> (<code>FTS_TRIGRAM_SESSION_SQL</code>). تبقى الصفوف في <code>messages</code> وفهرس الكلمات القياسي <code>messages_fts</code>، لذا لا يزال <code>session_search</code> يجدها؛ فقط جداول trigram الظليّة (~2.6× حجمًا) تتقلّص. نفس إعادة البناء لمرة واحدة كما في الإصدار 29</td></tr><tr><td>31</td><td><code>messages.message_uid</code>, <code>absorbed_message_uids</code>, <code>tool_call_uids</code>, <code>tool_call_uid</code> (إضافات أعمدة تصريحية)، وملء رجعي بقيمة <code>message_uid</code> جديدة لكل صف سبق إنشاء العمود (دفعات من 2,000 معرّف، لكل منها كتابة قصيرة مستقلة؛ يستغرق الفتح الواحد نحو ثانية بعد الدفعة الأولى، ويستأنف من مؤشر البيانات الوصفية <code>message_uid_backfill_id</code> عند الفتح التالي، حتى تنهيه علامة <code>message_uid_backfill</code>، فلا يحتفظ مخزن كبير بقفل الكتابة للجدول كاملًا)، ومشغّل <code>messages_message_uid_insert</code> الذي ينشئ قيمة لكل صف أُدرج دونها (عندما تكتب نسخة بناء أقدم في المخزن)، فيسلّم مخزن v31 كل صف للمستهلكين مع معرّف (تُنشأ uids لاستدعاءات الأدوات عند الكتابة التالية للصف؛ وتُقرَن النتائج عند الاستعادة)</td></tr></tbody></table>
 <p>الإصدارات غير المذكورة أعلاه كانت إضافات أعمدة تصريحية عالجها <code>_reconcile_columns()</code> (زيادة رقم الإصدار فقط، دون ترحيل بيانات).</p>
-<p>تستخدم إضافات الأعمدة التصريحية <code>ALTER TABLE ADD COLUMN</code> مُغلَّفة بـ try/except للتعامل مع حالة وجود العمود مسبقًا (idempotent). يُزاد رقم الإصدار بعد كل كتلة ترحيل ناجحة.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="write-contention-handling">التعامل مع تنازع الكتابة</h2>
-<p>ما تزال عدة عمليات تفتح <code>state.db</code> واحدًا: الـ gateway (كاتب الجلسات المعتمد)،
-والمتصفحات للقراءة فقط (لوحة التحكم، <code>hermes sessions list</code>)، وأوامر الصيانة،
-وكتّاب الجداول غير الخاصة بالجلسات. تتعامل فئة <code>SessionDB</code> مع تنازع الكتابة عبر:</p>
-<ul>
-<li><strong>مهلة SQLite قصيرة</strong> (1 ثانية) بدلًا من الافتراضية البالغة 30 ثانية</li>
-<li><strong>إعادة محاولة على مستوى التطبيق</strong> مع تذبذب عشوائي (20-150ms في أول 2s، ثم 250ms-1s): مدة 20s للكتابات المعتادة، و 60s لكتابات سجل المحادثة (يلغي فشلها الدور)، و 0.5s لكتابات النشاط الخاصة بالرصد فقط</li>
-<li><strong>BEGIN IMMEDIATE</strong> لإظهار تنازع القفل عند بداية المعاملة</li>
-<li><strong>نقاط تفتيش WAL دورية</strong> كل 50 عملية كتابة ناجحة (وضع PASSIVE)</li>
-</ul>
-<p>هذا يتجنّب &quot;تأثير القافلة&quot; (convoy effect) حيث يتسبب التراجع الداخلي الحتمي لـ SQLite
-في أن تُعيد جميع الكتّاب المتنافسين المحاولة على نفس الفواصل الزمنية.</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="4"></x-keep></div></div>
-<p>عندما يستنفد الكاتب ميزانيته، ينتهي الدور بـ <code>session_persistence_failed:locked</code>، وعلى Linux يسجّل <code>hermes_state_lockowners</code> تحذير WARNING يسمّي العملية التي كانت تحتفظ بالقفل في تلك اللحظة (<code>PID 594094 (hermes --worktree --yolo) holds WAL write lock on state.db-shm</code>)، اعتمادًا على <code>/proc/locks</code> — إذ ترمّز أقفال <code>fcntl</code> الخاصة بنطاقات البايتات في SQLite نوع القفل في إزاحتها (<code>state.db-shm</code> البايت 120 = كتابة WAL، و 121 = نقطة حفظ، و 123-127 = خانات قراءة؛ وصفحة البايت المعلّق عند 1 GiB في <code>state.db</code> = حالات PENDING/RESERVED/SHARED في rollback-journal). لا يستطيع فحص واصفات الملفات المفتوحة التمييز بينها، لأن كل عملية Hermes تفتح قاعدة البيانات. ابحث عن ذلك السطر في <code>~/.hermes/logs/errors.log</code> بجوار إخفاق <code>database is locked</code>.</p>
-<p>يُتعرَّف إلى التنافس على الأقفال بواسطة رمز نتيجة SQLite (<code>SQLITE_BUSY</code> /
-<code>SQLITE_LOCKED</code>, <code>hermes_state_errors.is_sqlite_lock_error</code>)، لا من نص الرسالة. ففي وضع rollback-journal (<code>delete</code>)، يأتي فقد القفل داخل مُنشئ جدول FTS5 برمز <code>SQLITE_BUSY</code> والنص <code>vtable constructor failed: messages_fts</code>؛ ويُعامل مثل <code>database is locked</code>. ينتظر فتح <code>SessionDB</code> قابلة للكتابة حتى <code>_WRITE_PATIENCE_S</code>؛ بينما ينتظر الفتح للقراءة فقط ميزانية القراءة <code>_READ_BUSY_TIMEOUT_S</code> (5 ثوانٍ) مرة واحدة. وإذا استمر القفل بعدها، تجيب لوحة التحكم بـ 503 (مشغول)، لا 500.</p>
+<p>تختم سلسلة ترحيل البيانات قيمة <code>schema_version</code> مرة واحدة في نهايتها، ولا تختمها إطلاقًا ما دام FTS5 غير متاح؛ وبعد الختم لا تعمل عمليات الملء الخلفي (backfills) المرتبطة بالإصدار (v16/v18/v20/v25/v33) مرة أخرى أبدًا. تتخطى v16 وv20 وv33 عند أي <code>OperationalError</code> ليس خطأ قفل، وتتخطى v18 عند أي استثناء ليس خطأ قفل، كما كان سابقًا. أما خطأ قفل SQLite الصادر عن عملية شقيقة تحتفظ بقفل الكتابة فيُمرَّر إلى الأعلى بدلًا من ذلك، فتعيد حلقة الصبر على القفل (lock-patience loop) في عملية الفتح محاولة الفتح كاملةً حتى مهلتها النهائية، وذلك قبل الختم. وما دام FTS5 غير متاح فلا يُختم الإصدار أبدًا، ولذلك فإن خطأ القفل في هذه الحالة يتخطى الملء الخلفي لهذا الفتح فقط (ويعيد الفتح التالي تشغيله) ولا يُفشل عملية الفتح أبدًا. ولا يزال إزالة التكرار في prompts في v25 يتوقف عند أي <code>OperationalError</code> بما في ذلك خطأ القفل؛ وتحتفظ الصفوف التي لم يصل إليها بـ <code>system_prompt</code> المضمَّن كاحتياط للقراءة.</p>
+<p>تستخدم إضافات الأعمدة التصريحية <code>ALTER TABLE ADD COLUMN</code> مُغلَّفة بـ try/except للتعامل مع حالة وجود العمود مسبقًا (idempotent).</p>

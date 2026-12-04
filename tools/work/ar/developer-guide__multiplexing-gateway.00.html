@@ -85,6 +85,50 @@ profile موجّه يربط <code>launch_profile_scope_if_multiplexed()</code> �
 <p>كلا النطاقين <code>contextvars</code> ، فينتقلان إلى خيوط عمّال executor
 عبر <code>copy_context()</code> ويتراجعان حتميًا — لا يُكتب شيء إلى
  <code>os.environ</code> مطلقًا.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="one-scope-value">قيمة نطاق (scope) واحدة</h3>
+<p>النطاق (scope)، وتجاوز الـ home، ونطاق الأسرار، وسياسة الطرفية هي قيمة واحدة غير قابلة للتغيير، <code>hermes_scope.ScopeState</code>، في contextvar واحد. والنطاق هو
+<code>hermes_scope.Scope(tenant, agent, actor, owner=, can_administer=)</code>:</p>
+<ul>
+<li><code>actor</code> هو <code>Principal(id)</code> (شخص) أو <code>System(reason)</code> (cron، و kanban،
+والأعمال الدورية للصيانة (housekeeping)).</li>
+<li><code>owner</code> هو المالك الوحيد للوكيل: <code>Principal</code> للوكيل الشخصي أو
+<code>Group</code> للوكيل المشترك. ويجوز لأشخاص آخرين استخدام وكيل شخصي عندما يشاركه
+مالكه.</li>
+<li>يحدد <code>can_administer</code> ما إذا كان يجوز للنشاط تغيير الوكيل نفسه (المفاتيح،
+والإعدادات، والإضافات، و cron، والحذف). ويظل كل دور يحدّث ذاكرة الوكيل
+ومهاراته. ويجب أن يسمّي النطاق المستضاف (hosted scope) الاثنين معًا من المطالبة الموقَّعة (signed claim)؛ أما النطاق المحلي
+فيفترض افتراضيًا أن المالك هو الشخص المحلي، مع صلاحية الإدارة.</li>
+<li>يضيف <code>TurnScope</code> الحقول <code>session</code> و<code>turn</code> و<code>fence</code>: أي <code>Fence(epoch, generation)</code>
+الذي طُلب قبول الدور تحته (<code>agent.runtime_scope.claim_fence(row)</code>).</li>
+</ul>
+<p><code>agent/runtime_scope.py</code> هي الوحدة الوحيدة التي تحوّل النطاق إلى حالة
+profile:</p>
+<ul>
+<li>يربط <code>bind_profile_scope(home)</code> النطاق مع القطع الثلاث كلها
+في تغيير واحد ويزيله عند الخروج. أما home الخاص بالعملية نفسها فيحتفظ بدلالات
+إطلاقه؛ وأي home آخر يُملأ من مصادر ذلك الـ profile ويُختَم
+بأنه موجَّه (routed). ويرفض العمل داخل نطاق مستضاف.</li>
+<li>تعيد <code>bind_state(scope, ...)</code> رمز (token) التغيير، لمضيف يحتفظ به
+عبر الاستدعاءات (دور TUI، والعامل المُدار (managed worker)) أو يربط عمدًا أقل من ذلك.</li>
+<li>تضع <code>bind_turn(session_id, turn_id, fence)</code> علامة على دور داخل نطاق مربوط.</li>
+</ul>
+<p>داخل نطاق مستضاف، يجب أن يحافظ أي ربط على tenant و agent و actor و owner
+وصلاحية الإدارة؛ وأي شيء غير ذلك يثير <code>ScopeSwitchRefused</code>.</p>
+<p>يزيل إعادة الضبط (reset) تغييره هو ويعيد تطبيق التغييرات اللاحقة، باستثناء تلك التي أُجريت
+داخل نطاق لم تعد النتيجة تملكه. ولذلك فإن إعادة ضبط قديمة (stale) أو مكررة أو خارج
+الترتيب أو أُجريت من سياق منسوخ تنتهي إلى حالة تنتجها عمليات ربط كاملة،
+ولا تنتهي أبدًا إلى home خاص بـ profile ما بجانب أسرار profile آخر. ومغادرة وكيل
+مستضاف بأي إعادة ضبط غير عملية الربط التي دخلت إليه تثير
+<code>ScopeSwitchRefused</code>.</p>
+<p>تظل الدوال المُعيِّنة القديمة (legacy setters) (<code>set_hermes_home_override</code> و<code>set_secret_scope</code> و
+<code>set_terminal_scope</code> و<code>install_profile_terminal_scope</code>) تعمل. وداخل
+نطاق مربوط، فإن الاستدعاء الذي يسمّي profile آخر ينقل النطاق كله في التثبيت المحلي
+ويثير <code>ScopeSwitchRefused</code> في التثبيت المستضاف. ويُرفض مسح قطعة واحدة من
+نطاق مربوط (<code>set_secret_scope(None)</code> و<code>set_terminal_scope(None)</code>). أما
+سياسة الطرفية الخام (السياسة المجمّدة لجلسة) فتمرّ عبر
+<code>bind_terminal_policy(policy, profile_home=...)</code> الذي لا يقبل داخل نطاق مربوط
+إلا سياسة يملكها الوكيل المربوط. وتحظر قاعدة صحة الكود (code-health) HX016 الاستدعاءات المباشرة الجديدة، بما فيها
+عبر الاستيراد النسبي؛ وتُرحَّل القائمة منها عند تعديل دالتها في المرة التالية.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="workstream-a-context-local-secret-scope">مسار العمل A: نطاق أسرار محلي للسياق</h2>
 <p><code>agent/secret_scope.py</code> موجود لأن التنفيذ البديهي — جمع كل ملفات
  <code>.env</code> الخاصة بـ profiles في <code>os.environ</code> — يسرّب مفاتيح profile A إلى أدوار
@@ -201,23 +245,31 @@ relay على مستوى العملية للأحداث المُسلَّمة عب�
  <code>None</code> للثانوي الذي انقطع بوته (لا يستعير البوت
 الافتراضي مطلقًا).</li>
 </ul>
-<table><thead><tr><th>التوزيع البنيوي</th><th>وقت التشغيل (<code>runtime_profile</code> وفضاء أسماء المفاتيح و home)</th><th>الاستقبال</th><th>التسليم</th></tr></thead><tbody><tr><td>بوت لكل بيانات اعتماد، دون مسار</td><td>profile الخاص بالبوت</td><td>المحوّل المالك</td><td>المحوّل المالك</td></tr><tr><td>بيانات اعتماد مشتركة → ساتل عبر <code>profile_routes</code></td><td>profile الموجّه</td><td>المحوّل المستقبِل (المشترك)</td><td>المحوّل المستقبِل؛ وبعد إعادة التشغيل يظل الساتل يفرّغ عبر الأساسي</td></tr><tr><td>بوت مشترك → profile يملك بوته الخاص</td><td>profile الموجّه</td><td>المحوّل المستقبِل</td><td>المحوّل المستقبِل — تبقى المحادثة مع البوت الذي كتب إليه المستخدم</td></tr><tr><td>بوت يملكه ثانوي → <code>default</code> (<code>bot_profile: &lt;secondary&gt;</code>)</td><td><code>default</code> (<code>agent:main</code> ، و home الافتراضي)</td><td>المحوّل المستقبِل (الثانوي)</td><td>المحوّل المستقبِل</td></tr><tr><td>مصدر مستعاد / اصطناعي، دون منشأ حي</td><td>القيمة المخزّنة <code>source.profile</code></td><td><strong>لا شيء</strong> (فشل مغلق)</td><td>المالك الوحيد لـ <code>(platform, runtime)</code> ، وإلا <code>None</code></td></tr></tbody></table>
+<table><thead><tr><th>التوزيع البنيوي</th><th>وقت التشغيل (<code>runtime_profile</code> وفضاء أسماء المفاتيح و home)</th><th>الاستقبال</th><th>التسليم</th></tr></thead><tbody><tr><td>بوت لكل بيانات اعتماد، دون مسار</td><td>profile الخاص بالبوت</td><td>المحوّل المالك</td><td>المحوّل المالك</td></tr><tr><td>بيانات اعتماد مشتركة → ساتل عبر <code>profile_routes</code></td><td>profile الموجّه</td><td>المحوّل المستقبِل (المشترك)</td><td>المحوّل المستقبِل؛ وبعد إعادة التشغيل يظل الساتل يفرّغ عبر الأساسي</td></tr><tr><td>بوت مشترك → profile يملك بوته الخاص</td><td>profile الموجّه</td><td>المحوّل المستقبِل</td><td>المحوّل المستقبِل — تبقى المحادثة مع البوت الذي كتب إليه المستخدم</td></tr><tr><td>بوت يملكه ثانوي → <code>default</code> (<code>bot_profile: &lt;secondary&gt;</code>)</td><td><code>default</code> (<code>agent:main</code> ، و home الافتراضي)</td><td>المحوّل المستقبِل (الثانوي)</td><td>المحوّل المستقبِل</td></tr><tr><td>مصدر مستعاد / اصطناعي، دون منشأ حي</td><td>القيمة المخزّنة <code>source.profile</code></td><td><strong>لا شيء</strong> (فشل مغلق)</td><td>المالك الوحيد لـ <code>(platform, runtime)</code>، وإلا فـ Relay الموجود في خريطة ذلك الـ profile عندما يتصدّر المنصة، وإلا <code>None</code></td></tr></tbody></table>
 <p>خارج multiplexing، يوجد محوّل واحد لكل منصة، فتعيده نقطتا الوصل
 كلتاهما. يؤكد <code>tests/gateway/test_multiplex_transport_matrix.py</code> كل صف.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="restore-relay-callbacks-and-thread-hops">الاستعادة و relay و callbacks والانتقال بين الخيوط</h3>
 <p>يحفظ إدخال التوجيه <code>transport_profile</code> بجانب المفتاح (وعمود
- <code>sessions.transport_profile</code> في <code>state.db</code>)، فبعد إعادة التشغيل يظل المسار
+<code>sessions.transport_profile</code> في <code>state.db</code>)، فبعد إعادة التشغيل يظل المسار
 المستعاد يعرف البوت الذي تلقاه: يعيد <code>_restored_source(entry)</code>
-تثبيت <code>RoutingIdentity</code> دون محوّل حي، و <code>_delivery_adapter_for</code>
-يسلّم عبر محوّل ذلك البوت أو يفشل مغلقًا — الساتل الموجّه
-عبر البوت الافتراضي يواصل الإجابة منه، والمسار الذي يملكه
-ثانوي لا يرجع مطلقًا إلى بيانات اعتماد البوت الافتراضي. تحمل الإدخالات المكتوبة
-قبل وجود العمود <code>null</code> وتحتفظ باستدلالات البوت المشترك.
+تثبيت <code>RoutingIdentity</code> دون محوّل حي، ويسلّم <code>_delivery_adapter_for</code>
+عبر محوّل ذلك البوت أو يفشل مغلقًا (fails closed) — فالساتل الموجَّه
+عبر البوت الافتراضي يواصل الإجابة منه، والمسار الذي يملكه بوت
+ثانوي لا يرجع أبدًا إلى بيانات اعتماد البوت الافتراضي. وتحمل الإدخالات المكتوبة
+قبل وجود العمود القيمة <code>null</code> وتحتفظ باستدلالات (heuristics) البوت المشترك.
+لا يُحفَظ أبدًا علَم التسليم عبر relay، لذا لا يجد المسار المستعاد الذي وصل
+عبر relay محوّلًا أصليًا لمنصته المنطقية؛ فيرجع التسليم عندئذ
+إلى Relay المسجَّل في خريطة ذلك الـ profile عندما يعلن نقله
+المنصة (القاعدة نفسها في <code>resolve_delivery_transport</code>). ولا يخدم Relay
+سوى الأساسي (primary)، لذا يظل مسار البوت الثانوي يفشل مغلقًا.
+وتُسخِّن عمليات الاستئناف التلقائي (auto-resume) ونبضات القلب (heartbeats) وحقن الإضافات توجيه الخروج (egress) الخاص بكل دردشة في Relay
+من المصدر المستعاد قبل الإرسال، ويستأنف Relay المعاود الاتصال
+جلسات كل منصة يتصدّرها.
 عبر relay، تخبر قيمة <code>metadata.profile</code> في كل إطار صادر (وفضاء أسماء
 مفاتيح <code>follow_up</code>)
-الموصل بالـ profile الذي يوسمه على <code>passthrough_forward</code> التالي، فيبقى ضغط زر بعد slash command موجّه
-في profile نفسه. تلتقط callbacks المؤجّلة (منتقي <code>/model</code>) home الموجّه
-وقت الأمر، وتنسخ انتقالات executor في gateway نطاق ContextVar.</p>
+الموصّل (connector) بالـ profile الذي يوسم به <code>passthrough_forward</code> التالي، فيبقى ضغط زر بعد slash command موجَّه
+في الـ profile نفسه. وتلتقط callbacks المؤجَّلة (منتقي <code>/model</code>) الـ home الموجَّه
+وقت الأمر، وتنسخ قفزات executor في الـ gateway نطاق ContextVar.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="control-plane">طبقة التحكم</h2>
 <p>لا تصل إضافات Desktop إلى gateway إلا عبر بوابة ws JSON-RPC، لذا
 يوجد تعداد profiles وإعدادها في

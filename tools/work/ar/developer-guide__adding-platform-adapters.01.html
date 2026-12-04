@@ -1,3 +1,31 @@
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="standalone-send-path-extensions">امتدادات مسار الإرسال المستقل</h2>
+<p>يمكن للمنصة المستقلة (standalone) المشاركة في التسليم الصادر الذي يقوده المضيف عبر الأمر المباشر <code>hermes send --to ...</code> وعبر <code>deliver=platform:...</code> في cron، وذلك بالتصريح بسلوك الإرسال على كائن <code>PlatformEntry</code> نفسه الذي يُنشئه <code>ctx.register_platform()</code>.
+الأداة <code>send_message</code> ليست عمدًا أداة نموذج يستطيع الوكيل استدعاءها؛ ويجب ألا تسجّل الإضافات واجهة مكافئة للنموذج تتيح للوكيل بدء رسائل صادرة من تلقاء نفسه.</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="11"></x-keep></div></div>
+<p>تحديد الهدف مشترك بين واجهات الإرسال الصادر الثلاث. تُوحَّد مخرجات المحلّل (parser) أولًا، ويُوثق بمعرّفات دليل القنوات. يجب أن يقبل محلّل الإضافة صراحةً صيغة الهدف الأصلية للمنصة؛ ولا تُمرَّر السلاسل النصية غير المحدّدة أبدًا كما هي دون فهمها. تُرجع المنصات غير المعروفة وحالات فشل أداة التحقق رسالة تشخيصية بدلًا من محاولة التسليم بصمت. كما تُلغي عمليات إعادة التحميل القسري للإضافات والانتقال بين الـ profiles تسجيلَ العناصر المملوكة، فلا يمكن للمحلّلات والمعالجات أن تتسرّب إلى الـ profile التالي.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="env-driven-auto-configuration">الإعداد التلقائي عبر متغيرات البيئة</h2>
+<p>يُعدّ معظم المستخدمين المنصة بإضافة متغيرات البيئة إلى <code>~/.hermes/.env</code> بدلًا من تحرير <code>config.yaml</code>. تتيح الـ hook المسماة <code>env_enablement_fn</code> لإضافتك التقاط متغيرات البيئة هذه <strong>قبل</strong> إنشاء الـ adapter، حتى يرى كلٌّ من <code>hermes gateway status</code> و <code>get_connected_platforms()</code> وتسليم cron الحالة الصحيحة دون إنشاء نسخة من SDK المنصة.</p>
+<p>اقرأ متغيرات البيئة عبر <code>gateway.platforms._shared.get_scoped_secret</code> — وليس <code>os.getenv</code> أبدًا. ضمن <code>gateway.multiplex_profiles</code> تحتوي بيئة العملية قيم الـ profile الافتراضي؛ ولا توجد <code>.env</code> للـ profile الثانوي إلا في نطاق أسراره، وستؤدي القراءة الخام إلى تفعيل منصتك للـ profile الخطأ ببيانات الاعتماد الخطأ. تبني <code>seed_extra_from_env</code> قاموس القيم الأولية من جدول <code>(ENV_VAR, extra_key, conv)</code> عبر ذلك القارئ.</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="12"></x-keep></div></div>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="yamlenv-config-bridge">جسر الإعدادات YAML→env</h2>
+<p>يفضّل بعض المستخدمين ضبط مفاتيح <code>config.yaml</code> (<code>my_platform.require_mention</code> و <code>my_platform.allowed_channels</code> وغيرها) على متغيرات البيئة. تتيح الـ hook المسماة <code>apply_yaml_config_fn</code> لإضافتك تولّي هذا التحويل بنفسها بدلًا من إلزام <code>gateway/config.py</code> الأساسي بمعرفة مخطط YAML الخاص بمنصتك.</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="13"></x-keep></div></div>
+<p>تُستدعى الـ hook أثناء <code>load_gateway_config()</code> بعد الحلقة العامة للمفاتيح المشتركة (التي تعالج المفاتيح الشائعة مثل <code>unauthorized_dm_behavior</code> و <code>notice_delivery</code> و <code>reply_prefix</code> و <code>require_mention</code> وغيرها) وقبل <code>_apply_env_overrides()</code>، لذا لا تحتاج إضافتك إلا إلى ربط المفاتيح <strong>الخاصة بالمنصة</strong>.</p>
+<p>تُكتم الاستثناءات التي ترفعها الـ hook وتُسجَّل بمستوى debug — فالإضافة التي تسيء التصرف لا تُجهض أبدًا تحميل إعدادات الـ gateway.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="cron-delivery">تسليم Cron</h2>
+<p>لكي تُوجَّه مهام cron ذات <code>deliver=my_platform</code> إلى القناة الرئيسية (home channel) المُعدّة، اضبط <code>cron_deliver_env_var</code> على اسم متغير البيئة الذي يحمل معرّف المحادثة/الغرفة/القناة الافتراضي:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="14"></x-keep></div></div>
+<p>يقرأ المجدوِل (scheduler) متغير البيئة هذا عند تحديد الهدف الرئيسي لمهام <code>deliver=my_platform</code>، ويعامل المنصة أيضًا كهدف cron صالح في عمليات الفحص من نمط <code>_KNOWN_DELIVERY_PLATFORMS</code>. إذا كانت <code>env_enablement_fn</code> الخاصة بك تملأ قاموس <code>home_channel</code> (انظر أعلاه)، فإن له الأولوية — ويكون <code>cron_deliver_env_var</code> هو البديل الاحتياطي لمهام cron التي تعمل قبل ملء القيم من متغيرات البيئة.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="out-of-process-cron-delivery">تسليم Cron من خارج العملية</h3>
+<p><code>cron_deliver_env_var</code> منصتك هدفًا معروفًا لـ <code>deliver=</code>. ولكي ينجح الإرسال الفعلي عندما تعمل مهمة cron في عملية منفصلة عن الـ gateway (أي تشغيل <code>hermes cron run</code> بمعزل عن <code>hermes gateway</code>)، سجّل دالة <code>standalone_sender_fn</code>:</p>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="15"></x-keep></div></div>
+<p>سبب ضرورة هذه الـ hook: لا يمكن الوصول إلى المحوّل الحي إلا عبر <code>_gateway_runner_ref()</code>، التي تُرجع <code>None</code> خارج عملية الـ gateway، ولذلك، من دون <code>standalone_sender_fn</code>، يفشل الإرسال من جهة cron بالرسالة <code>No live adapter for platform &#x27;&lt;name&gt;&#x27;</code>. وتستخدم المنصات المضمّنة (bundled) هذه الـ hook نفسها: فمُرسِل Telegram خارج العملية (<code>hermes send</code> وأداة <code>send_message</code> وتسليم cron المستقل) هو <code>plugins/platforms/telegram/standalone.py::standalone_send</code>، ومُرسِل Signal هو <code>plugins/platforms/signal/standalone.py</code>؛ ولا تصل النواة إليهما إلا عبر سجل المنصات (platform registry).</p>
+<p>تتلقى الدالة قيمتي <code>pconfig</code> و<code>chat_id</code> نفسيهما اللتين يتلقاهما المحوّل الحي، إضافةً إلى وسائط الكلمات المفتاحية الاختيارية <code>thread_id</code> و<code>media_files</code> و<code>force_document</code>. أما الكلمات المفتاحية الاختيارية التي تُضاف لاحقًا فتُمرَّر فقط إلى مُرسِل يعلن عنها (بالاسم أو عبر <code>**kwargs</code>)، فيظل المُرسِل المكتوب وفق التوقيع أعلاه يعمل: ومن ذلك <code>notify=True</code> (وهو <code>cron.delivery.notify</code> في cron: أي أن هذا التسليم يجب أن يُصدر تنبيهًا حتى في وضع الإشعارات الهادئ)؛ ويقبله مُرسِل Telegram. ويُعدّ إرجاع <code>{&quot;success&quot;: True, &quot;message_id&quot;: ...}</code> تسليمًا ناجحًا؛ أما إرجاع <code>{&quot;error&quot;: &quot;...&quot;}</code> فيُظهر الرسالة في <code>delivery_errors</code> الخاصة بـ cron. ويلتقط الموزّع (dispatcher) الاستثناءات المرفوعة داخل الدالة ويبلّغ عنها بالصيغة <code>Plugin standalone send failed: &lt;reason&gt;</code>. وتوجد التطبيقات المرجعية في <code>plugins/platforms/{irc,teams,google_chat}/adapter.py</code>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="surfacing-env-vars-in-hermes-config">إظهار متغيرات البيئة في <code>hermes config</code></h2>
+<p><code>hermes_cli/config.py</code> الملفات <code>plugins/platforms/*/plugin.yaml</code> وقت الاستيراد، ويملأ <code>OPTIONAL_ENV_VARS</code> تلقائيًا من كتلتي <code>requires_env</code> و <code>optional_env</code> (الاختيارية). استخدم صيغة القاموس الغنية لتوفير أوصاف ونصوص مطالبة (prompts) وخيارات كلمات المرور وروابط URL مناسبة — إذ تلتقطها واجهة الإعداد في CLI دون أي جهد إضافي.</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="16"></x-keep></div></div>
+<p><strong>مفاتيح القاموس المدعومة:</strong> <code>name</code> (مطلوب)، <code>description</code>، <code>prompt</code>، <code>url</code>، <code>password</code> (قيمة منطقية؛ تُكتشف تلقائيًا من اللاحقة <code>*_TOKEN</code> / <code>*_SECRET</code> / <code>*_KEY</code> / <code>*_PASSWORD</code> / <code>*_JSON</code> عند حذفها)، <code>category</code> (القيمة الافتراضية <code>&quot;messaging&quot;</code>).</p>
+<p>لا تزال العناصر النصية المجردة (<code>- MY_PLATFORM_TOKEN</code>) تعمل — إذ تحصل على وصف عام مشتق تلقائيًا من <code>label</code> الخاص بالإضافة. وإذا كان هناك عنصر مكتوب مسبقًا في الشيفرة للمتغير نفسه داخل <code>OPTIONAL_ENV_VARS</code>، فتكون له الأولوية (للتوافق مع الإصدارات السابقة)؛ وتعمل صيغة plugin.yaml كبديل احتياطي.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="platform-specific-slow-llm-ux">تجربة الاستخدام الخاصة بالمنصة مع بطء LLM</h2>
 <p>لبعض المنصات قيود تغيّر طريقة عرض استجابة LLM البطيئة:</p>
 <ul>
@@ -8,7 +36,7 @@
 <p>هذه قيود حقيقية لا تستطيع الفئة الأساسية <code>BasePlatformAdapter</code> توقّعها. وتترك واجهة الإضافات عمدًا المجال للـ adapter كي يضيف طبقة تجربة استخدام خاصة بالمنصة فوق حلقة الكتابة الأساسية دون توسيع قائمة الوسائط (kwargs).</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="pattern-subclass-_keep_typing-to-layer-mid-flight-ux">نمط: أنشئ فئة فرعية تتجاوز <code>_keep_typing</code> لإضافة تجربة استخدام أثناء المعالجة</h3>
 <p><code>BasePlatformAdapter._keep_typing</code> هي نبضة مؤشر الكتابة — تعمل كمهمة في الخلفية بينما يولّد LLM الاستجابة، وتُلغى عند تسليم الاستجابة. لإضافة سلوك خاص بالمنصة عند عتبة زمنية معيّنة (مثل إرسال فقاعة &quot;still thinking&quot; عند 45 ثانية)، تجاوز <code>_keep_typing</code> في الـ adapter الخاص بك، وجدوِل مهمتك الخاصة إلى جانب <code>super()._keep_typing()</code>، وأنهِها داخل <code>finally</code>:</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="15"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="17"></x-keep></div></div>
 <p>نقاط أساسية:</p>
 <ul>
 <li><strong>نفّذ دائمًا <code>await super()._keep_typing(...)</code>.</strong> نبضة الكتابة مفيدة بحد ذاتها — لا تستبدلها، بل أضف طبقتك فوقها.</li>
@@ -22,7 +50,7 @@
 <li><strong>إشعار انشغال من النظام</strong> (<code>⚡ Interrupting</code>، <code>⏳ Queued</code>، <code>⏩ Steered</code>) → تجاوز الـ cache وأرسل بشكل مرئي حتى يرى المستخدم ردّ الـ gateway على مدخلاته.</li>
 <li><strong>استجابة عادية</strong> → أرسل عبر reply-token أو push كالمعتاد.</li>
 </ol>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="16"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="18"></x-keep></div></div>
 <p><code>_SYSTEM_BYPASS_PREFIXES</code> هي البادئات الخاصة بإشعارات الانشغال التي يرسلها الـ gateway نفسه (<code>⚡</code>، <code>⏳</code>، <code>⏩</code>، <code>💾</code>). اسمح دائمًا بمرورها بشكل مرئي، بغض النظر عن حالة تجربة الاستخدام المخزّنة مؤقتًا.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="when-this-pattern-is-appropriate">متى يكون هذا النمط مناسبًا</h3>
 <p>استخدم أسلوب تجاوز حلقة الكتابة عندما:</p>
@@ -42,15 +70,15 @@
 <p>راجع <code>plugins/platforms/irc/</code> في المستودع للاطلاع على مثال عملي كامل — adapter IRC غير متزامن (async) كامل دون أي اعتماديات خارجية. يغطي <code>plugins/platforms/teams/</code> كلًّا من Bot Framework / Adaptive Cards، ويغطي <code>plugins/platforms/google_chat/</code> واجهات REST API القائمة على OAuth، ويغطي <code>plugins/platforms/line/</code> واجهات Messaging API المعتمدة على webhook مع تجربة استخدام خاصة بالمنصة عند بطء LLM.</p>
 <hr>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="step-by-step-checklist-built-in-path">قائمة التحقق خطوة بخطوة (المسار المدمج)</h2>
-<div class="theme-admonition theme-admonition-note admonition_xJq3 alert alert--secondary"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="27"></x-keep></span>ملاحظة</div><div class="admonitionContent_BuS1"><p>تخص هذه القائمة إضافة منصة مباشرة إلى قاعدة الكود الأساسية لـ Hermes — وهو ما ينفذه عادةً مساهمو النواة للمنصات المدعومة رسميًا. ينبغي للمنصات المجتمعية/الخارجية استخدام <a href="#plugin-path-recommended">مسار الإضافات</a> أعلاه.</p></div></div>
+<div class="theme-admonition theme-admonition-note admonition_xJq3 alert alert--secondary"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="29"></x-keep></span>ملاحظة</div><div class="admonitionContent_BuS1"><p>تخص هذه القائمة إضافة منصة مباشرة إلى قاعدة الكود الأساسية لـ Hermes — وهو ما ينفذه عادةً مساهمو النواة للمنصات المدعومة رسميًا. ينبغي للمنصات المجتمعية/الخارجية استخدام <a href="#plugin-path-recommended">مسار الإضافات</a> أعلاه.</p></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="1-platform-enum">1. تعداد Platform</h3>
 <p>أضف منصتك إلى التعداد (enum) <code>Platform</code> في <code>gateway/config.py</code>:</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="17"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="19"></x-keep></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="2-adapter-file">2. ملف الـ Adapter</h3>
 <p>أنشئ <code>plugins/platforms/newplat/adapter.py</code>:</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="18"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="20"></x-keep></div></div>
 <p>للرسائل الواردة، أنشئ <code>MessageEvent</code> واستدعِ <code>self.handle_message(event)</code>:</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="19"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="21"></x-keep></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="3-gateway-config-gatewayconfigpy">3. إعدادات الـ Gateway (<code>gateway/config.py</code>)</h3>
 <p>ثلاث نقاط تعديل:</p>
 <ol>
@@ -84,17 +112,17 @@
 </ol>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="7-tools">7. الأدوات</h3>
 <ol>
-<li><strong><code>tools/send_message_tool.py</code></strong> — أضف <code>&quot;newplat&quot;: Platform.NEWPLAT</code> إلى خريطة المنصات</li>
+<li><strong><code>gateway/outbound/send.py</code></strong> — أضف <code>&quot;newplat&quot;: Platform.NEWPLAT</code> إلى خريطة المنصات</li>
 <li><strong><code>tools/cronjob_tools.py</code></strong> — أضف <code>newplat</code> إلى النص الذي يصف أهداف التسليم</li>
 </ol>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="8-toolsets">8. Toolsets</h3>
 <ol>
-<li><strong><code>toolsets.py</code></strong> — أضف تعريف toolset باسم <code>&quot;hermes-newplat&quot;</code> مع <code>_HERMES_CORE_TOOLS</code></li>
-<li><strong><code>toolsets.py</code></strong> — أضف <code>&quot;hermes-newplat&quot;</code> إلى قائمة includes الخاصة بـ <code>&quot;hermes-gateway&quot;</code></li>
+<li><strong><code>tools/toolsets.py</code></strong> — أضف تعريف toolset باسم <code>&quot;hermes-newplat&quot;</code> مع <code>_HERMES_CORE_TOOLS</code></li>
+<li><strong><code>tools/toolsets.py</code></strong> — أضف <code>&quot;hermes-newplat&quot;</code> إلى قائمة includes الخاصة بـ <code>&quot;hermes-gateway&quot;</code></li>
 </ol>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="9-optional-platform-hints">9. اختياري: تلميحات المنصة</h3>
 <p><strong><code>platform_hint=</code></strong> في <code>ctx.register_platform</code> — إذا كانت لمنصتك قيود عرض محددة (عدم دعم markdown، وحدود لطول الرسائل، إلخ)، فصرّح بتلميح (hint) في إدخالها بالسجل (وأبقِ النص في ملف شقيق خفيف مثل <code>adapter_hint.py</code>). يُحقن في system prompt؛ ولا يحتفظ <code>agent/prompt_builder.py::PLATFORM_HINTS</code> إلا بالواجهات الأساسية (core):</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="20"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="22"></x-keep></div></div>
 <p>لا تحتاج كل المنصات إلى تلميحات — أضف تلميحًا فقط إذا كان يجب أن يختلف سلوك الوكيل.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="10-tests">10. الاختبارات</h3>
 <p>أنشئ <code>tests/gateway/test_newplat.py</code> بحيث يغطي:</p>
@@ -108,22 +136,22 @@
 <table><thead><tr><th>الملف</th><th>ما يجب إضافته</th></tr></thead><tbody><tr><td><code>website/docs/user-guide/messaging/newplat.md</code></td><td>صفحة إعداد كاملة للمنصة</td></tr><tr><td><code>website/docs/user-guide/messaging/index.md</code></td><td>جدول مقارنة المنصات، ومخطط البنية المعمارية، وجدول toolsets، وقسم الأمان، ورابط الخطوات التالية</td></tr><tr><td><code>website/docs/reference/environment-variables.md</code></td><td>جميع متغيرات البيئة NEWPLAT_*</td></tr><tr><td><code>website/docs/reference/toolsets-reference.md</code></td><td>الـ toolset المسمى hermes-newplat</td></tr><tr><td><code>website/docs/integrations/index.md</code></td><td>رابط المنصة</td></tr><tr><td><code>website/sidebars.ts</code></td><td>عنصر في الشريط الجانبي لصفحة الوثائق</td></tr><tr><td><code>website/docs/developer-guide/architecture.md</code></td><td>عدد الـ adapters + قائمتها</td></tr><tr><td><code>website/docs/developer-guide/gateway-internals.md</code></td><td>قائمة ملفات الـ adapters</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="parity-audit">تدقيق التكافؤ</h2>
 <p>قبل اعتبار PR الخاص بالمنصة الجديدة مكتملًا، أجرِ تدقيق تكافؤ (parity audit) مقارنةً بمنصة راسخة:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="21"></x-keep></div></div>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="23"></x-keep></div></div>
 <p>كرّر ذلك لملفات <code>.md</code> و <code>.ts</code>. وافحص كل فجوة — هل هي تعداد للمنصات (يحتاج إلى تحديث) أم إشارة خاصة بمنصة معيّنة (تجاهلها)؟</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="common-patterns">أنماط شائعة</h2>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="long-poll-adapters">Adapters تعتمد Long-Poll</h3>
 <p>إذا كان الـ adapter الخاص بك يستخدم long-polling (مثل Telegram أو Weixin)، فاستخدم مهمة حلقة استطلاع (polling loop):</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="22"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="24"></x-keep></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="callbackwebhook-adapters">Adapters تعتمد Callback/Webhook</h3>
 <p>إذا كانت المنصة تدفع الرسائل إلى الـ endpoint الخاص بك (مثل WeCom Callback)، فشغّل خادم HTTP:</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="23"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="25"></x-keep></div></div>
 <p>بالنسبة إلى المنصات ذات المهل الزمنية الضيقة للاستجابة (مثل حدّ الـ 5 ثوانٍ في WeCom)، أرسل إشعار الاستلام فورًا دائمًا، ثم سلّم ردّ الوكيل لاحقًا بشكل استباقي عبر الـ API. تستغرق جلسات الوكيل من 3 إلى 30 دقيقة — لذا لا يمكن عمليًا الرد مباشرةً ضمن نافذة استجابة الـ callback.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="inbound-deduplication">إزالة تكرار الرسائل الواردة</h3>
 <p>تعيد المنصات التسليم: تعيد استئنافات websocket بث الأحداث الحديثة، وتعيد webhooks المحاولة، وتعود دفعات الاستطلاع التي لم يُقرّ باستلامها. أسقط التكرارات باستخدام الدالة المساعدة المشتركة، بمفتاح هو معرّف الرسالة في المنصة:</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="24"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="26"></x-keep></div></div>
 <p>عندما يستبدل مراقب إعادة الاتصال في الـ gateway محوّلًا فاشلًا بنسخة جديدة، فإنه ينسخ المعرّفات الحية لكل خاصية من نوع <code>MessageDeduplicator</code> من النسخة القديمة إلى الجديدة، لذلك يظل البث المعاد فور إعادة الاتصال يُسقَط. أما التخزين المؤقت المحفوظ في بنية أخرى (dict أو set عادية) فيبدأ فارغًا في النسخة الجديدة.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="token-locks">أقفال الـ Token</h3>
 <p>إذا كان الـ adapter يحتفظ باتصال دائم ببيانات اعتماد فريدة، فأضف قفلًا محدود النطاق (scoped lock) لمنع استخدام اثنين من الـ profiles لبيانات الاعتماد نفسها:</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="25"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="27"></x-keep></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="reference-implementations">التطبيقات المرجعية</h2>
-<table><thead><tr><th>الـ Adapter</th><th>النمط</th><th>التعقيد</th><th>مرجع جيد لـ</th></tr></thead><tbody><tr><td><code>plugins/platforms/bluebubbles/adapter.py</code></td><td>REST + webhook</td><td>متوسط</td><td>تكامل بسيط مع REST API</td></tr><tr><td><code>plugins/platforms/weixin/adapter.py</code></td><td>Long-poll + CDN</td><td>مرتفع</td><td>معالجة الوسائط، التشفير</td></tr><tr><td><code>plugins/platforms/wecom/callback_adapter.py</code></td><td>Callback/webhook</td><td>متوسط</td><td>خادم HTTP، تشفير AES، تطبيقات متعددة</td></tr><tr><td><code>plugins/platforms/irc/adapter.py</code></td><td>Long-poll + بروتوكول IRC</td><td>مرتفع</td><td>adapter إضافة متكامل الميزات مع قفل token محدود النطاق</td></tr></tbody></table>
+<table><thead><tr><th>الـ Adapter</th><th>النمط</th><th>التعقيد</th><th>مرجع جيد لـ</th></tr></thead><tbody><tr><td><code>plugins/platforms/bluebubbles/adapter.py</code></td><td>REST + webhook</td><td>متوسط</td><td>تكامل بسيط مع REST API</td></tr><tr><td><code>weixin/adapter.py</code> في <a href="https://github.com/NousResearch/hermes-official-plugins/tree/main/weixin" data-ext>hermes-official-plugins</a></td><td>Long-poll + CDN</td><td>مرتفع</td><td>معالجة الوسائط، التشفير</td></tr><tr><td><code>wecom/callback_adapter.py</code> في <a href="https://github.com/NousResearch/hermes-labs-plugins/tree/main/wecom" data-ext>hermes-labs-plugins</a></td><td>Callback/webhook</td><td>متوسط</td><td>خادم HTTP، تشفير AES، تطبيقات متعددة</td></tr><tr><td><code>plugins/platforms/irc/adapter.py</code></td><td>Long-poll + بروتوكول IRC</td><td>مرتفع</td><td>adapter إضافة متكامل الميزات مع قفل token محدود النطاق</td></tr></tbody></table>

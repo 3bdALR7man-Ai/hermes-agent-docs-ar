@@ -73,6 +73,9 @@ profile المحدَّد. التصفح لا يكتب أبدًا إلى مخزن 
 <li><code>detail</code> — <code>adaptive</code> (الافتراضي) يُفصِّل فقط أعلى نتيجة اكتشاف بالكامل؛ <code>full</code> يُفصِّل كل نتيجة اكتشاف.</li>
 <li><code>role_filter</code> — أدوار مفصولة بفواصل لتضمينها. يفترض الاكتشاف <code>user,assistant</code> افتراضيًا (مخرجات الأدوات عادةً ضجيج). مرّر <code>user,assistant,tool</code> لتضمين مخرجات الأدوات (لتصحيح سلوك الأدوات) أو <code>tool</code> للبحث في مخرجات الأدوات فقط.</li>
 </ul>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="who-can-search-what">من يستطيع البحث في ماذا</h3>
+<p>تقرأ <code>session_search</code> مخزن الجلسات بأكمله للـ profile الذي تعمل فيه: كل محادثة، ومن كل منصة، ولكل مستخدم في قائمة السماح الخاصة بذلك الـ profile. وفي بوت مشترك أو عائلي، يستطيع أي شخص مسموح له بالتحدث إليه أن يطلب من الوكيل العثور على محادثات أي شخص آخر معه وقراءتها. ولا يفصل Hermes بين المستخدمين داخل profile واحد (راجع <code>SECURITY.md</code> §2.6)، كما أن الـ profiles على مضيف واحد ليست معزولة بعضها عن بعض أيضًا: فالـ profile الافتراضي يقرأ جلسات كل الـ profiles (أدناه)، ويستطيع وكيل يملك أدوات الطرفية أو تنفيذ الشيفرة قراءة ملفات أي profile. امنح كل شخص يحتاج إلى سجل خاص نسخته المستقلة، تحت مستخدم نظام تشغيل منفصل أو حاوية منفصلة (<code>SECURITY.md</code> §2.2).</p>
+<p>يقرأ <code>profile=</code> (ورابط <code>@session:&lt;profile&gt;/&lt;id&gt;</code>) مخزن profile آخر. وعندما تخدم عملية واحدة عدة profiles (gateway متعدد الإرسال multiplexed، أو لوحة تحكم أو backend من <code>hermes serve</code> على مضيف فيه أكثر من profile)، فلا يجوز ذلك إلا للـ profile <strong>الافتراضي</strong>، باستثناء جلساتك أنت في Desktop و TUI و CLI والمحرر (ACP)؛ أما أي استدعاء من profile آخر يسمّي profile مختلفًا فيُرفَض بخطأ. والعملية التي تشغّل profile واحدًا بمفردها تحتفظ بالقراءة عبر الـ profiles.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="when-its-used">متى تُستخدم</h3>
 <p>يُوجَّه الوكيل لاستخدام بحث الجلسات تلقائيًا:</p>
 <blockquote>
@@ -148,7 +151,7 @@ ACP، وموضوع Telegram — وكلها مرتبطة بالمحادثة ال�
 استعادة محادثة دائمة.</li>
 </ul>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="storage-locations">مواقع التخزين</h2>
-<table><thead><tr><th>ماذا</th><th>المسار</th><th>الوصف</th></tr></thead><tbody><tr><td>قاعدة بيانات SQLite</td><td><code>~/.hermes/state.db</code></td><td>كل البيانات الوصفية للجلسات + الرسائل مع FTS5</td></tr><tr><td>رسائل Gateway</td><td><code>~/.hermes/state.db</code></td><td>SQLite — المخزن الأساسي لكل رسائل الجلسات</td></tr><tr><td>فهرس توجيه Gateway</td><td>جدول <code>gateway_routing</code> في <code>~/.hermes/state.db</code></td><td>يربط مفاتيح الجلسات بمعرّفات الجلسات النشطة (بيانات الأصل الوصفية، أعلام انتهاء الصلاحية)</td></tr><tr><td>مرآة التوجيه القديمة</td><td><code>~/.hermes/sessions/sessions.json</code></td><td>مرآة توافقية إلى الخلف لفهرس التوجيه، تُكتب عندما تكون <code>gateway.write_sessions_json: true</code> (الافتراضي)</td></tr></tbody></table>
+<table><thead><tr><th>ماذا</th><th>المسار</th><th>الوصف</th></tr></thead><tbody><tr><td>قاعدة بيانات SQLite</td><td><code>~/.hermes/state.db</code></td><td>كل البيانات الوصفية للجلسات + الرسائل مع FTS5</td></tr><tr><td>رسائل Gateway</td><td><code>~/.hermes/state.db</code></td><td>SQLite — المخزن الأساسي لكل رسائل الجلسات</td></tr><tr><td>فهرس توجيه Gateway</td><td>جدول <code>gateway_routing</code> في <code>~/.hermes/state.db</code></td><td>يربط مفاتيح الجلسات بمعرّفات الجلسات النشطة (بيانات الأصل الوصفية، أعلام انتهاء الصلاحية)</td></tr><tr><td>مرآة التوجيه القديمة</td><td><code>~/.hermes/sessions/sessions.json</code></td><td>مرآة للتوافق مع الإصدارات السابقة لفهرس التوجيه، تُكتب عندما تكون <code>gateway.write_sessions_json: true</code> (الافتراضي). وتُحدَّث عند حفظ الفهرس كاملًا؛ أما السجلات الخاصة بكل دور (وقت النشاط، وعلامات الدور النشط، ودليل العمل، وقرارات الصمت، وعلامات مستوى الخيوط في Slack) فتُحفظ عادةً في صف واحد في <code>state.db</code>، ولا تصل إلى المرآة إلا مع حفظ كامل لاحق ناجح</td></tr></tbody></table>
 <p>تستخدم قاعدة بيانات SQLite وضع WAL للقرّاء المتزامنين وكاتب واحد، وهو ما يناسب بنية gateway متعددة المنصات جيدًا.</p>
 <div class="theme-admonition theme-admonition-warning admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="47"></x-keep></span><code>sessions.json</code> ليس قائمة الجلسات</div><div class="admonitionContent_BuS1"><p>يعيش فهرس توجيه gateway في جدول <code>gateway_routing</code> داخل
 <code>state.db</code>؛ <code>~/.hermes/sessions/sessions.json</code> <strong>مرآة قديمة</strong> له،
@@ -163,6 +166,10 @@ ACP، وموضوع Telegram — وكلها مرتبطة بالمحادثة ال�
 عدم استلام <code>state.db</code> لها — شغّل <code>hermes sessions repair</code> وراقب ظهور تحذير
 <code>⚠ Session store unavailable</code> عند إقلاع CLI، مما يعني أن استمرارية
 SQLite فشلت لذلك التشغيل.</p></div></div>
+<p>تُحذف إدخالات التوجيه الخاملة لمدة أطول من <code>gateway.session_store_max_age_days</code>
+(الافتراضي <code>90</code>، و <code>0</code> يعطّل ذلك) مرة كل ساعة؛ وتبقى النصوص الكاملة للمحادثات في
+<code>state.db</code>. ويضيف كل تشغيل headless لـ cron وكل تشغيل محلي إدخالًا واحدًا، لذا يمكن للتثبيت المزدحم
+خفض القيمة (مثلًا إلى <code>3</code>) لإبقاء الفهرس صغيرًا.</p>
 <div class="theme-admonition theme-admonition-note admonition_xJq3 alert alert--secondary"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="48"></x-keep></span>نُسخ JSONL نصية قديمة</div><div class="admonitionContent_BuS1"><p>قد يكون للجلسات المُنشأة قبل أن يصبح state.db أساسيًا ملفات
 <code>*.jsonl</code> متبقية في <code>~/.hermes/sessions/</code>. لم تعد تُكتب أو
 تُقرأ بواسطة Hermes. آمن حذفها بعد التحقق من وجود الجلسة

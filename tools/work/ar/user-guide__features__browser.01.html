@@ -1,3 +1,108 @@
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="real-profile-browsing-use-your-own-logins">التصفح بالـ profile الحقيقي (استخدم تسجيلات دخولك)</h2>
+<p>افتراضيًا، يعمل التصفح المحلي في profile نظيف مؤقت يُتخلّص منه لاحقًا — فالوكيل
+غير مسجّل الدخول في أي شيء. فعّل <strong>التصفح بالـ profile الحقيقي</strong> لتسمح للوكيل بالتصفح
+بصفتك <em>أنت</em>، مع تسجيلات الدخول وملفات تعريف الارتباط الموجودة لديك:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="9"></x-keep></div></div>
+<p>عند التفعيل، ينسخ Hermes الـ profile <strong>النشط</strong> لمتصفحك الافتراضي — أي الـ profile
+الذي تتصفح به فعلًا (<code>Local State → profile.last_used</code>)، مع ملفات تعريف الارتباط وتسجيلات الدخول
+المحفوظة والتفضيلات — إلى لقطة (snapshot) مُدارة تحت
+ <code>~/.hermes/browser-profile/&lt;browser&gt;/</code> ، ثم يُطلق <strong>الملف التنفيذي الحقيقي
+لمتصفحك</strong> على تلك اللقطة ويربط محرك التصفح به. إن إطلاق
+الملف التنفيذي الحقيقي (بدلًا من Chromium مضمّن مع خيارات mock-keychain) هو ما
+يُبقي ملفات تعريف الارتباط المشفّرة بواسطة نظام التشغيل قابلة لفك التشفير — ففي macOS تُشفَّر ملفات تعريف الارتباط في Chrome
+عبر Keychain، والإطلاق باستخدام mock-keychain سيُسقطها جميعًا
+بصمت، فيفتح المتصفح دون تسجيل دخول. لا يُفتح الـ profile الحي لمتصفحك <strong>مباشرةً
+أبدًا</strong>: فاللقطة
+مجلد منفصل، لذا لا تتنازع مع متصفحك قيد التشغيل على
+قفل الـ profile، كما تتجنّب حظر Chrome 136+ للتصحيح عن بُعد على
+مجلد الـ profile الافتراضي. تُعاد مزامنة ملفات المصادقة (cookies/logins/preferences)
+من الـ profile الحقيقي كلما أُطلقت جلسة جديدة، لذا فإن تسجيلات الدخول
+التي تُجريها في متصفحك تظهر في جلسة الوكيل. لا يُنسخ إلا الـ profile
+النشط — ولا تُلتقط أبدًا لقطات لأي profiles أخرى في Chrome.</p>
+<p>يعمل متصفح اللقطة (snapshot) في وضع <strong>headless</strong> — فهو يقود الملف الشخصي الخاص بك في الخلفية دون نافذة مرئية ولا يسرق التركيز أبدًا، لذا يمكنك مواصلة العمل بينما ينشر الوكيل التغريدات أو يعبّئ النماذج أو يستخرج البيانات نيابةً عنك. (يعني headless هنا وضع headless <em>الجديد</em> في Chrome، الذي يقرأ مخزن ملفات تعريف الارتباط العادي لديك، لذا تظل تسجيلات دخولك تُحمَّل.) وإذا كنت تفضّل مشاهدته أثناء العمل، فإن مفتاح <a href="#headed-mode-visible-browser-window">الوضع المرئي (headed)</a> نفسه ينطبق هنا — إذ يفتح <code>browser.headed: true</code> نافذة مرئية للتصفح بالملف الشخصي الحقيقي أيضًا. أما على مضيف بلا شاشة (الخوادم، CI) فيعمل دائمًا في وضع headless بغض النظر عن ذلك.</p>
+<p>إذا كان لمتصفحك عدة profiles (مثل profile للعمل وآخر شخصي)
+ولا تريد أن يحدد &quot;أيّ profile استخدمته آخر مرة&quot; هوية
+الوكيل، فثبّت مصدر اللقطة صراحةً:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="10"></x-keep></div></div>
+<p>لا يعود الـ pin الذي يسمّي مجلد profile غير موجود إلى آخر profile مستخدم بصمت أبدًا:
+يحصل الوكيل على متصفح جديد دون تسجيلات دخولك مع رسالة تسمّي الـ pin الخاطئ.</p>
+<p>عند إيقاف المفتاح مجددًا، يحذف Hermes مخزن اللقطات
+(<code>~/.hermes/browser-profile/</code>) عند الاستخدام التالي للمتصفح، حتى لا تبقى بيانات الاعتماد
+المنسوخة بعد سحب موافقتك.</p>
+<div class="theme-admonition theme-admonition-note admonition_xJq3 alert alert--secondary"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><x-keep id="22"></x-keep></span>عندما يتعذّر نسخ profile الخاص بك، يظل المتصفح يعمل</div><div class="admonitionContent_BuS1"><p>لا يحرمك التصفح بالـ profile الحقيقي من المتصفح أبدًا. وإذا تعذّر على Hermes نسخ
+profile الخاص بك، يحصل الوكيل على متصفح جديد <strong>دون تسجيلات دخولك</strong> في تلك الجلسة،
+وتذكر أول نتيجة متصفح السبب (<code>real_profile_unavailable</code>)، ليتمكن من إخبارك
+بدلًا من التصرف كأنه مسجّل الدخول. ويحدث ذلك في الحالات التالية:</p><ul>
+<li><strong>Windows، عند أول استخدام فقط:</strong> يحتفظ Chrome/Edge/Brave قيد التشغيل بقاعدة بيانات
+ملفات تعريف الارتباط بقفل حصري (يمنع الجميع)، ولذلك تتطلب النسخة الأولى أن يكون المتصفح
+<strong>مغلقًا بالكامل</strong>، بما في ذلك أي نسخة تعمل في الخلفية أو شريط النظام (فخيار &quot;continue
+running background apps when closed&quot; في Chrome يُبقي <code>chrome.exe</code> قيد التشغيل بعد إغلاق
+النافذة). وبعد نسخة ناجحة واحدة، يعيد أي إطلاق لاحق والمتصفح مفتوح استخدام تلك النسخة:
+تكون تسجيلات دخولك كما كانت وقت آخر نسخة، وتتحدث
+في المرة التالية التي يشغّل فيها Hermes متصفحه بينما متصفحك مغلق.</li>
+<li><strong>المتصفح الافتراضي لديك ليس Chromium مدعومًا</strong> (Firefox، أو قناة Beta/Dev/Canary)،
+أو أن الـ profile المثبَّت غير موجود.</li>
+<li><strong>قاعدة بيانات ملفات تعريف الارتباط غير قابلة للقراءة أو تالفة</strong>: تسمّيها الرسالة
+وتذكر خطأ SQLite.</li>
+<li><strong>يحذف متصفحك ملفات تعريف الارتباط المنسوخة عند تشغيله على النسخة</strong>: فهو لا
+يستطيع فك تشفيرها لأن مفتاح تشفير النسخة يختلف عن مفتاح ملفك الشخصي
+(وهذا ما يفعله تشفير ملفات تعريف الارتباط المرتبط بالتطبيق (app-bound) في Chrome على Windows). يقارن Hermes
+مخزن ملفات تعريف الارتباط في النسخة التي شُغّلت باللقطة (snapshot)، ويوقف النسخة التي فقدتها
+ويُبلغك بذلك. لتتصفح وأنت مسجّل الدخول هناك، شغّل متصفحك مع منفذ تصحيح (debugging port)
+ثم اربطه باستخدام <code>/browser connect</code>.</li>
+</ul><p>في macOS و Linux يحتفظ Chrome قيد التشغيل بالملفات <code>Login Data</code> و<code>Login Data For Account</code>
+و<code>Web Data</code> (كلمات المرور المحفوظة والملء التلقائي) بقفل كتابة، لكن الملف <code>Cookies</code>
+يمكن نسخه مع ذلك، وملفات تعريف الارتباط هي ما يُبقيك مسجّل الدخول في المواقع. ينسخ Hermes
+ملفات تعريف الارتباط ويتخطى ملفات كلمات المرور/الملء التلقائي المقفلة، فيمكنك إبقاء متصفحك
+مفتوحًا. وتُنسخ كل قاعدة بيانات عبر النسخ الاحتياطي المتصل في SQLite (وليس نسخًا خامًا للملف،
+وقد يفقد تسجيلات الدخول الحديثة).</p><p>اضبط <code>browser.real_profile_autoclose: true</code> ليتمكن Hermes من أن <strong>يعرض عليك إغلاق
+المتصفح نيابةً عنك</strong> عندما يكون محتفظًا بقفل الـ profile (حالة Windows). وحتى مع
+تفعيل هذا الخيار، لا يغلقه Hermes تلقائيًا أبدًا: يسألك الوكيل أولًا، ولا ينفّذ
+إلا بعد موافقتك الأمر <code>hermes browser close-profile</code> (الذي يُنهي شجرة عمليات المتصفح المرتبطة
+بذلك الـ profile، مع فقدان علامات التبويب غير المحفوظة). وعندها تلتقط جلسة المتصفح الجديدة
+profile الخاص بك.</p></div></div>
+<ul>
+<li><strong>المتصفحات المدعومة:</strong> Chrome و Edge و Brave و Brave Origin و Chromium (أيّها كان الافتراضي في نظام
+التشغيل). وإذا كان المتصفح الافتراضي من خارج عائلة Chromium (مثل Firefox) فيحصل الوكيل على متصفح جديد
+ورسالة واضحة بدلًا من تخمين الـ profile المطلوب استخدامه.</li>
+<li><strong>يعمل مع أي مصدر للمتصفح.</strong> محليًا يعمل تلقائيًا بمجرد تفعيل المفتاح. وفي ظل مزوّد متصفح <strong>سحابي</strong>، لا يزال بإمكان الوكيل فتح جلسة محلية بالملف الشخصي الحقيقي عند الطلب عبر أداة <code>browser_exec</code> باستخدام وسيطها <code>local</code> (لا تتيح الأداة هذا الوسيط إلا عند تفعيل هذا المفتاح) — بينما يواصل المزوّد السحابي خدمة كل ما عدا ذلك.</li>
+<li><strong>الإطار الأمني:</strong> هذه ميزة للراحة مشروطة بالموافقة، وليست حدًّا
+للعزل. فالصفحة التي يزورها الوكيل تعمل مع تسجيلات دخولك الحقيقية، لذا لا تفعّلها
+إلا عندما تريد أن يتصرف الوكيل بصفتك. معطّلة افتراضيًا.</li>
+<li><strong>Desktop:</strong> بدّل المفتاح من <strong>Capabilities → Tools → Browser → Use My Real
+Browser Profile</strong> (يقع المفتاح أعلى خيارات الـ backend)، أو من
+Settings → Config ضمن قسم <code>browser</code> القسم.</li>
+</ul>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="scheduled-and-unattended-runs">التشغيل المجدول وغير المراقَب</h3>
+<p>تسمح جلسة profile حقيقي لـ <code>cronjob</code> بالتحكم في موقع سجّلت دخولك إليه بالفعل.
+تعمل اللقطة دون واجهة افتراضيًا، وتُعاد مزامنة ملفات المصادقة (<code>Cookies</code>,
+<code>Login Data</code> ، …) من profile الحقيقي عند كل جلسة جديدة —
+تُعاد الاستفادة من الجلسة المفتوحة كما هي، لذا تحدث المزامنة عند إطلاق
+جلسة جديدة. دون بيانات اعتماد محفوظة في الخزنة، تظهر الجلسة المنتهية على الموقع
+كصفحة دخول تُبلغ عنها النبضة غير المراقَبة بدلًا من أن تتعطل عندها.</p>
+<p>جهّز ثلاثة أمور قبل جدولة جلسة:</p>
+<ul>
+<li><strong>فعّل المفتاح.</strong> <code>browser.use_real_profile</code> قيمته الافتراضية <code>false</code> ، ودونه
+تحصل المهمة على profile نظيف بلا مصادقة — راجع أعلاه.</li>
+<li><strong>امنح المهمة toolset المتصفح:</strong>
+<code>cronjob(action=&quot;create&quot;, enabled_toolsets=[&quot;browser&quot;, ...], ...)</code> — تتقدم قائمة خاصة بكل مهمة
+على إعدادات منصة cron
+(<a href="/docs/user-guide/features/cron#toolsets-available-to-cron-jobs">التفاصيل</a>).</li>
+<li><strong>افترض أنه لا يمكن طلب أي مدخلات.</strong> جلسة cron أو webhook أو API أو
+ <code>hermes chat -q</code> ليس فيها من يجيب عن prompt، لذا فإن الموقع الذي لا يمكن
+استخدامه بملفات تعريف الارتباط المتزامنة وحدها — نموذج دخول أو تحدي 2FA جديد —
+يحتاج إلى حفظ بيانات اعتماده مسبقًا، بما فيها مفتاح المصادِق. هذه مهمة
+<a href="/docs/user-guide/features/credential-vault#headless-sessions">خزنة بيانات الاعتماد</a>، وهي
+ما يتيح استمرار التشغيل بعد انتهاء جلستك الشخصية.</li>
+</ul>
+<p><strong>متطلب Windows:</strong> يجب إغلاق المتصفح تمامًا قبل أخذ اللقطة الأولى.
+وبعد ذلك، تعيد النبضة التي تعمل والمتصفح مفتوح استخدام آخر لقطة (تسجيلات الدخول كما كانت وقت
+تلك النسخة)؛ وإذا لم توجد لقطة بعد، تعمل النبضة على متصفح جديد غير مسجّل الدخول. ولا يغلقه Hermes أبدًا دون أن يسألك أولًا
+(راجع الملاحظة أعلاه).</p>
+<p>المهارة المضمّنة <code>product-price-monitor</code> مثال تطبيقي للشكل
+المتكرر — عقد مراقبة JSON يُكتب أثناء الإعداد، ثم نبضة مجدولة واحدة
+تعيد قراءته وتقارن وتُنبه عند التغيير — لكنها تغطي جانب الجدولة
+لا تسجيل الدخول.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="lightpanda-local-engine">محرك Lightpanda المحلي</h2>
 <p><a href="https://lightpanda.io" data-ext>Lightpanda</a> متصفح headless مفتوح المصدر كُتب من الصفر. يبدأ فورًا، ويعمل أسرع بـ 9 مرات ويستهلك ذاكرة أقل بـ 16 مرة من Chrome، وهذا مهم للوكلاء الذين يعملون على أجهزة افتراضية (VMs) صغيرة لفترات طويلة.</p>
 <p>Lightpanda هو <strong>محرك محلي</strong> (مصدر للمتصفح، مثل Chromium المحلي)، وليس مزوّدًا سحابيًا. ثبّت الملف التنفيذي وضعه ضمن <code>PATH</code> لديك (راجع <a href="https://lightpanda.io/docs/run-locally/installation/one-liner" data-ext>دليل تثبيت Lightpanda</a>)، ثم اختر <strong>Lightpanda</strong> في <code>hermes tools</code> → Browser Automation، أو اضبط:</p>

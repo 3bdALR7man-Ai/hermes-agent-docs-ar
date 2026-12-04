@@ -1,3 +1,56 @@
+<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="2-http-inbound-platforms-are-reached-via-a-pprofile-url-prefix">2. تُوصل المنصات ذات HTTP الوارد عبر بادئة URL <code>/p/&lt;profile&gt;/</code> </h4>
+<p>تصل حركة HTTP الواردة لـ profile ثانوي على مستمع الـ profile الافتراضي
+<strong>الوحيد</strong> ضمن بادئة profile، <strong>لا</strong> على منفذ ثانٍ:</p>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="7"></x-keep></div></div>
+<p>يعيد الـ profile المجهول أو غير المضبوط في البادئة <code>404</code>. وعلى
+مستمع <code>api_server</code> يكون الجسم
+<code>{&quot;error&quot;: &quot;Unknown or unconfigured profile&quot;, &quot;code&quot;: &quot;profile_unknown&quot;}</code>؛
+وينبغي أن تعتمد العملاء على <code>code</code> (فالـ gateways الأقدم ترسل جملة <code>error</code>
+وحدها). والمستمع المشترك
+هو منفذ <code>api_server</code> للـ profile الافتراضي (أو منفذ <code>webhook</code> الخاص به عندما
+لا يكون خادم API مفعّلًا)؛ وهو يخدم ثلاثة أنواع من المسارات ذات بادئة الـ profile:</p>
+<ul>
+<li><strong><code>api_server</code> و <code>webhook</code> تُعكَسان</strong>، ولا تُكرَّران مطلقًا. <code>/p/coder/v1/...</code>
+و <code>/p/coder/webhooks/&lt;route&gt;</code> يجيب عنهما محوّل الـ profile الافتراضي نفسه ضمن نطاق coder. لذا يجب على الـ profile الثانوي <strong>ألا</strong> يفعّل
+<code>api_server</code> أو <code>webhook</code> بنفسه (ترفض لوحة التحكم بـ <code>409</code>؛ وتوفّر قيمة
+<code>API_SERVER_KEY</code> أو <code>WEBHOOK_ENABLED</code> في <code>.env</code> للثانوي بيانات الاعتماد دون بدء مستمع).</li>
+<li><strong>تعمل كل منصة واردة بمنفذ أخرى بوضع المستمع المشترك.</strong> يحصل profile ثانوي يضبط Twilio SMS أو LINE أو Teams أو BlueBubbles أو Microsoft Graph أو WhatsApp Cloud أو WeCom callback أو وضع Feishu webhook على نسخة محوّل <strong>خاصة به</strong>
+تُنشأ دون منفذ؛ ويمرّر المستمع الافتراضي
+<code>/p/&lt;profile&gt;/&lt;the adapter&#x27;s usual path&gt;</code> إليها. راجع
+<a href="#inbound-port-platforms-under-the-multiplexer">المنصات ذات المنافذ الواردة تحت مضيف تعدد الإرسال</a>.</li>
+<li><strong>يعمل WhatsApp (الجسر) لكل profile مقترن.</strong> اقرن كل profile ثانوي باستخدام
+<code>hermes -p work whatsapp</code>. ويستخدم كل profile جلسته ومنفذ الجسر الخاص به؛ ويُتجاوز profile غير مقترن بعلامة <code>whatsapp_unpaired</code> وحل للاقتران. راجع <a href="/docs/user-guide/messaging/whatsapp#multiple-profiles">إعداد WhatsApp متعدد profiles</a>.</li>
+<li><strong>يبقى Relay مدخلًا مشتركًا يملكه الـ profile الافتراضي.</strong> فعّل Relay واضبطه في الـ profile الافتراضي، ثم وجّه الوارد إلى profiles عبر
+<code>profile_routes</code>. ويُبلَّغ عن إعداد Relay في ثانوي وحده بوصفه غير مخدوم. ويشغّل profile انسحب باستخدام <code>gateway.standalone: true</code> وسيطه الخاص في gateway الخاص به، كما يفعل أي gateway منفرد.</li>
+</ul>
+<p>تتبع المصادقة الـ profile المُسمّى في URL. وتستمر endpoints دون بادئة في استخدام بيانات اعتماد المستمع الافتراضي الحالية.</p>
+<ul>
+<li><code>/p/coder/...</code> يجب أن تستخدم طلبات خادم API على <code>API_SERVER_KEY</code> من
+<code>~/.hermes/profiles/coder/.env</code>؛ ويُرفض مفتاح المستمع الافتراضي. وتحت مضيف تعدد الإرسال لا يصادق ذلك المفتاح إلا البادئة — ولا يفعّل مستمع <code>api_server</code> ثانيًا في الـ profile الثانوي، لذا لا تحتاج إلى تثبيت <code>platforms.api_server.enabled: false</code> في <code>config.yaml</code>.</li>
+<li>يجب أن يصرّح مسار webhook الذي يستهدف <code>coder</code> بـ <code>profile: coder</code> إلى جانب <code>secret</code> الحالي الخاص بالمسار في
+<code>config.yaml</code>للـ profile الافتراضي. ولا يُقبل ذلك السر حينئذ إلا عند
+<code>/p/coder/webhooks/&lt;route&gt;</code> ويُرفض على كل بادئة profile أخرى.</li>
+<li>تبقى مسارات webhook دون <code>profile</code> مسارات للـ profile الافتراضي ولا يمكن الوصول إليها عبر بادئة profile مُسمّى. وترتبط الاشتراكات الديناميكية بالطريقة نفسها: يكتب <code>hermes webhook subscribe &lt;name&gt; --route-profile coder</code>
+<code>profile: coder</code> في <code>webhook_subscriptions.json</code> للـ gateway الافتراضي ويطبع URL <code>/p/coder/webhooks/&lt;name&gt;</code> (ويعرض<code>hermes webhook ls</code> الارتباط). استخدم <code>--route-profile</code>، لا الخيار العام <code>-p coder</code>: <code>-p</code> الذي سيكتب الاشتراك في ملف اشتراكات coder نفسه، وهو ملف لا يقرؤه محوّل webhook للـ gateway الافتراضي مطلقًا.</li>
+<li>يتبع التسليم الارتباط نفسه. فرد مسار <code>profile: coder</code> (أو رسالة
+<code>deliver_only</code>) يخرج عبر محوّل <strong>coder</strong> لمنصة
+<code>deliver</code>، ويرجع إلى القناة الرئيسية (home channel) لـ <strong>coder</strong> عندما تكون
+<code>deliver_extra.chat_id</code> غير مضبوطة، ويشغّل تسليم <code>github_comment</code> الأمر <code>gh</code>
+باستخدام <code>GH_TOKEN</code> / <code>GITHUB_TOKEN</code> من <code>profiles/coder/.env</code>. وإذا لم يكن لدى coder
+محوّل لتلك المنصة، يفشل التسليم (502) بدل النشر عبر بوت
+profile آخر؛ وكذلك لا يستعير المسار الافتراضي أبدًا منصة مفعّلة في profile
+ثانوي وحده. أما التابع الذي يشارك البوت (satellite: ليس له بوت
+خاص به، ويُوصَل إليه عبر <code>profile_routes</code>) فيسلّم عبر البوت المشترك
+إلى المحادثة التي يربطها به مسار فقط، وهي القاعدة نفسها المطبّقة على مهام cron الخاصة به
+وعلى إرسالات <code>send_message</code> الخاصة به؛ وأي هدف آخر، بما في ذلك قناة رئيسية
+غير موجَّهة، يفشل (502). وعلى كل المنصات عدا Telegram وSlack وMatrix
+وMattermost (التي تُحدَّد معرّفات الخيوط فيها ضمن نطاق المحادثة)، يحتاج هدف <code>thread_id</code>
+إلى مسار يسمّي ذلك <code>thread_id</code>؛ ولا يغطّيه مسار يقتصر على المحادثة.</li>
+<li><code>/p/coder/api/platforms/&lt;platform&gt;/events</code> يتحقق محوّل coder من callbacks هذه ويوزّعها؛ وحين لا يملك coder محوّلًا، يكون callback خطأ 503.</li>
+</ul>
+<p>ترفض طلبات API المُسمّاة بأمان عندما لا يملك الـ profile الهدف
+<code>API_SERVER_KEY</code>. وتبقى أخطاء إعدادات الأمان قاتلة: مثلًا، تظل منصة ذات سياسة خاصة
+<code>open</code> دون <code>GATEWAY_ALLOW_ALL_USERS</code> أو خيار سماح للجميع خاص بالمنصة توقف بدء الـ gateway بدل إسقاط الـ profile غير الآمن بصمت.</p>
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="inbound-port-platforms-under-the-multiplexer">منصات المنفذ الوارد تحت المضاعِف</h4>
 <p>يربط <code>hermes -p coder gateway run</code> المستقل خوادم webhook الخاصة بـ Twilio و LINE
 و Teams... التابعة لـ coder على منافذها الخاصة. تحت المضاعِف، تظل تلك المحوّلات
@@ -14,9 +67,9 @@ profile ليس لديه محوّل لمسار ما على <code>404</code>، و�
 الافتراضي؛ ويحرّك <code>webhook_path</code> مخصص في إعدادات الـ profile
 المسار بعد <code>/p/&lt;profile&gt;</code> تبعًا لذلك. تسجّل الـ gateway الرابط الدقيق عند
 بدء التشغيل:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="7"></x-keep></div></div>
-<p>ويكرّره كل سطح حالة، حتى تعرف ما تلصقه في لوحة تحكم البائع (vendor console):</p>
 <div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="8"></x-keep></div></div>
+<p>ويكرّره كل سطح حالة، حتى تعرف ما تلصقه في لوحة تحكم البائع (vendor console):</p>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="9"></x-keep></div></div>
 <p><code>hermes gateway status</code> و<code>hermes status</code> على الـ profile الافتراضي
 الروابط نفسها لكل profile مخدوم، وتُظهرها صفحة Channels في لوحة التحكم وصفحة
 Messaging في Desktop باسم <code>ingress_url</code> الخاص بكل منصة عند عرض ذلك
@@ -66,49 +119,70 @@ Bot Chat الفرعيون (<code>prompt.background</code>) بجانب محادث
 <p><code>hermes -p coder cron status</code> يسمي gateway المضيف الوحيد والـ profiles التي يخدمها — <code>Scheduler host: the host gateway (PID 4211) serving profiles default, coder</code> — ثم يفحص نبضة ticker الخاصة بـ coder وآخر tick ناجح. وتنتج النبضة الغائبة أو القديمة تحذيرًا بدل حكم غير مشروط بأنه يعمل. ويحذر <code>cron list</code> و <code>cron create</code> أيضًا عند غياب نبضة حديثة لـ profile مخدوم. ويضيف <code>cron status</code> تفاصيل إخفاق tick التي لا تقرؤها تلك الفحوص الخفيفة.</p>
 <p>عندما لا يملك أي gateway دور المضيف، يخبرك <code>cron status</code> بأن تبدأ gateway المضيف <strong>الوحيد</strong> (<code>hermes --profile default gateway install</code> / <code>gateway run</code>) وتتأكد من أنه يخدم هذا الـ profile. ولا يُعرض تثبيت خدمة لكل profile إلا تحت <code>LEGACY (pre-multiplex topology, not recommended)</code>: إذ سيبدأ عملية gateway ثانية على المضيف. ويتبع <code>hermes doctor</code> القاعدة نفسها — ففي s6 يعرض <code>Host gateway: the host gateway (PID 4211) serving profiles default, coder</code> بدل عدد slots لكل profile ، ويعلّم أي slot لكل profile لا يزال خاضعًا للإشراف بـ LEGACY ، ويفحص linger لوحدة systemd للمضيف حتى عند تشغيل doctor من profile مخدوم. والـ <code>state.db</code> تذكر أسطر الجهات التي تفتح قاعدة البيانات عملية المضيف المشتركة أيضًا، فتحدد &quot;3 process(es) holding the DB open&quot; أي gateway وأي profiles ستتأثر بإيقافه.</p>
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-does-not-change">ما الذي <strong>لا</strong> يتغيّر</h4>
-<p>يبقى عزل بيانات اعتماد <code>.env</code> محفوظًا، بل أشد صرامة إن كان هناك اختلاف: تُحدد مفاتيح الـ profile من نطاقه الخاص ولا تُدمج مطلقًا في بيئة مشتركة. ولا ترى العمليات الفرعية مثل خوادم MCP وعمّال Kanban إلا أسرار الـ profile الخاص بها — بما فيها بيانات الاعتماد المحقونة من مصدر أسرار خارجي (1Password ، و Bitwarden ، …): يتلقى خادم stdio MCP الذي يبدأ للـ profile B قيمة B لذلك الاسم، أو لا شيء إن لم يملك B قيمة، ولا يتلقى قيمة الـ profile الافتراضي مطلقًا. وتُوصل خوادم MCP <strong>لكل profile على حدة</strong>: يحصل
-profile ان يسمّيان خادمًا بـ <code>github</code> بـ token خاص بكل منهما على اتصالين، ويرى كل منهما أدواته وحدها؛ والـ profiles التي يكون إدخال <code>mcp_servers</code> الخاص بها متطابقًا (المسار نفسه <em>و</em> بيانات الاعتماد، بما في ذلك mTLS <code>client_cert</code>/<code>client_key</code>) تشترك في اتصال واحد، ويعيد <code>/reload-mcp</code> لدى المالك تسجيل أدوات الـ profiles المشاركة دون إعادة تحميلها. ولا تُشارك خوادم <code>auth: oauth</code> بين profiles مطلقًا: يحتفظ كل profile بـ token الخاص به تحت <code>mcp-tokens/</code> الخاص به ويفتح اتصاله الخاص. ويوصل بدء التشغيل الـ profiles واحدًا بعد آخر، وداخل profile الواحد لا يزيد عدد الخوادم المتصلة معًا عن <code>mcp.discovery_concurrency</code> (الافتراضي 4، و <code>0</code> = غير محدود)، فلا تعود مجموعة profiles ذات خوادم stdio كثيرة تُنشئ كل العمليات المساعدة في اللحظة نفسها. وتبقى سياسة الثقة لكل profile: فما زال profile <code>trust: untrusted</code> الذي يشارك اتصال profile <code>trust: full</code> يُسأل قبل كل استدعاء قادر على الكتابة، و <code>supports_parallel_tool_calls</code> لا ينطبق إلا على الـ profile الذي ضبطه. وتُحدَّد إعدادات الطرفية (<code>terminal.backend</code>, <code>terminal.cwd</code>, <code>terminal.docker_volumes</code>,
-<code>terminal.docker_shared_container_key</code>، أهداف SSH ، ...) كذلك
-لكل profile في كل دور موجَّه: يحصل profile يغفل مفتاح طرفية على
-الافتراضي الموثّق، لا قيمة profile الإطلاق أبدًا، ويُرفَض تنفيذ الطرفية
-لـ profile يتعذّر تحليل <code>config.yaml</code>/<code>.env</code> الخاص به بدلًا من
-تشغيله تحت سياسة sandbox لـ profile آخر. يغطّي حارس بيانات اعتماد تسليم
-الوسائط (قائمة الحظر خلف مرفقات <code>MEDIA:</code> المرفقات — <code>.env</code>, <code>auth.json</code>,
-<code>config.yaml</code>, <code>state.db</code>، ونصوص الجلسات، ومخازن رموز OAuth) كل
+<p>يبقى عزل بيانات اعتماد <code>.env</code> لكل profile محفوظًا، بل أشد صرامة إن كان ثمة فرق: تُحلّ مفاتيح الـ profile من نطاقه الخاص ولا تُدمج أبدًا
+في بيئة مشتركة. ولا ترى العمليات الفرعية مثل خوادم MCP وعمّال Kanban إلا
+أسرار الـ profile الخاص بها — بما فيها بيانات الاعتماد التي يحقنها
+مصدر أسرار خارجي (1Password وBitwarden و…): فخادم stdio MCP الذي يبدأ
+للـ profile B يتلقى قيمة B لذلك الاسم، أو لا شيء إن لم يملك B قيمة، ولا يتلقى أبدًا
+قيمة الـ profile الافتراضي. وتُوصَل خوادم MCP <strong>لكل profile</strong>: فالـ profile ان
+اللذان يسمّيان خادمًا <code>github</code> بـ token خاص بكل منهما يحصلان على اتصالين، ويرى كل منهما
+أدواته وحدها؛ أما الـ profiles التي يكون إدخال <code>mcp_servers</code> فيها متطابقًا (المسار
+<em>وبيانات الاعتماد</em> نفسها، بما في ذلك <code>client_cert</code>/<code>client_key</code> الخاصان بـ mTLS) فتشترك في
+اتصال واحد، ويعيد أمر <code>/reload mcp</code> لدى المالك
+تسجيل أدوات الـ profiles المشاركة دون أن تُعاد تحميلها هي. ولا تُشارك خوادم <code>auth: oauth</code>
+بين الـ profiles أبدًا: يحتفظ كل profile بـ token الخاص به تحت
+<code>mcp-tokens/</code> الخاص به ويفتح اتصاله الخاص. ويوصل بدء التشغيل الـ profiles واحدًا
+تلو الآخر، وفي الـ profile الواحد لا يوصل أكثر من <code>mcp.discovery_concurrency</code> من الخوادم
+في وقت واحد (الافتراضي 4، و <code>0</code> = بلا حد)، فلا تعود مجموعة profiles ذات خوادم stdio كثيرة
+تُنشئ كل العمليات المساعدة في اللحظة نفسها. وتبقى سياسة الثقة لكل
+profile: فالـ profile ذو <code>trust: untrusted</code> الذي يشارك اتصال profile ذي <code>trust: full</code>
+يُسأل مع ذلك قبل كل استدعاء قادر على الكتابة، و
+<code>supports_parallel_tool_calls</code> لا ينطبق إلا على الـ profile الذي ضبطه. وتُحلّ إعدادات الطرفية
+(<code>terminal.backend</code> و <code>terminal.cwd</code> و <code>terminal.docker_volumes</code> و
+<code>terminal.docker_shared_container_key</code> وأهداف SSH و…) كذلك
+لكل profile في كل دور موجَّه: فالـ profile الذي يُغفل مفتاحًا من مفاتيح الطرفية يحصل على
+القيمة الافتراضية الموثّقة، لا على قيمة profile الإطلاق أبدًا، ويُرفَض تنفيذ الطرفية للـ profile الذي يتعذّر تحليل
+<code>config.yaml</code>/<code>.env</code> الخاصَّين به بدلًا من
+تشغيله تحت سياسة sandbox تخص profile آخر. ويغطّي حارس بيانات اعتماد تسليم الوسائط
+(قائمة الحظر التي تقف خلف مرفقات <code>MEDIA:</code> — <code>.env</code> و <code>auth.json</code> و
+<code>config.yaml</code> و <code>state.db</code> ونصوص الجلسات ومخازن token الخاصة بـ OAuth) كل
 profile تحت <code>profiles/</code>، بحيث لا يستطيع دور أي profile إرفاق أسرار
-أو سجل محادثات profile آخر في رد. التفويض أيضًا لكل profile:
-تُقرأ <code>GATEWAY_ALLOW_ALL_USERS</code>, <code>GATEWAY_ALLOWED_USERS</code> وكل قائمة سماح منصة
-أو خيار السماح للجميع من <code>.env</code> الخاص بالـ profile المالك — لا يفتح انضمام
-الـ profile الافتراضي إلى وصول مفتوح أبدًا بوت profile ثانوي، ويُحترَم
-انضمام ثانوي في <code>.env</code> الخاص به فقط. الأمر نفسه ينطبق على
-السلوك الخاص بكل بوت المكتوب في <code>config.yaml</code> (<code>require_mention</code>,
-<code>mention_patterns</code>, <code>allow_bots</code>, <code>reactions</code>, <code>auto_thread</code>, <code>free_response_auto_thread</code>, <code>dm_policy</code>,
-<code>ignored_channels</code>، و Matrix <code>session_scope</code> الخاصة بـ Matrix ، ...): لا يحطّ YAML لـ
-profile ثانوي أبدًا في بيئة العملية المشتركة، لذا لا يمكن أن يصبح سياسة
-الـ profile الافتراضي، ولا يحكم YAML الخاص بالـ profile الافتراضي
-بوتًا ثانويًا أبدًا. تُحلّ كذلك لكل profile قائمة السماح
-<code>terminal.env_passthrough</code>، وقناة المنزل المخصَّصة تلقائيًا لـ Yuanbao ، وحرّاس الكتابة
-الحامية لملف <code>config.yaml</code> الخاص بكل profile. يتصرف Kanban ، والمهارات/الذاكرة/SOUL
-المحدَّدة النطاق لكل profile ، وتوجيه النموذج جميعًا لكل profile تمامًا
-كما تتصرف مع gateways منفصلة.</p>
-<p>الهوية الصادرة أيضًا لكل profile. يرسل الدور العامل من أجل الـ profile
-<code>P</code> والذي يستدعي أداة <code>send_message</code> (إرسال، وتفاعل، ووسائط) عبر بوت
-<code>P</code> الخاص؛ وكذلك إشعارات &quot;Gateway shutting down/restarted&quot; و<code>/update</code>
-لجلسات <code>P</code>، وتنبيهات <code>/loop</code> المضبوطة من محادثات <code>P</code>، وتنبيه المشغِّل
-غير المصرَّح به لأمر Discord المائل (slash) الخاص ببوت Discord لـ <code>P</code> باستخدام بوت Discord الخاص به (إلى <code>P</code>). وإذا لم يكن لدى <code>P</code> بوت متصل لتلك المنصة، يفشل الإرسال برسالة
-خطأ واضحة — ولا يعود أبدًا إلى بوت الـ profile الافتراضي.</p>
-<p>تتبع بيانات اعتماد الأدوات ومزوّدي الذاكرة القاعدة نفسها. يُقرأ OCR
-المستضاف (<code>FIRECRAWL_API_KEY</code>)، وبوابات Modal / Browser Use السحابية، ومفتاح
-OpenAI الخاص بـ mem0 OSS ، وفيديو xAI ، وكل هوية مزوّد ذاكرة (<code>MEM0_USER_ID</code>,
-<code>SUPERMEMORY_CONTAINER_TAG</code>, <code>RETAINDB_PROJECT</code>, <code>OPENVIKING_ACCOUNT/USER</code>,
-<code>HINDSIGHT_BANK_ID</code>, <code>HERMES_HONCHO_HOST</code>) تُقرأ من <code>.env</code>، لذا تستقر ذاكرة profile ثانوي في <strong>خاص به</strong> account/bank/project الخاص به (أو القيمة الافتراضية لكل profile لدى المزوّد)، لا في الخاص بالـ profile الافتراضي مطلقًا. وتنتقل endpoints المخصصة مع مفاتيحها — <code>OPENAI_BASE_URL</code>, <code>XAI_BASE_URL</code>,
-<code>NOUS_INFERENCE_BASE_URL</code>, <code>GATEWAY_PROXY_URL</code>، وروابط
-Firecrawl / Browserbase / RetainDB / Supermemory / Honcho / Hindsight — بحيث لا يُرسَل
-مفتاح profile أبدًا إلى proxy أو خادم مستضاف ذاتيًا خاص بـ profile آخر. تكون
-<code>WEIXIN_HOME_CHANNEL</code>,
-<code>HERMES_LANGUAGE</code>، و<code>display.language</code>، و
-<code>hooks.outbound[].secret_env</code> كذلك لكل profile ، ويعمل استخلاص الذاكرة عند
-نهاية الجلسة لجلسة ثانوية أُخليت (evicted) ضمن نطاق ذلك الـ profile.</p>
+profile آخر أو سجل محادثاته برد. والتفويض أيضًا لكل profile:
+تُقرأ <code>GATEWAY_ALLOW_ALL_USERS</code> و <code>GATEWAY_ALLOWED_USERS</code> وكل قائمة سماح خاصة بمنصة
+أو خيار «السماح للجميع» من <code>.env</code> الخاص بالـ profile المالك — فاختيار
+الـ profile الافتراضي الوصول المفتوح لا يفتح أبدًا بوت profile ثانوي، ويُعتدّ
+بما يختاره profile ثانوي في <code>.env</code> الخاص به وحده. والأمر نفسه ينطبق على
+السلوك الخاص بكل بوت المكتوب في <code>config.yaml</code> الخاص بالـ profile (<code>require_mention</code> و
+<code>mention_patterns</code> و <code>allow_bots</code> و <code>reactions</code> و <code>auto_thread</code> و <code>free_response_auto_thread</code> و <code>dm_policy</code> و
+<code>ignored_channels</code> و <code>session_scope</code> الخاص بـ Matrix و…): فملف YAML الخاص بـ profile ثانوي لا
+يصل أبدًا إلى بيئة العملية المشتركة، لذا لا يمكن أن يصبح سياسة
+الـ profile الافتراضي، ولا يحكم YAML الـ profile الافتراضي أبدًا
+بوتًا ثانويًا. وتُحلّ كذلك لكل profile قائمة السماح <code>terminal.env_passthrough</code>
+والقنوات الرئيسية المعيَّنة تلقائيًا وحُرّاس الكتابة التي تحمي ملف <code>config.yaml</code> الخاص بكل profile.
+وتتصرف Kanban والمهارات والذاكرة وSOUL المحدّدة النطاق لكل profile
+وتوجيه النموذج كلها لكل profile بالضبط كما تتصرف مع gateways منفصلة.</p>
+<p>الهوية الصادرة أيضًا لكل profile. فالدور الذي يعمل للـ profile <code>P</code> ويستدعي
+الأداة <code>send_message</code> (إرسال أو وسائط) ينشر عبر بوت <code>P</code> نفسه؛
+وكذلك إشعارات &quot;Gateway shutting down/restarted&quot; و <code>/update</code> لجلسات <code>P</code>،
+وإيقاظات <code>/loop</code> المضبوطة من محادثات <code>P</code>، وتنبيه المشغّل في Discord
+عند أمر slash غير مصرَّح به على بوت Discord الخاص بـ <code>P</code> (يُرسَل إلى
+القناة الرئيسية لـ <code>P</code>). وإذا لم يكن لدى <code>P</code> بوت متصل بتلك المنصة، يفشل الإرسال
+برسالة خطأ واضحة — ولا يعود أبدًا إلى بوت الـ profile الافتراضي.</p>
+<p>وتتبع بيانات اعتماد الأدوات ومزوّدي الذاكرة القاعدة نفسها. إذ يُقرأ OCR المستضاف
+(<code>FIRECRAWL_API_KEY</code>)، وبوابات Modal / Browser Use السحابية، ومفتاح OpenAI الخاص بـ mem0 OSS،
+وفيديو xAI، وكل هوية لمزوّد ذاكرة (<code>MEM0_USER_ID</code> و
+<code>SUPERMEMORY_CONTAINER_TAG</code> و <code>OPENVIKING_ACCOUNT/USER</code> و
+<code>HINDSIGHT_BANK_ID</code> و <code>HERMES_HONCHO_HOST</code>) من ملف <code>.env</code> الخاص بالـ profile
+الموجَّه إليه، لذا تستقر ذاكرة profile ثانوي في حساب/bank/مشروع <strong>خاص به</strong>
+(أو القيمة الافتراضية لكل profile لدى المزوّد)، لا في ما يخص الـ profile الافتراضي أبدًا. وتنتقل
+endpoints المخصصة مع مفاتيحها — <code>OPENAI_BASE_URL</code> و <code>XAI_BASE_URL</code> و
+<code>NOUS_INFERENCE_BASE_URL</code> و <code>GATEWAY_PROXY_URL</code> وعناوين Firecrawl / Browserbase /
+Supermemory / Honcho / Hindsight — بحيث لا يُرسَل مفتاح أي profile أبدًا
+إلى proxy أو خادم مستضاف ذاتيًا يخص profile آخر. وتكون
+<code>WEIXIN_HOME_CHANNEL</code> و
+<code>HERMES_LANGUAGE</code> و <code>display.language</code> و <code>hooks.outbound[].secret_env</code>
+لكل profile كذلك، ويعمل استخلاص الذاكرة عند نهاية الجلسة لجلسة ثانوية أُخليت (evicted)
+ضمن نطاق ذلك الـ profile.</p>
 <p>تتبع إعدادات وقت التشغيل لكل دور الـ profile الموجَّه إليه أيضًا: <code>agent.max_turns</code>,
 <code>fallback_providers</code>, <code>file_read_max_chars</code>, <code>tool_output.*</code>, <code>browser.*</code>،
 و<code>timezone</code> (بما في ذلك <code>TZ</code> المُسلَّم لـ sandboxes الخاصة بـ <code>execute_code</code> sandboxes)، وسياسة تسليم الوسائط (<code>gateway.strict</code>, <code>media_delivery_allow_dirs</code>,

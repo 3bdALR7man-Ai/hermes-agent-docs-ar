@@ -56,19 +56,67 @@
 <div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="8"></x-keep></div></div>
 <div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="9"></x-keep></div></div>
 <p>يمكن للإضافات توفير قيم افتراضية لتسجيل المزوّد/النموذج لمهامها الخاصة. وإعدادات المشغّل في <code>auxiliary.&lt;task&gt;</code> تتجاوز تلك القيم الافتراضية وتحكم اختيار النشر. والمهمة المسجّلة موضع من الدرجة الأولى في كل واجهات تعيين النماذج: إذ يسردها محدّد <code>hermes model</code> → <em>Configure auxiliary models</em>، وصفحة Models في لوحة التحكم، و Settings → Models → Auxiliary في Desktop (بعد المهام المدمجة، تحت <code>display_name</code> الخاص بالإضافة)، ويمكن تثبيتها أو إعادة ضبطها أو وسمها كتثبيت مزوّد متقادم مثل أي مهمة مدمجة. ولا يمكن لإضافة استخدام إلا مهمة سجّلتها بنفسها؛ وتفشل أسماء المهام المجهولة أو التابعة لغيرها قبل استدعاء المزوّد. <code>allow_task_override: true</code> هو منح صريح من المشغّل لاستخدام المهام المساعدة المدمجة في Hermes؛ ولا يجيز مهام إضافة أخرى. أغفل <code>task=</code> (أو استخدم <code>&quot;auto&quot;</code>) للاحتفاظ بالمزوّد/النموذج الرئيسي النشط.</p>
-<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="inheriting-a-built-in-slot">وراثة موضع مدمج</h4>
-<p><code>inherit_from</code> يسمّي مهمة مساعدة مدمجة (<code>compression</code> أو <code>mcp</code> أو <code>vision</code> أو ...) أو مهمة سجّلتها إضافتك (أو إضافة حُمّلت قبلها) بالفعل. ثم تستخدم مهمتك نموذج ذلك الموضع إلى أن يثبّت المشغّل نموذجًا على مهمتك مباشرةً:</p>
+<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="from-the-plugins-frontend-a-plugin-rpc-method">من الواجهة الأمامية للإضافة: دالة plugin RPC</h4>
+<p>لا تستدعي الواجهة الأمامية للإضافة (صفحة في Desktop، أو عميل متصل بـ gateway المشترك) النموذج بنفسها. بل تستدعي نصفها المكتوب بـ Python
+عبر <a href="/docs/developer-guide/plugins#talk-to-your-own-frontend-plugin-rpc-methods-and-session-events">دالة plugin RPC</a>،
+ويستدعي المعالج (handler) الكائن <code>ctx.llm</code> على المهمة التي سجّلتها الإضافة. ويحجز استدعاء plugin
+RPC مسار طلبات عميله إلى أن يعود المعالج، لذلك يبدأ
+المعالج استدعاء النموذج في thread، ويرد فورًا بمعرّف مهمة (job id)،
+ويسلّم النتيجة بوصفها حدث جلسة (session event):</p>
 <div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="10"></x-keep></div></div>
+<p>ترسل الواجهة الأمامية
+<code>{&quot;method&quot;: &quot;plugin.&lt;plugin_id&gt;.chart.write&quot;, &quot;params&quot;: {&quot;session_id&quot;: &quot;…&quot;, &quot;text&quot;: &quot;…&quot;}}</code>،
+وتتلقى فورًا <code>{&quot;job&quot;: &quot;…&quot;}</code>، ثم تستلم المخطط (أو <code>error</code>) بوصفه
+حدث الجلسة <code>plugin.&lt;plugin_id&gt;.chart.written</code> ومعه قيمة <code>job</code> نفسها.
+ولو استُدعي النموذج داخل المعالج مباشرةً (inline)، لأبقى طلبات ذلك العميل التالية معلّقة على
+الاتصال، بما فيها المقاطعة أو الرد على طلب موافقة، إلى أن
+يجيب النموذج. ويحلّ semaphore محل الحد الأقصى لكل مالك في <code>llm.oneshot</code>: فالاستدعاء الخامس
+أثناء تشغيل أربعة استدعاءات يُرفض. وأي استثناء في المعالج نفسه يجعل الاستدعاء
+يردّ بالسبب <code>plugin_rpc_failed</code>.</p>
+<ul>
+<li><strong>احجب البيانات الحساسة عند الحدّ.</strong> الدالة <code>agent.redact.redact_sensitive_text</code> جزء
+من <a href="/docs/developer-guide/plugins/public-api">واجهة API العامة للإضافات</a>. مرّر <code>force=True</code> حيث
+يجب ألا تغادر الأسرار الجهاز أبدًا، كالنص المرسَل إلى نموذج: فعندئذٍ
+تُخفي الدالة الأسرار حتى لو عطّل المشغّل الإخفاء بالإعداد
+<code>security.redact_secrets: false</code>. أما بدون <code>force=True</code> فتتبع ذلك
+الإعداد.</li>
+<li><strong>المهمة هي المسار.</strong> يجب أن يسمّي <code>task=</code> مهمة سجّلتها إضافتك،
+حتى يختار إعداد المشغّل <code>auxiliary.&lt;task&gt;</code> النموذج، ولا تستطيع
+الواجهة الأمامية اختيار مسار مختلف.</li>
+<li><strong>تحقق من <code>parsed</code>.</strong> قيمته <code>None</code> عندما لا يكون الرد JSON. والرد الذي
+لا يطابق <code>json_schema</code> يرفع <code>ValueError</code> عندما تكون حزمة
+<code>jsonschema</code> الاختيارية مثبّتة؛ ومن دونها لا يُفحص المخطط.</li>
+</ul>
+<h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="inheriting-a-built-in-slot">وراثة موضع مدمج</h4>
+<p>يسمّي <code>inherit_from</code> مهمة مساعدة مدمجة يعرضها مُختار النموذج
+(<code>compression</code> أو <code>mcp</code> أو <code>vision</code> أو <code>curator</code> أو ...)، أو <code>background_review</code>، أو
+مهمة سجّلتها إضافتك (أو إضافة حُمّلت قبلها) بالفعل. أما كتل <code>auxiliary.*</code> الأساسية الأخرى
+فلا تصلح قاعدةً للوراثة. ثم تستخدم مهمتك نموذج ذلك الموضع
+إلى أن يثبّت المشغّل نموذجًا على مهمتك مباشرةً.</p>
+<p><strong>اتّباع نموذج موضع مدمج يتطلب منحًا (grant) من المشغّل.</strong>
+لا ينتقل مسار الموضع (<code>provider</code> و<code>model</code> و<code>base_url</code> و<code>api_key</code> و<code>api_mode</code>،
+ومتغير البيئة للمفتاح، و<code>reasoning_effort</code> و<code>extra_body</code> و<code>fallback_chain</code>)
+إلا عندما يضبط المشغّل <code>allow_task_override</code> لإضافتك، وهو
+المنح نفسه الذي يتيح لـ <code>task=</code> تسمية موضع مدمج. ومن دونه ترث مهمتك
+إعدادات الموضع الأخرى (مثل <code>timeout</code>) وتعمل على
+مسارها الخاص: أي <code>defaults</code> الخاصة بك، وإلا النموذج الرئيسي النشط. اذكر ذلك في
+تعليمات الإعداد الخاصة بإضافتك عندما ينبغي أن تتبع مهمتك نموذج المراجعة أو
+المنسّق (curator) لدى المستخدم:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="11"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="12"></x-keep></div></div>
 <ul>
 <li><strong>يُحدَّد عند كل قراءة، ولا يُنسخ عند التسجيل.</strong> غيّر <code>auxiliary.compression</code> (من CLI أو لوحة التحكم أو Desktop أو <code>config.yaml</code>)، ويتبعه المصنِّف في استدعائه التالي لكل profile.</li>
 <li><strong>الأولوية:</strong> الأساس الموروث، ثم <code>defaults</code> الخاص بالإضافة، ثم كتلة <code>auxiliary.&lt;task&gt;</code> الخاصة بالمشغّل.</li>
+<li><strong>تُحتسب السلسلة بحسب جذرها.</strong> وراثة مهمة من إضافة أخرى ترث بدورها
+موضعًا مدمجًا لا تنقل مسار ذلك الموضع إلا إذا كانت إضافتك
+تملك المنح أيضًا.</li>
 <li><strong>يسود التثبيت الذي يحدده المشغّل بوصفه مسارًا كاملًا.</strong> بمجرد أن تضبط <code>auxiliary.classifier</code> مزوّدًا غير <code>auto</code> أو نموذجًا أو <code>base_url</code> ، يأتي المزوّد والنموذج و endpoint والمفتاح وجهد الاستدلال جميعًا من تلك الكتلة؛ ولا يُمزَج بها شيء من مسار الأساس. وتكون <code>provider: auto</code> مع نموذج فارغ بمعنى &quot;لا تفضيل&quot;، لذا تظل المهمة تتبع أساسها (وهذا ما يكتبه &quot;Reset all&quot; وزر Desktop <em>Follow &lt;base&gt;</em>).</li>
 <li><strong>لا يعطّل أساس غير صحيح الإضافة أبدًا.</strong> فقيمة <code>inherit_from</code> غير المعروفة أو التي تشير إلى نفسها تسجّل تحذيرًا، وتُسجَّل المهمة دون وراثة.</li>
 </ul>
 <p>تعرض إعدادات Models مهمةً وارثة غير مثبّتة بالشكل <em>inherits Compression · &lt;provider · model&gt;</em>، وتعيد <code>GET /api/model/auxiliary</code> القيمة <code>inherit_from</code> مع <code>effective</code>
 <code>{provider, model, base_url}</code> في هذه الصفوف.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="result-attributes">خصائص النتيجة</h3>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="11"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="13"></x-keep></div></div>
 <p>يحمل <code>usage</code> القيم <code>input_tokens</code> و <code>output_tokens</code> و <code>total_tokens</code> و <code>cache_read_tokens</code> و <code>cache_write_tokens</code> و <code>cost_usd</code> عندما يُرجع المزوّد هذه الحقول.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="trust-gate">بوابة الثقة (Trust gate)</h2>
 <p>السلوك الافتراضي مغلق عند الإخفاق (fail-closed). في غياب كتلة الإعدادات <code>plugins.entries</code> ، يمكن للإضافة:</p>
@@ -78,10 +126,10 @@
 </ul>
 <p>…وهذا كل شيء. تُطلق الوسائط <code>provider=</code> و <code>model=</code> و <code>agent_id=</code> و <code>profile=</code> الخطأ <code>PluginLlmTrustError</code> إلى أن يفعّلها المشغّل صراحةً. وبالمثل، لا يمكن لـ <code>task=</code> أن تستخدم إلا المهمة المساعدة المسجّلة للإضافة، ما لم يمنح المشغّل <code>allow_task_override</code> لمهمة مدمجة.</p>
 <p><strong>معظم الإضافات لا تحتاج إلى هذا القسم أبدًا.</strong> فالإضافة التي تكتفي باستدعاء <code>ctx.llm.complete(messages=...)</code> دون أي تجاوزات تعمل مع ما هو نشط لدى المستخدم دون أي إعدادات. ولا تكون الكتلة التالية ذات صلة إلا عندما تريد إضافة ما تحديدًا تثبيت نموذج أو مزوّد مختلف عمّا يستخدمه المستخدم.</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="12"></x-keep></div></div>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="14"></x-keep></div></div>
 <p>معرّف الإضافة هو الحقل <code>name:</code> في ملف manifest بالنسبة إلى الإضافات المسطّحة، أو المفتاح المشتق من المسار بالنسبة إلى الإضافات المتداخلة (<code>image_gen/openai</code> و <code>memory/honcho</code> وغيرها).</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-the-gate-enforces">ما تفرضه البوابة</h3>
-<table><thead><tr><th>التجاوز</th><th>القيمة الافتراضية</th><th>مفتاح الإعدادات</th></tr></thead><tbody><tr><td><code>provider=</code></td><td>مرفوض</td><td><code>allow_provider_override: true</code></td></tr><tr><td>↳ قائمة السماح (allowlist)</td><td>—</td><td><code>allowed_providers: [...]</code></td></tr><tr><td><code>model=</code></td><td>مرفوض</td><td><code>allow_model_override: true</code></td></tr><tr><td>↳ قائمة السماح (allowlist)</td><td>—</td><td><code>allowed_models: [...]</code></td></tr><tr><td><code>agent_id=</code></td><td>مرفوض</td><td><code>allow_agent_id_override: true</code></td></tr><tr><td><code>profile=</code></td><td>مرفوض</td><td><code>allow_profile_override: true</code></td></tr><tr><td>المهمة المدمجة <code>task=</code></td><td>مرفوض</td><td><code>allow_task_override: true</code></td></tr></tbody></table>
+<table><thead><tr><th>التجاوز</th><th>القيمة الافتراضية</th><th>مفتاح الإعدادات</th></tr></thead><tbody><tr><td><code>provider=</code></td><td>مرفوض</td><td><code>allow_provider_override: true</code></td></tr><tr><td>↳ قائمة السماح (allowlist)</td><td>—</td><td><code>allowed_providers: [...]</code></td></tr><tr><td><code>model=</code></td><td>مرفوض</td><td><code>allow_model_override: true</code></td></tr><tr><td>↳ قائمة السماح (allowlist)</td><td>—</td><td><code>allowed_models: [...]</code></td></tr><tr><td><code>agent_id=</code></td><td>مرفوض</td><td><code>allow_agent_id_override: true</code></td></tr><tr><td><code>profile=</code></td><td>مرفوض</td><td><code>allow_profile_override: true</code></td></tr><tr><td>المهمة المدمجة <code>task=</code></td><td>مرفوض</td><td><code>allow_task_override: true</code></td></tr><tr><td>المسار موروث من موضع مدمج</td><td>يُزال</td><td><code>allow_task_override: true</code></td></tr></tbody></table>
 <p>كل تجاوز محكوم ببوابة مستقلة. منح <code>allow_model_override</code> <strong>لا</strong> يمنح معه <code>allow_provider_override</code> — فالإضافة الموثوقة لاختيار نموذج تبقى مقيّدة بالمزوّد النشط لدى المستخدم ما لم تحصل على بوابة المزوّد أيضًا.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-the-gate-does-not-need-to-enforce">ما لا تحتاج البوابة إلى فرضه</h3>
 <ul>
@@ -120,12 +168,12 @@
 اقتراح الـ prompt التالي للمستخدم، أو وسم ما فعله الدور،
 أو تقرير ما إذا كانت الجلسة تحتاج إلى متابعة. أما ما لا يحتاج إلى الجلسة فاستخدم له <code>ctx.llm</code>: فهو أرخص وليست له
 قواعد lease.</p>
-<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="13"></x-keep></div></div>
+<div class="language-python codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="15"></x-keep></div></div>
 <p>يجب أن تعلن الإضافة عن القدرة في <code>plugin.yaml</code>، وأن يمنحها المستخدم
 (تعرض شاشة الموافقة: &quot;Ask your agent a short
 question after each turn. It sees the whole session, including
 memory, and spends your main model&#x27;s tokens.&quot;):</p>
-<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="14"></x-keep></div></div>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_QJqH"><x-keep id="16"></x-keep></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="lease-rules">قواعد lease</h3>
 <ul>
 <li>يتلقى <code>post_llm_call</code> القيمة <code>side_question_token</code> (سلسلة نصية) عندما
@@ -161,25 +209,3 @@ memory, and spends your main model&#x27;s tokens.&quot;):</p>
 <code>aux_task=&quot;plugin_side_question&quot;</code> وتُضبط <code>plugin_id</code> على الإضافة
 السائلة، أما <code>pre_api_request</code> /
 <code>post_api_request</code> المرتبطان بالدور فلا يُطلَقان له.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="where-this-fits-in-the-plugin-surface">موقع هذه الواجهة ضمن واجهات الإضافات</h2>
-<p>توسّع دوال <code>ctx.*</code> الحالية نظامًا فرعيًا قائمًا في Hermes:</p>
-<p>| <code>ctx.register_tool</code> | يضيف أداة يمكن للوكيل استدعاؤها |
-| <code>ctx.register_platform</code> | يربط gateway adapter جديدًا |
-| <code>ctx.register_image_gen_provider</code> | يستبدل backend توليد الصور |
-| <code>ctx.register_memory_provider</code> | يستبدل backend الذاكرة |
-| <code>ctx.register_context_engine</code> | يستبدل ضاغط السياق |
-| <code>ctx.register_hook</code> | يرصد حدثًا من أحداث دورة الحياة |</p>
-<p><code>ctx.llm</code> هي أول واجهة تتيح للإضافة تشغيل النموذج نفسه الذي يتحدث إليه المستخدم، <em>خارج مسار المحادثة (out of band)</em>، دون الحاجة إلى أيٍّ مما سبق. وهذه وظيفتها الوحيدة. إذا كانت إضافتك تحتاج إلى تسجيل أداة يستدعيها الوكيل، فاستخدم <code>register_tool</code>. وإذا كانت تحتاج إلى التفاعل مع حدث من أحداث دورة الحياة، فاستخدم <code>register_hook</code>. وإذا كانت تحتاج إلى إجراء استدعاء خاص بها للنموذج — لأي سبب، بمخرجات منظّمة أو بدونها — فاستخدم <code>ctx.llm</code>.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="reference">المرجع</h2>
-<ul>
-<li>التنفيذ: <a href="https://github.com/NousResearch/hermes-agent/blob/main/agent/plugin_llm.py" data-ext><code>agent/plugin_llm.py</code></a></li>
-<li>الاختبارات: <a href="https://github.com/NousResearch/hermes-agent/blob/main/tests/agent/test_plugin_llm.py" data-ext><code>tests/agent/test_plugin_llm.py</code></a></li>
-<li>الإضافات المرجعية (المستودع المرافق):
-<ul>
-<li><a href="https://github.com/NousResearch/hermes-example-plugins/tree/main/plugin-llm-example" data-ext><code>plugin-llm-example</code></a> — استخراج منظّم متزامن مع مدخلات صور</li>
-<li><a href="https://github.com/NousResearch/hermes-example-plugins/tree/main/plugin-llm-async-example" data-ext><code>plugin-llm-async-example</code></a> — استدعاء غير متزامن مع <code>asyncio.gather()</code></li>
-</ul>
-</li>
-<li>العميل المساعد (المحرك الذي يعمل خلف الكواليس): راجع
-<a href="/docs/developer-guide/provider-runtime">تحديد المزوّد وقت التشغيل (Provider Runtime)</a>.</li>
-</ul>
